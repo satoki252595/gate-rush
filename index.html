@@ -19,15 +19,18 @@
   #gameWrap{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
   #canvasHolder{flex:1;position:relative;overflow:hidden}
   #canvasHolder canvas{display:block;width:100%!important;height:100%!important}
-  #hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 6px) 10px calc(env(safe-area-inset-bottom,0px) + 8px)}
+  #hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 6px) 10px calc(env(safe-area-inset-bottom,0px) + 8px)}
   #topBar{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
   .pill{background:rgba(8,30,60,.82);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
   .pill b{color:#7dd3fc}
   #hpBar{flex:1;min-width:100px;height:14px;background:rgba(255,255,255,.18);border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,.3)}
   #hpFill{height:100%;width:100%;background:linear-gradient(90deg,#38bdf8,#2563eb);transition:width .2s}
   #enemyFill{height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#b91c1c);transition:width .2s}
-  #gaugeRow{display:flex;gap:6px;flex-wrap:wrap}
-  .gauge{flex:1;min-width:70px;background:rgba(8,30,60,.82);border-radius:10px;padding:4px 8px;border:1px solid rgba(255,255,255,.2)}
+  #hudSpacer{flex:1}
+  #gaugeRow{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px;
+    }
+  @media(min-width:1000px){#gaugeRow{display:none}}
+  .gauge{flex:1;min-width:70px;background:rgba(8,30,60,.82);border-radius:8px;padding:3px 8px;border:1px solid rgba(255,255,255,.2)}
   .gauge span{font-size:10px;font-weight:800;letter-spacing:.05em;display:block}
   .gbar{height:8px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden;margin-top:3px}
   .gfill{height:100%;width:0%}
@@ -59,7 +62,8 @@
   .stageBtn{display:flex;justify-content:space-between;align-items:center;width:100%;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:9px 10px;margin-top:6px;font-size:13px;font-weight:800;cursor:pointer;text-align:left}
   .stageBtn.sel{border-color:#38bdf8;background:rgba(56,189,248,.25)}
   .stageBtn:disabled{opacity:.45}
-  .stageBtn small{font-weight:700;color:#bae6fd}
+  .stageBtn small{font-weight:800;color:#bae6fd;flex-shrink:0}
+  .stageBtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .toggleRow{display:flex;gap:6px}
   .toggle{flex:1;pointer-events:auto;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px;font-size:12px;font-weight:900;cursor:pointer}
   .toggle.off{opacity:.5;text-decoration:line-through}
@@ -69,7 +73,7 @@
   .gstate.done span:last-child{color:#86efac}
   .kv{display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-top:4px}
   .mini{font-size:11px;color:#cbd5e1;line-height:1.5}
-  #titleScreen{position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,42,74,.94),rgba(8,24,48,.96));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;z-index:10;text-align:center}
+  #titleScreen{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,40,.42),rgba(10,20,40,.55));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;z-index:10;text-align:center}
   #titleScreen h1{font-size:clamp(34px,9vw,64px);font-weight:1000;line-height:1;text-shadow:0 4px 0 #1e40af,0 0 34px rgba(56,189,248,.5)}
   #titleScreen h1 em{color:#fbbf24;font-style:normal}
   #titleScreen p{font-size:13px;color:#e0f2fe;max-width:420px;line-height:1.5}
@@ -101,7 +105,10 @@
           <div class="pill">敵 <b id="enemyCount">0</b></div>
           <div id="hpBar" title="敵軍ゲージ"><div id="enemyFill"></div></div>
           <div class="pill" id="feverPill" style="display:none">⚡FEVER</div>
+          <button class="pill" id="btnBgmTop" style="pointer-events:auto;cursor:pointer">🎵</button>
+          <button class="pill" id="btnSeTop" style="pointer-events:auto;cursor:pointer">🔊</button>
         </div>
+        <div id="hudSpacer"></div>
         <div id="gaugeRow">
           <div class="gauge"><span>⚔ 巨兵チャージ</span><div class="gbar"><div id="giantFill" class="gfill"></div></div></div>
           <div class="gauge"><span>🌈 FEVER</span><div class="gbar"><div id="feverFill" class="gfill"></div></div></div>

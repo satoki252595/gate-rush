@@ -76,7 +76,8 @@ export class GameSim {
   constructor(stageId: number, seed = 1234567) {
     this.stage = getStage(stageId);
     this.rngState = seed;
-    this.enemyGaugeMax = this.stage.enemyGauge;
+    this.enemyGaugeMax = this.stage.enemyGauge * 3; // pressure volume (kills to clear stays stage.enemyGauge)
+    this.enemyGauge = this.stage.enemyGauge;
     this.enemyGauge = this.stage.enemyGauge;
     this.gates = this.stage.gates.map((g) => ({
       id: g.id, x: g.x, z: g.z, mult: g.mult, baseX: g.x,
@@ -94,6 +95,14 @@ export class GameSim {
     });
     this.armyCap = 400;
     for (let i = 0; i < 40; i++) this.spawnAlly((this.rnd() - 0.5) * 6, CANNON_Z - 1 - this.rnd() * 2, 1);
+    // opening red sea: 500-900 shoulder-to-shoulder across the top
+    for (let i = 0; i < 620; i++) {
+      const col = i % 26;
+      const row = Math.floor(i / 26);
+      const x = -10 + col * (20 / 25) + (row % 2 ? 0.25 : -0.25);
+      const z = -13.5 + row * 0.55 + this.rnd() * 0.2;
+      this.spawnEnemy(x, z, 1);
+    }
   }
 
   private rnd(): number {

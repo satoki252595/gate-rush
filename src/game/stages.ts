@@ -4,7 +4,7 @@ export const STAGES: StageDef[] = [
   {
     id: 1,
     name: "スノーブレイク",
-    enemyGauge: 260,
+    enemyGauge: 420,
     enemyRate: 2.4,
     eliteRate: 0,
     gates: [

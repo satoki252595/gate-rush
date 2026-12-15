@@ -71,7 +71,7 @@ export class App {
         const rec = loadRecord(s.id);
         const b = document.createElement("button");
         b.className = "stageBtn" + (s.id === this.stageId ? " sel" : "");
-        b.innerHTML = `<span>S${s.id} ${s.name}</span><small>${rec.cleared ? `S：${rec.bestRank} / ${rec.bestTime ? Math.round(rec.bestTime) + "s" : "-"}` : "NEW"}</small>`;
+        b.innerHTML = `<span>S${s.id} ${s.name}</span><small>${rec.cleared ? `★${rec.bestRank} ${rec.bestTime ? Math.round(rec.bestTime) + "s" : "-"}` : "NEW"}</small>`;
         b.addEventListener("click", () => { this.startStage(s.id); refreshStages(); });
         list.appendChild(b);
       }
@@ -154,6 +154,15 @@ export class App {
     });
     $("btnNext").addEventListener("click", () => this.startStage(Math.min(5, this.stageId + 1)));
     $("btnRetry").addEventListener("click", () => this.startStage(this.stageId));
+    const bBg = $("btnBgmTop") as HTMLElement | null;
+    const bSe = $("btnSeTop") as HTMLElement | null;
+    const syncTop = () => {
+      if (bBg) bBg.textContent = this.bgm.bgmOn ? "🎵" : "🚫";
+      if (bSe) bSe.textContent = this.bgm.seOn ? "🔊" : "🔇";
+    };
+    bBg?.addEventListener("click", () => { this.bgm.unlock(); this.bgm.setBgm(!this.bgm.bgmOn); syncTop(); });
+    bSe?.addEventListener("click", () => { this.bgm.unlock(); this.bgm.setSe(!this.bgm.seOn); syncTop(); });
+    syncTop();
     $("btnHome").addEventListener("click", () => { $("overlayScreen").classList.remove("show"); $("titleScreen").classList.remove("hidden"); this.started = false; });
   }
 
@@ -218,6 +227,7 @@ export class App {
         if (g && g.mult >= 900) { this.banner("×999 TSUNAMI!!"); this.renderer.shakeIt(0.9); }
       } else if (ev.kind === "gate_through" && ev.gateId) {
         this.bgm.gateThrough(ev.amount ?? 20);
+        this.renderer.pulseGate(ev.gateId);
         if ((ev.amount ?? 0) >= 500) this.pop("×999 TSUNAMI!!", "#c4b5fd", 50, 45);
         else if ((ev.amount ?? 0) >= 90) this.pop("+99!!", "#fde68a", 45, 45);
         else this.pop("+20!", "#7dd3fc", 40 + Math.random() * 20, 48);
@@ -256,7 +266,6 @@ export class App {
   private onWin(): void {
     const rank = rankFor(this.sim.time, this.sim.kills);
     const rec = saveRecord(this.stageId, this.sim.time, rank, this.maxArmy);
-    this.banner("STAGE CLEAR!!");
     this.bgm.fanfare();
     this.renderer.shakeIt(0.5);
     ($("ovTitle") as HTMLElement).textContent = "STAGE CLEAR!!";
