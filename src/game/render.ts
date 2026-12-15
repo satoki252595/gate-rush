@@ -190,7 +190,7 @@ export class Renderer {
       this.scene.add(m);
     }
 
-    const snowGeo = new THREE.BoxGeometry(0.9, 0.7, 0.8);
+    const snowGeo = new THREE.BoxGeometry(1.02, 0.7, 0.9);
     const snowMat = new THREE.MeshStandardMaterial({ map: snowTex, color: 0xffffff, roughness: 0.9 });
     this.snowMesh = new THREE.InstancedMesh(snowGeo, snowMat, 400);
     this.snowMesh.castShadow = true;

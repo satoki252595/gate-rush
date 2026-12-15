@@ -13,12 +13,12 @@ export const STAGES: StageDef[] = [
       { id: "r999", x: 7, z: -6, mult: 999, initial: false, hp: 160 },
     ],
     snowClusters: [
-      { x: -7, z: 3.2, w: 4, hp: 26 },
-      { x: -7, z: 1.0, w: 4, hp: 30 },
-      { x: 7, z: 3.4, w: 4, hp: 30 },
-      { x: 7, z: 1.2, w: 4, hp: 34 },
-      { x: 7, z: -1.2, w: 4, hp: 40 },
-      { x: 7, z: -3.6, w: 4, hp: 46 },
+      { x: -7, z: 3.2, w: 6, hp: 26 },
+      { x: -7, z: 1.0, w: 6, hp: 30 },
+      { x: 7, z: 3.4, w: 6, hp: 30 },
+      { x: 7, z: 1.2, w: 6, hp: 34 },
+      { x: 7, z: -1.2, w: 6, hp: 40 },
+      { x: 7, z: -3.6, w: 6, hp: 46 },
     ],
   },
   {
@@ -34,8 +34,8 @@ export const STAGES: StageDef[] = [
       { id: "r300", x: 7, z: -5, mult: 300, initial: false, hp: 150 },
     ],
     snowClusters: [
-      { x: -7, z: 3.0, w: 4, hp: 28 }, { x: -7, z: 0.8, w: 4, hp: 32 },
-      { x: 7, z: 3.2, w: 4, hp: 32 }, { x: 7, z: 0.8, w: 4, hp: 38 }, { x: 7, z: -2.4, w: 4, hp: 44 },
+      { x: -7, z: 3.0, w: 6, hp: 28 }, { x: -7, z: 0.8, w: 6, hp: 32 },
+      { x: 7, z: 3.2, w: 6, hp: 32 }, { x: 7, z: 0.8, w: 6, hp: 38 }, { x: 7, z: -2.4, w: 6, hp: 44 },
     ],
   },
   {
@@ -50,8 +50,8 @@ export const STAGES: StageDef[] = [
       { id: "r500", x: 7, z: -5, mult: 500, initial: false, hp: 160 },
     ],
     snowClusters: [
-      { x: -7, z: 3.0, w: 4, hp: 44 }, { x: -7, z: 0.8, w: 4, hp: 50 },
-      { x: 7, z: 3.2, w: 4, hp: 48 }, { x: 7, z: 0.8, w: 4, hp: 54 }, { x: 7, z: -2.4, w: 4, hp: 60 },
+      { x: -7, z: 3.0, w: 6, hp: 44 }, { x: -7, z: 0.8, w: 6, hp: 50 },
+      { x: 7, z: 3.2, w: 6, hp: 48 }, { x: 7, z: 0.8, w: 6, hp: 54 }, { x: 7, z: -2.4, w: 6, hp: 60 },
     ],
   },
   {
@@ -68,7 +68,7 @@ export const STAGES: StageDef[] = [
     snowClusters: [
       { x: -3, z: 3.0, w: 5, hp: 30 }, { x: 3, z: 3.0, w: 5, hp: 30 },
       { x: 0, z: 0.4, w: 5, hp: 44 }, { x: 0, z: -2.0, w: 5, hp: 44 },
-      { x: 7, z: 3.2, w: 4, hp: 36 }, { x: 7, z: -1.0, w: 4, hp: 36 },
+      { x: 7, z: 3.2, w: 6, hp: 36 }, { x: 7, z: -1.0, w: 6, hp: 36 },
     ],
   },
   {
@@ -84,8 +84,8 @@ export const STAGES: StageDef[] = [
       { id: "r999", x: 7, z: -6, mult: 999, initial: false, hp: 200 },
     ],
     snowClusters: [
-      { x: 7, z: 3.2, w: 4, hp: 52 }, { x: 7, z: 0.8, w: 4, hp: 58 }, { x: 7, z: -2.6, w: 4, hp: 66 },
-      { x: -7, z: 3.0, w: 4, hp: 40 }, { x: -7, z: 0.8, w: 4, hp: 44 },
+      { x: 7, z: 3.2, w: 6, hp: 52 }, { x: 7, z: 0.8, w: 6, hp: 58 }, { x: 7, z: -2.6, w: 6, hp: 66 },
+      { x: -7, z: 3.0, w: 6, hp: 40 }, { x: -7, z: 0.8, w: 6, hp: 44 },
     ],
   },
 ];

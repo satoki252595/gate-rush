@@ -325,7 +325,7 @@ export class App {
     else if (!this.sim.giantReady && this.sim.giantCharge < 100) ($("btnGiant") as HTMLElement).style.display = "none";
     const rAlly = $("rAlly"); if (rAlly) {
       rAlly.textContent = String(this.sim.nAlly);
-      ($("rEnemy")!.textContent = String(this.sim.enemyGauge));
+      ($("rEnemy")!.textContent = String(this.sim.nEnemy + this.sim.enemyGauge));
       ($("rKills")!.textContent = String(this.sim.kills));
       ($("rTime")!.textContent = `${Math.round(this.sim.time)}s`);
       ($("rMax")!.textContent = String(this.maxArmy));
