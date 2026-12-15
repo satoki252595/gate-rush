@@ -100,7 +100,7 @@ export class GameSim {
       const col = i % 26;
       const row = Math.floor(i / 26);
       const x = -10 + col * (20 / 25) + (row % 2 ? 0.25 : -0.25);
-      const z = -13.5 + row * 0.55 + this.rnd() * 0.2;
+      const z = -13.5 + row * 0.40 + this.rnd() * 0.2; // plaza only (z <= ~-4)
       this.spawnEnemy(x, z, 1);
     }
   }
@@ -185,7 +185,7 @@ export class GameSim {
 
     // cannon
     this.cannonX += (this.cannonTargetX - this.cannonX) * Math.min(1, dt * 10);
-    const fireRate = this.feverActive ? 14 : 7;
+    const fireRate = this.feverActive ? 16 : 10;
     if (this.firing || this.autoFire) {
       this.fireAcc += dt * fireRate;
       while (this.fireAcc >= 1) {
@@ -256,11 +256,28 @@ export class GameSim {
       this.az[i] = clampZ(this.az[i] + this.avz[i] * dt);
     }
     for (let i = 0; i < this.nEnemy; i++) {
-      const spd = 1.1 * (this.ep[i] >= 8 ? 0.7 : 1) * (this.feverActive ? 0.65 : 1);
+      const spd = 0.62 * (this.ep[i] >= 8 ? 0.7 : 1) * (this.feverActive ? 0.65 : 1);
       this.evx[i] += ((this.rnd() - 0.5) * 0.6 - this.evx[i]) * dt * 2;
       this.evz[i] += (spd - this.evz[i]) * dt * 2;
       this.ex[i] = clampX(this.ex[i] + this.evx[i] * dt);
       this.ez[i] = clampZ(this.ez[i] + this.evz[i] * dt);
+      // C: snow-tunnel collision — enemies must never sit on / inside snow blocks
+      for (const b of this.snow) {
+        if (!b.alive) continue;
+        if (Math.abs(this.ex[i] - b.x) < 0.6 && Math.abs(this.ez[i] - b.z) < 0.6) {
+          this.ez[i] = b.z - 0.7; // bounce back north of the sealed tunnel
+          this.evz[i] = -Math.abs(this.evz[i]);
+          this.ex[i] += (this.rnd() - 0.5) * 0.3;
+        }
+      }
+      // C: also keep enemies out of the tunnel lanes south of the plaza while gates are sealed
+      if (this.ez[i] > -2) {
+        let inClosedLane = false;
+        for (const g of this.gates) {
+          if (!g.open && Math.abs(this.ex[i] - g.baseX) < 2.2 && this.ez[i] > g.z) { inClosedLane = true; break; }
+        }
+        if (inClosedLane) { this.ez[i] = -2.2; this.evz[i] = Math.min(this.evz[i], 0); }
+      }
     }
     // remove units that leave the top (allies) 
     for (let i = this.nAlly - 1; i >= 0; i--) {
@@ -412,7 +429,7 @@ export class GameSim {
         this.breachCount++;
         this.enemyGauge = Math.min(this.enemyGaugeMax, this.enemyGauge + 2);
         this.events.push({ kind: "breach", x: this.ex[j], z: BREACH_Z });
-        if (this.breachCount >= 60) this.phase = "lost";
+        if (this.breachCount >= 150) this.phase = "lost";
       }
     }
   }

@@ -11,6 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png" />
 <title>Gate Rush — 増殖ゲート × 雪掘り大群バトル</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -48,7 +49,7 @@
   @keyframes poprise{0%{opacity:0;transform:translate(-50%,0) scale(.5)}25%{opacity:1;transform:translate(-50%,-18px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
   #feverVignette{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(251,191,36,.55) 100%);transition:opacity .4s}
   #feverVignette.on{opacity:1}
-  #moveHint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);font-size:12px;font-weight:800;background:rgba(8,30,60,.8);padding:6px 12px;border-radius:999px;pointer-events:none}
+  #moveHint{position:absolute;left:50%;bottom:110px;white-space:nowrap;font-size:11px;transform:translateX(-50%);font-size:12px;font-weight:800;background:rgba(8,30,60,.8);padding:6px 12px;border-radius:999px;pointer-events:none}
   /* side panels (desktop) */
   #panelL,#panelR{display:none}
   @media(min-width:1000px){
@@ -73,6 +74,11 @@
   .gstate.done span:last-child{color:#86efac}
   .kv{display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-top:4px}
   .mini{font-size:11px;color:#cbd5e1;line-height:1.5}
+  #titleScreen{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,40,.42),rgba(10,20,40,.55));
+    /* hero keyart layered via ::before */
+    }
+  #titleScreen::before{content:"";position:absolute;inset:0;background:url(./art/hero-keyart.jpg) center/cover no-repeat;opacity:.55;z-index:-1;filter:saturate(1.15)}
+  #titleScreen::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,16,34,.15) 0%,rgba(8,16,34,.45) 55%,rgba(8,16,34,.88) 100%);z-index:-1}
   #titleScreen{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,40,.42),rgba(10,20,40,.55));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;z-index:10;text-align:center}
   #titleScreen h1{font-size:clamp(34px,9vw,64px);font-weight:1000;line-height:1;text-shadow:0 4px 0 #1e40af,0 0 34px rgba(56,189,248,.5)}
   #titleScreen h1 em{color:#fbbf24;font-style:normal}
@@ -97,7 +103,7 @@
       <div id="feverVignette"></div>
       <div id="banner"></div>
       <div id="popupLayer"></div>
-      <div id="moveHint" class="hidden">← ドラッグで大砲を左右移動 →</div>
+      <div id="moveHint" class="hidden">← ドラッグで移動 →</div>
       <div id="hud">
         <div id="topBar">
           <div class="pill" id="stagePill">STAGE 1</div>
@@ -126,7 +132,7 @@
         <div id="titleStageRow"></div>
         <p class="mini">ドラッグ / ←→キーで大砲移動・連射　Space = 巨兵発射　入ったらすぐ遊べる、ログイン不要！</p>
       </div>
-      <div id="overlayScreen"><h2 id="ovTitle">STAGE CLEAR!!</h2><div class="score" id="ovScore"></div><div class="btnrow"><button class="btn" id="btnNext">次のステージへ</button><button class="btn ghost" id="btnRetry">リトライ</button><button class="btn ghost" id="btnHome">タイトル</button></div></div>
+      <div id="overlayScreen"><img id="ovEmblem" src="./art/victory-emblem.jpg" alt="" style="width:130px;height:130px;object-fit:cover;border-radius:24px;box-shadow:0 0 28px rgba(251,191,36,.55);border:2px solid rgba(255,255,255,.6)" onerror="this.remove()" /><h2 id="ovTitle">STAGE CLEAR!!</h2><div class="score" id="ovScore"></div><div class="btnrow"><button class="btn" id="btnNext">次のステージへ</button><button class="btn ghost" id="btnRetry">リトライ</button><button class="btn ghost" id="btnHome">タイトル</button></div></div>
     </div>
   </div>
   <aside id="panelR"></aside>

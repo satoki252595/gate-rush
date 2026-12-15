@@ -37,6 +37,7 @@ export class Renderer {
   private gateMeshes = new Map<string, THREE.Mesh & { userData: { gateId: string } }>();
   private gateMats = new Map<string, THREE.MeshBasicMaterial>();
   private gateGlows = new Map<string, { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; base: number }>();
+  private gateSigns = new Map<string, THREE.Mesh[]>();
   private gatePulse = new Map<string, number>();
   private particles: { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number }[] = [];
   private dummy = new THREE.Object3D();
@@ -79,16 +80,13 @@ export class Renderer {
     const amb = new THREE.AmbientLight(0xffffff, 0.25);
     this.scene.add(amb);
 
-    // tiled stone floor (canvas tile texture)
-    const tileC = document.createElement("canvas"); tileC.width = 256; tileC.height = 256;
-    const tg = tileC.getContext("2d")!;
-    tg.fillStyle = "#e8eef4"; tg.fillRect(0, 0, 256, 256);
-    tg.strokeStyle = "#c3d2e0"; tg.lineWidth = 4;
-    for (let i = 0; i <= 4; i++) { tg.beginPath(); tg.moveTo(i * 64, 0); tg.lineTo(i * 64, 256); tg.stroke(); tg.beginPath(); tg.moveTo(0, i * 64); tg.lineTo(256, i * 64); tg.stroke(); }
-    tg.fillStyle = "rgba(160,190,220,0.08)";
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2 === 0) tg.fillRect(x * 64, y * 64, 64, 64);
-    const tileTex = new THREE.CanvasTexture(tileC);
-    tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping; tileTex.repeat.set(4, 6);
+    // PBR floor texture (AAAA tile albedo, seamless)
+    const tileTex = new THREE.TextureLoader().load("./textures/floor-tile.jpg");
+    tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping; tileTex.repeat.set(4, 6); tileTex.anisotropy = 4;
+    const wallTex = new THREE.TextureLoader().load("./textures/wall-tile.jpg");
+    wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(2, 1); wallTex.anisotropy = 4;
+    const snowTex = new THREE.TextureLoader().load("./textures/snow-tile.jpg");
+    snowTex.wrapS = snowTex.wrapT = THREE.RepeatWrapping; snowTex.anisotropy = 4;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(FIELD_HALF_X * 2 + 10, FIELD_HALF_Z * 2 + 14),
       new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.9 }),
@@ -98,7 +96,7 @@ export class Renderer {
     ground.receiveShadow = true;
     this.scene.add(ground);
     // concrete channel walls: outer shell + tunnel funnels (dark slate)
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0x9aa7b5, roughness: 0.85 });
     const wallTopMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
     const addWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
@@ -118,6 +116,40 @@ export class Renderer {
     addWall(1.0, 2.2, 7, 4.2, 1.1, -6.5);
     // zigzag step wall at back of left tunnel (kept clear of the gate sightline)
     addWall(8, 2.2, 1.0, -7.0, 1.1, -4.6);
+    // castle backdrop: crenellated rampart + towers + banners + snowy pines (fills top of frame)
+    const castleMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xb8c4d4, roughness: 0.9 });
+    const rampart = new THREE.Mesh(new THREE.BoxGeometry(26, 3.4, 1.0), castleMat);
+    rampart.position.set(0, 1.7, -17.4); rampart.castShadow = true;
+    this.scene.add(rampart);
+    for (let i = 0; i < 13; i++) {
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.0), castleMat);
+      merlon.position.set(-12 + i * 2, 3.8, -17.4);
+      this.scene.add(merlon);
+    }
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1f3a5f, roughness: 0.8 });
+    for (const tx of [-10.5, 0, 10.5]) {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 6.5, 10), towerMat);
+      tower.position.set(tx, 3.25, -17.6); tower.castShadow = true;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.0, 2.2, 10), roofMat);
+      roof.position.set(tx, 7.6, -17.6);
+      this.scene.add(tower, roof);
+      // crimson banner
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.06), new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
+      flag.position.set(tx, 5.6, -16.5);
+      this.scene.add(flag);
+    }
+    // snowy pine forest behind wall
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.9 });
+    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 });
+    for (let i = 0; i < 14; i++) {
+      const px = -13 + i * 2.1 + (i % 3) * 0.3; const pz = -20 - (i % 2) * 1.4;
+      const pine = new THREE.Mesh(new THREE.ConeGeometry(1.0, 3.2, 7), pineMat);
+      pine.position.set(px, 1.6, pz);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.2, 7), snowCapMat);
+      cap.position.set(px, 2.9, pz);
+      this.scene.add(pine, cap);
+    }
     // side snow banks (decor beyond walls)
     const bankMat = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 1 });
     for (const sx of [-1, 1]) {
@@ -144,12 +176,12 @@ export class Renderer {
     // toy soldiers: rounded body + head/helmet (2 instanced meshes per side)
     const bodyGeo = new THREE.CapsuleGeometry(0.22, 0.28, 3, 8);
     const headGeo = new THREE.SphereGeometry(0.21, 10, 8);
-    const allyMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45, emissive: 0x0c4a6e });
-    const allyHeadMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.4 });
+    const allyMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, emissive: 0x1e3a8a, emissiveIntensity: 0.35 });
+    const allyHeadMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.3, emissive: 0x0369a1, emissiveIntensity: 0.3 });
     this.allyMesh = new THREE.InstancedMesh(bodyGeo, allyMat, AGENT_VIS_MAX);
     this.allyHeadMesh = new THREE.InstancedMesh(headGeo, allyHeadMat, AGENT_VIS_MAX);
-    const enemyMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45, emissive: 0x450a0a });
-    const enemyHeadMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 });
+    const enemyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, emissive: 0x7f1d1d, emissiveIntensity: 0.4 });
+    const enemyHeadMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4, emissive: 0x450a0a, emissiveIntensity: 0.3 });
     this.enemyMesh = new THREE.InstancedMesh(bodyGeo, enemyMat, AGENT_VIS_MAX);
     this.enemyHeadMesh = new THREE.InstancedMesh(headGeo, enemyHeadMat, AGENT_VIS_MAX);
     for (const m of [this.allyMesh, this.allyHeadMesh, this.enemyMesh, this.enemyHeadMesh]) {
@@ -159,7 +191,7 @@ export class Renderer {
     }
 
     const snowGeo = new THREE.BoxGeometry(0.9, 0.7, 0.8);
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fcff, roughness: 0.9 });
+    const snowMat = new THREE.MeshStandardMaterial({ map: snowTex, color: 0xffffff, roughness: 0.9 });
     this.snowMesh = new THREE.InstancedMesh(snowGeo, snowMat, 400);
     this.snowMesh.castShadow = true;
     this.snowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -176,13 +208,13 @@ export class Renderer {
     body.position.y = 0.75; body.castShadow = true;
     const trim = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.14, 1.46), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
     trim.position.y = 1.12;
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 1.6, 12), new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.3 }));
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 1.6, 12), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25, emissive: 0xf59e0b, emissiveIntensity: 0.18 }));
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.95, -0.9);
     const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, emissive: 0x92400e }));
     muzzle.rotation.x = Math.PI / 2;
     muzzle.position.set(0, 0.95, -1.7);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.55 }); // wood
     for (const wx of [-0.72, 0.72]) {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 14), wheelMat);
       w.rotation.z = Math.PI / 2;
@@ -236,7 +268,8 @@ export class Renderer {
   buildGates(sim: GameSim): void {
     for (const g of this.gateMeshes.values()) this.scene.remove(g);
     for (const gg of this.gateGlows.values()) this.scene.remove(gg.mesh);
-    this.gateMeshes.clear(); this.gateGlows.clear();
+    for (const arr of this.gateSigns.values()) for (const m of arr) this.scene.remove(m);
+    this.gateMeshes.clear(); this.gateGlows.clear(); this.gateSigns.clear();
     this.gateMats.clear();
     for (const g of sim.gates) {
       const bg = g.mult >= 900 ? "#7c3aed" : g.mult >= 90 ? "#d97706" : g.mult >= 50 ? "#16a34a" : "#0891b2";
@@ -258,6 +291,18 @@ export class Renderer {
         pil.castShadow = true;
         this.scene.add(pil);
       }
+      // opaque 3D signboard with dark rim + bright label (readable at a glance)
+      const signTex = gateTexture("×" + g.mult, g.mult >= 900 ? "#7c3aed" : g.mult >= 90 ? "#d97706" : "#0891b2");
+      const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.0, 0.3), signMat);
+      sign.position.set(g.x, 3.1, g.z);
+      sign.castShadow = true;
+      this.scene.add(sign);
+      const beamMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.4 });
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.22, 0.34), beamMat);
+      beam.position.set(g.x, 3.68, g.z);
+      this.scene.add(beam);
+      this.gateSigns.set(g.id, [sign, beam]);
       const glowMat = new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), glowMat);
       glow.position.set(g.x, 1.3, g.z + 0.2);
@@ -383,6 +428,7 @@ export class Renderer {
       const gg = this.gateGlows.get(g.id);
       if (!gg) continue;
       gg.mesh.position.x = g.x;
+      for (const m of this.gateSigns.get(g.id) ?? []) m.position.x = g.x;
       const pulse = this.gatePulse.get(g.id) ?? 0;
       if (pulse > 0) this.gatePulse.set(g.id, Math.max(0, pulse - dt * 3));
       gg.mat.opacity = g.open && !g.destroyed ? 0.22 + Math.sin(t * 4) * 0.06 + pulse * 0.5 : 0.1;

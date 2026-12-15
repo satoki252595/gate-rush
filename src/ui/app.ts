@@ -128,6 +128,7 @@ export class App {
     });
     window.addEventListener("pointermove", (e) => { if (dragging) this.sim.setCannonX(toStageX(e.clientX)); });
     window.addEventListener("pointerup", () => { dragging = false; this.sim.firing = false; });
+    holder.addEventListener("pointerdown", () => $("moveHint").classList.add("hidden"), { once: true });
     window.addEventListener("keydown", (e) => {
       if (e.repeat) return;
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { this.sim.setCannonX(this.sim.cannonX - 2); this.sim.firing = true; }
@@ -266,6 +267,8 @@ export class App {
   private onWin(): void {
     const rank = rankFor(this.sim.time, this.sim.kills);
     const rec = saveRecord(this.stageId, this.sim.time, rank, this.maxArmy);
+    const emb = document.getElementById("ovEmblem") as HTMLImageElement | null;
+    if (emb) emb.src = "./art/victory-emblem.jpg";
     this.bgm.fanfare();
     this.renderer.shakeIt(0.5);
     ($("ovTitle") as HTMLElement).textContent = "STAGE CLEAR!!";
@@ -276,6 +279,8 @@ export class App {
   }
 
   private onLose(): void {
+    const emb = document.getElementById("ovEmblem") as HTMLImageElement | null;
+    if (emb) emb.src = "./art/defeat-emblem.jpg";
     this.banner("GAME OVER");
     this.bgm.destroyed();
     ($("ovTitle") as HTMLElement).textContent = "GAME OVER";
@@ -311,7 +316,7 @@ export class App {
 
   private updateHud(): void {
     ($("allyCount") as HTMLElement).textContent = String(this.sim.nAlly);
-    ($("enemyCount") as HTMLElement).textContent = `${String(this.sim.nEnemy)} / ${String(this.sim.enemyGauge)}`;
+    ($("enemyCount") as HTMLElement).textContent = String(this.sim.nEnemy + this.sim.enemyGauge);
     ($("enemyFill") as HTMLElement).style.width = `${(this.sim.enemyGauge / this.sim.enemyGaugeMax) * 100}%`;
     ($("stagePill") as HTMLElement).textContent = `STAGE ${this.sim.stage.id} ${this.sim.stage.name}`.slice(0, 40);
     ($("giantFill") as HTMLElement).style.width = `${this.sim.giantCharge}%`;

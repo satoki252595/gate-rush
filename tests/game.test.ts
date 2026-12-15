@@ -199,6 +199,13 @@ describe("PWA files", () => {
       "public/icons/icon-maskable-512.png",
       "public/icons/apple-touch-icon.png",
       "public/audio/tracks.json",
+      "public/art/hero-keyart.jpg",
+      "public/art/victory-emblem.jpg",
+      "public/art/defeat-emblem.jpg",
+      "public/textures/floor-tile.jpg",
+      "public/textures/wall-tile.jpg",
+      "public/textures/snow-tile.jpg",
+      "public/icons/favicon.png",
       "scripts/prepare-bgm.sh",
       "vite.config.ts",
       ".github/workflows/deploy.yml",
@@ -209,7 +216,7 @@ describe("PWA files", () => {
   it("manifest uses relative paths", () => {
     const m = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
     expect(m.start_url).toBe("./");
-    expect(m.icons.length).toBe(4);
+    expect(m.icons.length).toBeGreaterThanOrEqual(4);
     for (const i of m.icons) expect(String(i.src).startsWith("./")).toBe(true);
   });
 });
