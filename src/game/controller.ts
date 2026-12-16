@@ -46,6 +46,7 @@ class Game {
   private wasPlayingBeforeHide = false;
   private regenHinted = false;
   private labelsCleared = false;
+  private chainW = new Map<string, number>();
 
   constructor(makeRenderer: (c: HTMLCanvasElement) => RendererLike) {
     this.r = makeRenderer(this.canvas);
@@ -410,8 +411,10 @@ class Game {
       const g = this.r.project(lv.gateX, 2.6, K.GATE_Z + 0.9);
       const rate = Math.round(ses.s.fr * (v.fever ? 1.5 : 1) * lv.N);
       const ctext = v.fever ? `FEVER +${rate}/s` : `+${rate}/s`;
-      const half = 8 + ctext.length * 5; // keep the label fully on screen in the outer lanes
+      // keep the label fully on screen in the outer lanes (width measured once per distinct text)
+      const half = (this.chainW.get(ctext) ?? 10 + ctext.length * 8) / 2 + 4;
       L.chain(i, { x: Math.max(half, Math.min(this.W - half, g.x)), y: g.y, text: ctext, visible: fed, hot: v.fever });
+      if (fed && !this.chainW.has(ctext)) { const el = document.querySelector(`[data-chain="${i}"] .gr-chain-in`) as HTMLElement | null; if (el && el.textContent === ctext) this.chainW.set(ctext, el.getBoundingClientRect().width); }
     }
     // onboarding x20 arrow (stage 1, L3 jackpot)
     if (this.opts.stageId === 1) {
