@@ -44,6 +44,7 @@ class Game {
   private jpCount = [{ v: 0, shown: 0, until: 0 }, { v: 0, shown: 0, until: 0 }, { v: 0, shown: 0, until: 0 }, { v: 0, shown: 0, until: 0 }];
   private fpsAcc = { n: 0, t: 0, fps: 60 };
   private wasPlayingBeforeHide = false;
+  private regenHinted = false;
 
   constructor(makeRenderer: (c: HTMLCanvasElement) => RendererLike) {
     this.r = makeRenderer(this.canvas);
@@ -213,7 +214,7 @@ class Game {
     this.r.setStage(o.stageId, STAGES[o.stageId as 1], save.hat ?? -1);
     this.ses = new Session(o.stageId, o.picks, o.seed);
     this.director.reset();
-    this.endAt = -1; this.endShown = false; this.stageClock = 0; this.acc = 0;
+    this.endAt = -1; this.endShown = false; this.stageClock = 0; this.acc = 0; this.regenHinted = false;
     this.jpCount.forEach((c) => { c.v = 0; c.shown = 0; c.until = 0; });
     const p = STAGES[o.stageId as 1];
     this.input.configure({
@@ -320,6 +321,7 @@ class Game {
   private onEvent(e: GameEvent): void {
     this.director.handle(e);
     if (e.type === 'div' && this.opts.stageId === 3) this.showHint('div', '÷2 は さけよう', 2.5);
+    if (e.type === 'redPop' && this.opts.stageId === 5 && !this.regenHinted && (e.lane === 1 || e.lane === 2)) { this.regenHinted = true; this.showHint('regen', 'かいふく中', 3); }
   }
 
   private updateOnboarding(dt: number): void {
@@ -388,6 +390,7 @@ class Game {
       if (k === 'drag') L.hint(k, { x: this.W / 2, y: 0.8 * this.H, text: h.text, visible: true });
       else if (k === 'flick') { const q = this.r.project(v.cannonX, 2.4, 0); L.hint(k, { x: q.x, y: q.y - 18, text: h.text, icon: 'down', visible: true }); }
       else if (k === 'dig') { const q = this.r.project(laneCentre(2), 3.2, 7.6); L.hint(k, { x: q.x, y: q.y, text: h.text, icon: h.icon, visible: true }); }
+      else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); L.hint(k, { x: q.x, y: q.y + 44, text: h.text, icon: 'regen', visible: true }); }
       else L.hint(k, { x: this.W / 2, y: 0.5 * this.H, text: h.text, visible: true });
     }
   }
@@ -403,7 +406,7 @@ class Game {
     return {
       hearts: ses ? Math.max(0, ses.s.hearts) : 5, heartsMax: ses ? ses.s.hearts0 : 5,
       horde: ses ? Math.ceil(ses.s.lanes.reduce((a, L) => a + L.m, 0)) : 0, hordeMax: ses ? ses.s.total0 : 1,
-      lanes, marker: cx, markerPx: projectSim(this.sol, cx * (12 / 12), 0, K.RIM).x, sound: this.audio.status,
+      lanes, marker: cx, sound: this.audio.status,
     };
   }
 

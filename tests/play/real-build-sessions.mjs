@@ -15,6 +15,7 @@ const POLICIES = arg('policies', 'idle,wiggle,sweep,deliberate').split(',');
 const [W, H] = arg('size', '402x714').split('x').map(Number);
 const PAR = Number(arg('par', 4));
 const OUT = arg('out', '/tmp/gamebot-qa/v2/sessions');
+const TRACE = process.argv.includes('--trace');
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,7 +33,7 @@ async function session(browser, stage, policy) {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
   let fx = W / 2, fy = 0.88 * H, down = false;
   const r = rng(stage * 31 + policy.length);
-  const core = competentCore({ hy: 26 });
+  const core = competentCore({ anticipate: true, hy: 26, urgent: 8, slack: 5, finish: 3, dig: true, feverMin: 450, digAbort: 3.5, readyTb: 5 });
   let wigTarget = 0, wigNext = 0, lastShot = 0;
   const shots = [];
   const t0 = Date.now();
@@ -56,6 +57,7 @@ async function session(browser, stage, policy) {
       for (let k = 1; k <= 4; k++) { await touch('touchMove', fx, y0 + k * 18); await sleep(20); }
       fy = y0 + 72;
     }
+    if (TRACE && Math.floor(t * 2) !== Math.floor((t - 0.06) * 2)) console.log(JSON.stringify({ t: +t.toFixed(1), want: +desired.toFixed(2), target: +bv.target.toFixed(2), cannon: +bv.cannon.x.toFixed(2), fx: Math.round(fx), m: bv.lanes.map((L) => Math.round(L.m)), f: bv.lanes.map((L) => +L.f.toFixed(1)) }));
     let dx = (desired - bv.target) * bv.travel;
     dx = Math.max(-45, Math.min(45, dx));
     if (Math.abs(dx) > 0.5) {
