@@ -237,6 +237,7 @@ class Game {
     this.input.enabled = true;
     this.input.touchedOnce = false;
     this.audio.startMusic();
+    this.r.fx.intro?.(1.4);
     this.last = performance.now();
     if (this.opts.stageId === 1) { this.hintState.ghost = true; this.ui.labels.ghostThumb({ mode: 'press-drag', y: 0.88 * this.H }); this.showHint('drag', 'ドラッグでねらう', 99); }
     if (this.opts.stageId === 2) this.showHint('dig', 'ほって あけよう', 4, 'shovel');
@@ -252,12 +253,24 @@ class Game {
     this.audio.setPaused(true);
     this.ui.screens.pause({
       sound: this.audio.status,
-      credits: this.audio.credits(),
+      credits: this.creditLines(),
       onResume: () => { this.audio.unlock(); this.audio.setPaused(false); this.ui.screens.hideAll?.(); this.mode = 'play'; this.last = performance.now(); },
       onRetry: () => { this.audio.unlock(); this.audio.setPaused(false); this.prepare(this.opts); this.begin(); },
       onSelect: () => { this.audio.unlock(); this.audio.setPaused(false); this.showSelect(); },
       onSound: () => this.toggleSound(),
     });
+  }
+
+  /** Compact pause-menu credits: music tracks grouped by author, then sample sources (CC BY needs credit; CC0 credited anyway). */
+  private creditLines(): { title: string; author: string; licence: string }[] {
+    const all = this.audio.credits();
+    const groups = new Map<string, { titles: string[]; licence: string }>();
+    const music = all.filter((c) => /bgm|music/i.test((c as { kind?: string; use?: string }).kind ?? (c as { use?: string }).use ?? '') || /Adventureland|Run Amok/.test(c.title));
+    for (const c of music) { const g = groups.get(c.author) ?? { titles: [], licence: c.licence }; g.titles.push(c.title); groups.set(c.author, g); }
+    const out = [...groups.entries()].map(([author, g]) => ({ title: g.titles.join(' / '), author, licence: g.licence }));
+    const rest = all.filter((c) => !music.includes(c));
+    if (rest.length) out.push({ title: 'こうかおん', author: [...new Set(rest.map((c) => c.author))].join(', '), licence: [...new Set(rest.map((c) => c.licence))].join(' / ') });
+    return out;
   }
 
   private showHint(id: string, text: string, secs: number, icon?: string) {
@@ -356,8 +369,13 @@ class Game {
       const lv = v.lanes[i];
       const fz = this.r.drawnFront(i);
       // the pill sits on the floor just IN FRONT of the front rank (never over the army, never under the lane clock)
-      const p = this.r.project(laneCentre(i), 0, Math.min(fz, K.RIM) - 0.35);
-      L.lanePill(i, { x: p.x, y: p.y + 17, value: Math.ceil(lv.m), visible: !lv.cleared, flash: now < this.flash[i], regen: lv.regen });
+      // ...except when that would cover a jackpot plate (front 0-3.5 u above it): then it rides above the front rank
+      const fzc = Math.min(fz, K.RIM);
+      const overJp = !!lv.jp && fzc - lv.jp.z > -0.6 && fzc - lv.jp.z < 3.5;
+      let py: number, px: number;
+      if (overJp) { const q = this.r.project(laneCentre(i), 2.4, fzc + 0.5); px = q.x; py = q.y - 14; }
+      else { const q = this.r.project(laneCentre(i), 0, fzc - 0.35); px = q.x; py = q.y + 17; }
+      L.lanePill(i, { x: px, y: py, value: Math.ceil(lv.m), visible: !lv.cleared, flash: now < this.flash[i], regen: lv.regen });
       // walls
       lv.walls.forEach((w, wi) => {
         const q = this.r.project(laneCentre(i), 1.9, w.z);

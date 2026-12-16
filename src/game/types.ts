@@ -33,8 +33,9 @@ export interface RendererLike {
   drawnFront(lane: number): number;
   fx: {
     shake(amp: number, dur: number): void; fovPunch(deg: number, dur: number): void; dolly(frac: number, dur: number): void;
-    flash(color: string, dur: number): void; event(e: GameEvent): void;
+    flash(color: string, dur: number): void; event(e: GameEvent): void; intro?(dur?: number): void;
   };
+  projectBase?(x: number, y: number, simZ: number): { x: number; y: number; s: number };
   stats(): { fps: number; instances: Record<string, number>; quality: number };
 }
 

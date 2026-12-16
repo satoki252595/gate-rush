@@ -23,10 +23,10 @@ for (const [W, H, safeTop] of SIZES) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  if (safeTop) await page.addInitScript((st) => { document.documentElement.style.setProperty('--qa-safe-top', st + 'px'); window.__qaSafeTop = st; }, safeTop);
   await page.goto(URL + '?render-check=' + tag, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__dbg && window.__dbg.mode === 'title', null, { timeout: 15000 });
-  if (safeTop) await page.evaluate((st) => { const p = document.getElementById('safe-probe'); if (p) p.style.paddingTop = st + 'px'; window.__game.layout(); }, safeTop);
+  // simulate a notched home-screen app: CSS env() insets for the UI layers + the controller's safe-area probe
+  if (safeTop) await page.evaluate((st) => { const css = document.createElement('style'); css.textContent = `.gr-ui{--sat:${st}px !important}`; document.head.appendChild(css); const p = document.getElementById('safe-probe'); if (p) p.style.setProperty('padding-top', st + 'px', 'important'); window.__game.layout(); }, safeTop);
   await page.screenshot({ path: `${OUT}/${tag}-title.png` });
   await page.evaluate(() => window.__dbg.startStage(1));
   await sleep(2200);
