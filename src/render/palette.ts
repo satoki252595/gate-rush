@@ -97,7 +97,7 @@ export const LOOKS: Record<1 | 2 | 3 | 4 | 5, StageLook> = {
     id: 5, name: 'Red Fortress',
     skyTop: '#2B0B0B', skyBottom: '#7A1E10',
     floorA: '#D9C7C0', floorB: '#BFA9A3', curb: '#F2E4DE', accent: '#FF5A1F', fog: '#7A1E10',
-    red: '#FF3B2B', gateFrame: '#F0DCD2', wall: '#F0E6E0', dir: '#FF8A50',
+    red: '#FF2D3C', gateFrame: '#F0DCD2', wall: '#F0E6E0', dir: '#FF8A50',
     checker: 0.5,
     sideA: '#4E2E2A', sideB: '#3C221E',
     hillNear: '#3A1410', hillFar: '#5A1E14', hillSnow: '#F0DCD2',

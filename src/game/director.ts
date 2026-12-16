@@ -126,8 +126,10 @@ export class Director {
         // Moment B (presentation timeline decoupled from the 0.2-1 s sim burst)
         const big = e.M >= 999;
         this.slow(0.35, big ? 1.2 : 1.0);
-        r.fx.fovPunch(10, 0.5);
-        r.fx.dolly(0.08, 0.5);
+        // GDD 11.3 asks FOV +10 and an 8 % pull-back; on a phone that shrinks the whole field to ~0.65x and the
+        // flood (the payoff) becomes tiny, so the breath is kept but halved
+        r.fx.fovPunch(5, 0.6);
+        r.fx.dolly(0.03, 0.6);
         if (big) { r.fx.flash('#FFE27A', 0.2); h.pop('20 x 50 = 999', -4.5 + 3 * e.lane, e.z + 1.2, 'gold'); }
         a.sfx(big ? 'jackpot_x999' : e.M >= 99 ? 'jackpot_x99' : 'jackpot_x20');
         a.duck(1);

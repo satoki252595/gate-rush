@@ -409,7 +409,9 @@ class Game {
       const fed = i === v.activeLane && v.firing && !lv.cleared && lv.f > K.GATE_Z;
       const g = this.r.project(lv.gateX, 2.6, K.GATE_Z + 0.9);
       const rate = Math.round(ses.s.fr * (v.fever ? 1.5 : 1) * lv.N);
-      L.chain(i, { x: g.x, y: g.y, text: v.fever ? `FEVER +${rate}/s` : `+${rate}/s`, visible: fed, hot: v.fever });
+      const ctext = v.fever ? `FEVER +${rate}/s` : `+${rate}/s`;
+      const half = 8 + ctext.length * 5; // keep the label fully on screen in the outer lanes
+      L.chain(i, { x: Math.max(half, Math.min(this.W - half, g.x)), y: g.y, text: ctext, visible: fed, hot: v.fever });
     }
     // onboarding x20 arrow (stage 1, L3 jackpot)
     if (this.opts.stageId === 1) {
