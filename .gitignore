@@ -4,3 +4,8 @@ dist/
 .DS_Store
 /tmp/
 screenshots/
+qa-out/
+*.mp4
+*.mov
+src/sim/last-ci-output.txt
+src/sim/results.json

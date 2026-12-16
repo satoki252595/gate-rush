@@ -1,3 +1,3 @@
-import { App } from "./ui/app";
-
-(window as unknown as { __app: App }).__app = new App();
+// Entry point (integrator-owned). Wired up in src/game/controller.ts.
+import { boot } from './game/controller';
+boot();
