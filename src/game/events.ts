@@ -13,7 +13,7 @@ export type GameEvent =
   | { type: 'wallHit'; lane: number; wall: number; hp: number; hp0: number; dmg: number }
   | { type: 'wallCrack'; lane: number; wall: number; level: 1 | 2 }
   | { type: 'wallBreak'; lane: number; wall: number }
-  | { type: 'jackpotOpen'; lane: number; M: number }
+  | { type: 'jackpotOpen'; lane: number; M: number; z: number }
   | { type: 'jackpotUse'; lane: number; M: number; used: number; ch: number; ch0: number; units: number }
   | { type: 'soldOut'; lane: number; M: number }
   | { type: 'redPop'; lane: number; d: number; x: number; xs: number[]; spill: boolean }
@@ -119,7 +119,7 @@ export class EventDiffer {
       // jackpot
       if (L.jp && L.jp.ch < P.ch) {
         const used = P.ch - L.jp.ch;
-        if (P.ch === L.jp.ch0) out.push({ type: 'jackpotOpen', lane: i, M: L.jp.M });
+        if (P.ch === L.jp.ch0) out.push({ type: 'jackpotOpen', lane: i, M: L.jp.M, z: L.jp.z });
         out.push({ type: 'jackpotUse', lane: i, M: L.jp.M, used, ch: L.jp.ch, ch0: L.jp.ch0, units: used * L.jp.M });
         if (L.jp.ch === 0) out.push({ type: 'soldOut', lane: i, M: L.jp.M });
       }

@@ -2,6 +2,12 @@
    Palette (GDD 13.1): navy #14234B, blue = mine #2F7DFF, red = horde #E5352B, gold = jackpot #FFC93C.
    Rules (GDD 13.5): buttons >= 48x48 (primary >= 56), fully above 80% of the page, text >= 16 px, titles >= 28 px. */
 
+/* iOS Safari: -webkit-text-stroke is inherited but paint-order is not applied to inheriting descendants, so a child
+   that inherits a thick stroke gets its outline painted OVER its fill (dark, unreadable text on real iPhones).
+   Force stroke-under-fill everywhere in the UI. */
+.gr-ui, .gr-ui * { paint-order: stroke fill; }
+.gr-logo-en { -webkit-text-stroke: 0; }
+
 .gr-ui {
   --navy: #14234B;
   --blue: #2F7DFF; --blue-hi: #8FC1FF; --blue-sh: #1B3E9E;

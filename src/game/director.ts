@@ -11,6 +11,8 @@ export interface DirectorHooks {
   heartPop(): void;
   edgePulse(color: 'red' | 'gold'): void;
   firstFeverReady(): void;
+  /** small SOLD OUT stamp on the jackpot gate itself after `delay` s (keeps the flood visible) */
+  soldOut(lane: number, delay: number): void;
 }
 
 export class Director {
@@ -80,7 +82,7 @@ export class Director {
     if (this.regen && this.now >= this.nextRegenHum) { this.a.sfx('boss_regen'); this.nextRegenHum = this.now + 1; }
     for (let i = this.soldOutPending.length - 1; i >= 0; i--) {
       const p = this.soldOutPending[i];
-      if (this.now >= p.at) { this.h.banner('SOLD OUT', 'soldout', 1.1); this.soldOutPending.splice(i, 1); }
+      if (this.now >= p.at) { this.h.soldOut(p.lane, 0); this.soldOutPending.splice(i, 1); }
     }
   }
 
@@ -94,10 +96,10 @@ export class Director {
         break;
       case 'gate': {
         a.sfx('gate', { n: e.N });
-        if (this.now - this.lastGatePop[e.lane] > 0.45) {
-          this.lastGatePop[e.lane] = this.now;
-          h.pop(`x${e.N}`, e.x, 4.6, e.fever ? 'gold' : 'gate');
-        }
+        // a steady stream does not flicker (GDD 11.1): pop only when a new chain starts in this lane;
+        // the chain label above the gate carries the live rate while the lane is fed
+        if (this.now - this.lastGatePop[e.lane] > 1.2) h.pop(`x${e.N}`, e.x, 4.6, e.fever ? 'gold' : 'gate');
+        this.lastGatePop[e.lane] = this.now;
         break;
       }
       case 'div':
@@ -126,7 +128,7 @@ export class Director {
         this.slow(0.35, big ? 1.2 : 1.0);
         r.fx.fovPunch(10, 0.5);
         r.fx.dolly(0.08, 0.5);
-        if (big) { r.fx.flash('#FFE27A', 0.2); h.banner('20 x 50 = 999', 'x999', 2.2); }
+        if (big) { r.fx.flash('#FFE27A', 0.2); h.pop('20 x 50 = 999', -4.5 + 3 * e.lane, e.z + 1.2, 'gold'); }
         a.sfx(big ? 'jackpot_x999' : e.M >= 99 ? 'jackpot_x99' : 'jackpot_x20');
         a.duck(1);
         this.jpOpenAt[e.lane] = this.now;
@@ -139,7 +141,7 @@ export class Director {
         h.jackpotCount(e.lane, this.jpTotal[e.lane]);
         break;
       case 'soldOut':
-        this.soldOutPending.push({ lane: e.lane, at: Math.max(this.now + 0.15, this.jpOpenAt[e.lane] + 0.4) });
+        this.soldOutPending.push({ lane: e.lane, at: Math.max(this.now + 0.15, this.jpOpenAt[e.lane] + 1.4) });
         break;
       case 'redPop':
         if (!e.spill) a.sfx('red_pop');
@@ -184,7 +186,7 @@ export class Director {
       case 'feverStart':
         this.hitStop(0.25);
         r.fx.fovPunch(8, 0.15);
-        h.banner('FEVER!', 'fever', 1.3);
+        h.banner('FEVER!', 'fever', 1.0);
         a.sfx('fever_start');
         break;
       case 'stomp':

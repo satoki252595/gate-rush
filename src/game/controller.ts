@@ -41,10 +41,11 @@ class Game {
   private stageClock = 0;
   private hintState = { arrowShown: false, nudgeShown: false, lastLane: -1, laneSince: 0, ghost: true, x20Arrow: 0 };
   private flash = [0, 0, 0, 0];
-  private jpCount = [{ v: 0, shown: 0, until: 0 }, { v: 0, shown: 0, until: 0 }, { v: 0, shown: 0, until: 0 }, { v: 0, shown: 0, until: 0 }];
+  private jpCount = [0, 1, 2, 3].map(() => ({ v: 0, shown: 0, until: 0, sold: 0 }));
   private fpsAcc = { n: 0, t: 0, fps: 60 };
   private wasPlayingBeforeHide = false;
   private regenHinted = false;
+  private labelsCleared = false;
 
   constructor(makeRenderer: (c: HTMLCanvasElement) => RendererLike) {
     this.r = makeRenderer(this.canvas);
@@ -63,6 +64,7 @@ class Game {
       heartPop: () => {},
       edgePulse: (color) => this.r.fx.flash(color === 'red' ? 'rgba(229,53,43,0.35)' : 'rgba(255,201,60,0.3)', 0.4),
       firstFeverReady: () => this.showHint('flick', 'したに はじく!', 3),
+      soldOut: (lane, delay) => { const c = this.jpCount[lane]; const t = performance.now() / 1000 + delay; c.sold = t; c.until = Math.min(c.until, t); },
     });
     this.input.onFever = () => {};
     this.input.onFirstTouch = () => { this.hintState.ghost = false; this.ui.labels.ghostThumb({ mode: 'off' }); };
@@ -177,18 +179,22 @@ class Game {
         this.audio.unlock();
         this.audio.sfx('game_start');
         this.audio.startMusic();
+        const anyStars = save.stars.some((x: number) => x > 0);
+        if (!anyStars) this.begin(); else this.showSelect();
+        // after begin()/showSelect(): opening a screen clears toasts, so the first-launch line must come last
         if (!save.audioHintSeen) {
           this.ui.screens.soundLine?.(3000);
           store.update((d) => { d.audioHintSeen = true; });
         }
-        const anyStars = save.stars.some((x: number) => x > 0);
-        if (!anyStars) this.begin(); else this.showSelect();
+        // GDD 14.5: if the context still is not running after the tap, say so and keep the "?" icon
+        setTimeout(() => { if (this.audio.status === 'off') this.ui.screens.toast('タップで おとを ON'); }, 700);
       },
     });
   }
 
   showSelect(): void {
     this.mode = 'select';
+    this.clearOnboarding();
     this.ui.hud.show(false);
     this.ses = null;
     const save = store.load();
@@ -214,8 +220,10 @@ class Game {
     this.r.setStage(o.stageId, STAGES[o.stageId as 1], save.hat ?? -1);
     this.ses = new Session(o.stageId, o.picks, o.seed);
     this.director.reset();
+    this.ui.labels.clear(); // stale wall/jackpot labels from the previous stage
+    this.labelsCleared = false;
     this.endAt = -1; this.endShown = false; this.stageClock = 0; this.acc = 0; this.regenHinted = false;
-    this.jpCount.forEach((c) => { c.v = 0; c.shown = 0; c.until = 0; });
+    this.jpCount.forEach((c) => { c.v = 0; c.shown = 0; c.until = 0; c.sold = 0; });
     const p = STAGES[o.stageId as 1];
     this.input.configure({
       travelPerU: travelPerU(this.sol), stageId: o.stageId, split: p.split,
@@ -273,6 +281,13 @@ class Game {
     return out;
   }
 
+  /** remove ghost thumb + hints (result screens, leaving a stage) */
+  private clearOnboarding(): void {
+    this.ui.labels.ghostThumb({ mode: 'off' });
+    for (const k of ['drag', 'dig', 'flick', 'regen', 'x20', 'div']) this.ui.labels.hint(k, { x: 0, y: 0, visible: false });
+    this.hintTimers = {};
+  }
+
   private showHint(id: string, text: string, secs: number, icon?: string) {
     const save = store.load();
     if (save.seenHints && save.seenHints[id] && id !== 'drag') return;
@@ -320,7 +335,8 @@ class Game {
       this.director.ready = playing && v.ready;
       this.director.regen = playing && v.lanes.some((l) => l.regen);
       this.r.render(v, dt);
-      if (playing || this.mode === 'paused' || this.mode === 'result' || this.mode === 'hidden') this.updateLabels();
+      if (ses.over) { if (!this.labelsCleared) { this.labelsCleared = true; this.ui.labels.clear(); this.clearOnboarding(); } }
+      else if (playing || this.mode === 'paused' || this.mode === 'hidden') this.updateLabels();
       this.ui.hud.update(this.hudState());
       if (playing) this.audio.update(dt, { fever: ses.s.fever.active, danger: ses.s.hearts <= 2 || [0, 1, 2, 3].some((i) => !ses.s.lanes[i].cleared && ses.tb(i) < 6) });
     }
@@ -386,12 +402,14 @@ class Game {
       if (lv.jp) {
         const q = this.r.project(laneCentre(i), 3.0, lv.jp.z);
         if (c.v > c.shown) c.shown = Math.min(c.v, c.shown + Math.max(1, c.v / 0.6 / 60) * 1);
-        L.jackpot(i, { x: q.x, y: q.y, text: `+${Math.round(c.shown)}`, visible: now < c.until });
+        const soldShown = c.sold > 0 && now >= c.sold && now < c.sold + 1.6;
+        L.jackpot(i, { x: q.x, y: q.y, text: now < c.until ? `+${Math.round(c.shown)}` : 'SOLD OUT', visible: now < c.until || soldShown });
       }
       // chain label on the fed lane (above the gate row)
       const fed = i === v.activeLane && v.firing && !lv.cleared && lv.f > K.GATE_Z;
       const g = this.r.project(lv.gateX, 2.6, K.GATE_Z + 0.9);
-      L.chain(i, { x: g.x, y: g.y, text: v.fever ? `FEVER x${lv.N}` : `x${lv.N}`, visible: fed, hot: v.fever });
+      const rate = Math.round(ses.s.fr * (v.fever ? 1.5 : 1) * lv.N);
+      L.chain(i, { x: g.x, y: g.y, text: v.fever ? `FEVER +${rate}/s` : `+${rate}/s`, visible: fed, hot: v.fever });
     }
     // onboarding x20 arrow (stage 1, L3 jackpot)
     if (this.opts.stageId === 1) {
@@ -435,6 +453,7 @@ class Game {
     this.mode = 'result';
     this.input.enabled = false;
     this.input.release();
+    this.clearOnboarding();
     const id = this.opts.stageId;
     const idx = id - 1;
     let newHat = false, newBest = false;
