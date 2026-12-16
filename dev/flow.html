@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#8FD3FF" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="ゆきのとりで" />
+<meta name="format-detection" content="telephone=no" />
+<meta name="description" content="ゆきのとりで - Gate Rush: Snow Line. 雪の砦から兵隊を撃ち出し、増殖ゲートで大軍にして赤い大群を押し返そう。" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+<title>ゆきのとりで - Gate Rush: Snow Line</title>
+<style>
+  /* Page hardening (GDD 3.3 / checklist 24). Never use 100vh: the controller sizes #app from visualViewport. */
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;background:#0b1a33}
+  #app{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;touch-action:none}
+  #stage{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;overflow:hidden;touch-action:none}
+  #game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #labels,#hud,#screens{position:absolute;inset:0;pointer-events:none}
+  #boot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 18px/1.4 "Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;background:#0b1a33}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="labels"></div>
+    <div id="hud"></div>
+    <div id="screens"></div>
+    <div id="boot">よみこみ中…</div>
+  </div>
+</div>
+<noscript>このゲームには JavaScript が必要です。</noscript>
+<script type="module" src="./flow.ts"></script>
+</body>
+</html>

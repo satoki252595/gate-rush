@@ -165,6 +165,15 @@ if (LA > 0) {
     R[st].lookahead = a;
   }
 }
+// info (GDD 12.4 RE-PROVE 1): thumb-travel + lane-assist model (src/sim/thumb-bot.js), no gate
+{
+  const { thumb } = await import('./thumb-bot.js');
+  log('\n=== THUMB MODEL (info, 30 seeds): noisy decisions + thumb speed limit 12 u/s (20 u/s) + input lane assist ===');
+  for (const st of [1, 2, 3, 4, 5]) {
+    const a = sum(runBot(st, (k) => thumb(k), SEEDS)), b = sum(runBot(st, (k) => thumb(k, { thumbSpeed: 20 }), SEEDS));
+    log(`S${st}: thumb12 win ${pct(a.win)} (${Number.isFinite(a.Tw) ? a.Tw.toFixed(1) : '-'} s, ${a.stars.toFixed(2)} stars)   thumb20 win ${pct(b.win)} (${Number.isFinite(b.Tw) ? b.Tw.toFixed(1) : '-'} s)`);
+  }
+}
 const fails = checks.filter((c) => !c.ok);
 log(`\n${checks.length - fails.length}/${checks.length} checks pass. FAIL: ${fails.map((f) => f.name).join(' | ') || 'none'}`);
 const j = arg('json', null);

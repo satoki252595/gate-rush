@@ -10,7 +10,9 @@
     "test": "vitest run && npm run test:bots",
     "test:unit": "vitest run",
     "test:bots": "node src/sim/ci.js --seeds 30 --lookahead 30 --out /tmp/gate-rush-bot-ci.txt",
-    "test:render": "node tests/render/render-check.mjs"
+    "test:render": "node tests/render/render-check.mjs",
+    "test:sw": "node tests/sw/migration-check.mjs",
+    "test:play": "node tests/play/real-build-sessions.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"
