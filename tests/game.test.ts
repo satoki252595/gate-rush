@@ -129,12 +129,12 @@ describe("stages & win/lose", () => {
     expect(s.phase).toBe("won");
   });
 
-  it("lose when breach count reaches 60", () => {
+  it("lose when breach count reaches 150", () => {
     const s = new GameSim(1);
     s.nEnemy = 0; s.nAlly = 0;
-    for (let i = 0; i < 60; i++) s.spawnEnemy(0, 7.3, 1);
+    for (let i = 0; i < 150; i++) s.spawnEnemy(0, 7.3, 1);
     (s as unknown as { checkBreach: () => void }).checkBreach();
-    expect(s.breachCount).toBe(60);
+    expect(s.breachCount).toBe(150);
     (s as unknown as { checkWinLose: () => void }).checkWinLose();
     expect(s.phase).toBe("lost");
   });
