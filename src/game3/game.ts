@@ -342,8 +342,11 @@ export class Game {
     const cur = this.lesson;
     if (cur && !this.lessonDone[cur.key] && s.t - this.lessonSince < 1.2 && (!want || want.key !== cur.key)) return;
     if (!want) { if (cur) { this.lesson = null; this.tip('', 0); this.ghostMode = null; } return; }
-    if (!cur || cur.key !== want.key) { this.lesson = want; this.lessonSince = s.t; this.ghostT = 0; this.tip(want.line, 1e9); }
+    if (!cur || cur.key !== want.key) { this.lesson = want; this.lessonSince = s.t; this.ghostT = 0; }
     else this.lesson = want;
+    // (the line is re-asserted every tick: anything that cleared the tip band cannot leave a lesson without its line)
+    const tipEl = $('tip');
+    if (!tipEl.classList.contains('on') || tipEl.textContent !== want.line) this.tip(want.line, 1e9);
     this.ghostMode = want.ghost;
   }
 
@@ -723,7 +726,7 @@ export class Game {
     this.scene.quiet = false;
     this.scene.teleChimes.length = 0;
     this.scene.settleRig();
-    this.tip('', 0);
+    if (this.stageId !== 0) this.tip('', 0);
     this.input.targetX = ses.s.cx;
     this.scene.hitstop = 0;
   }

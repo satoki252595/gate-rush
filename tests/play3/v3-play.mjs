@@ -18,6 +18,8 @@ const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
 // stage overrides for the win path (debug only); empty = the stage's real numbers (the default since the P1c retune)
 const WIN = JSON.parse(process.env.WIN_PARAMS || '{}');
 const winParams = Object.keys(WIN).length ? WIN : undefined;
+// P2c: a debug stand-in for the practice stage, used ONLY while the sim has no STAGES[0] (PRACTICE_PARAMS env, JSON)
+const STAND_IN = process.env.PRACTICE_PARAMS ? JSON.parse(process.env.PRACTICE_PARAMS) : null;
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const results = [];
@@ -32,10 +34,11 @@ async function playOut(page, W, H, opts = {}) {
   let flicks = 0, downs = 1, moves = 0, lastTick = -1, frozen = 0, maxInFlight = 0, finale = null, pauseDone = !opts.pauseAt, hideDone = !opts.hideAt;
   const checks = {};
   for (;;) {
-    const s = await page.evaluate(() => {
-      const st = window.__dbg.state(), b = window.__dbg.bot(), i = window.__dbg.input();
+    const kind = opts.kind || 'plan';
+    const s = await page.evaluate((kind) => {
+      const st = window.__dbg.state(), b = window.__dbg.bot(kind), i = window.__dbg.input();
       return { over: st.over, mode: st.mode, t: st.t, tick: st.tick, ready: !!(st.sim && st.sim.fever.ready), red: st.sim ? st.sim.red.total : 0, inFlight: st.sim ? st.sim.inFlight : 0, b, i };
-    });
+    }, kind);
     if (s.over || s.mode === 'result') break;
     if (Date.now() - t0 > (opts.maxMs || 200000)) { checks.timeout = true; break; }
     maxInFlight = Math.max(maxInFlight, s.inFlight);
@@ -137,15 +140,26 @@ for (const size of sizes) {
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   const res = { browser: br, size };
   await page.goto(url, { waitUntil: 'load' });
+  await page.evaluate(() => localStorage.clear()); // a first launch
+  await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__dbg && window.__dbg.ready, null, { timeout: 30000 });
   await sleep(500);
+  res.practiceStandIn = await page.evaluate((p) => { const g = window.__dbg.game; if (!g.hasPractice() && p) window.__dbg.practiceParams(p); return !!g.practiceParams; }, STAND_IN);
   res.textTitle = await textCheck(page);
-  // ---- title -> select -> stage 1 by real clicks: the LOSE path on the real numbers
+  // ---- P2c: the first start goes straight into the practice stage; the newcomer plan wins it with real pointer input
   await page.click('#b-start');
-  await sleep(250);
-  res.select = await page.evaluate(() => window.__dbg.state().screen);
-  res.textSelect = await textCheck(page);
-  await page.click('[data-stage="1"]');
+  await sleep(400);
+  const p0 = await page.evaluate(() => ({ stage: window.__dbg.state().stage, holding: window.__dbg.state().holding, screen: window.__dbg.state().screen }));
+  const prac = await playOut(page, W, H, { maxMs: 150000, kind: 'newcomer' });
+  const Pr = await page.evaluate(() => { const s = window.__dbg.state(); return s.sim && s.sim.result; });
+  await page.waitForFunction(() => window.__dbg.state().screen === 'result', null, { timeout: 9000 }).catch(() => {});
+  await sleep(1300);
+  await page.screenshot({ path: `${outDir}/${br}-${W}x${H}-practice-card.png` });
+  res.textPractice = await textCheck(page);
+  const nextText = await page.evaluate(() => { const n = document.getElementById('r-next'); return n ? n.textContent : null; });
+  res.practice = { firstStartIsPractice: p0.stage === 0 && p0.holding && p0.screen === null, win: Pr && Pr.win, time: Pr && +Pr.time.toFixed(1), stars: Pr && Pr.stars, nextText, flicks: prac.flicks, pops: Pr && Pr.pops };
+  // つぎは ステージ1 -> stage 1, waiting for a touch: the LOSE path (a newcomer-like novice holding the centre)
+  if (nextText) await page.click('#r-next');
   await sleep(400);
   const h0 = await page.evaluate(() => ({ mode: window.__dbg.state().mode, holding: window.__dbg.state().holding, tick: window.__dbg.state().tick, hint: document.getElementById('hint').classList.contains('on') }));
   await sleep(800);
@@ -163,7 +177,17 @@ for (const size of sizes) {
   await page.click('#r-retry');
   await page.waitForFunction(() => { const s = window.__dbg.state(); return s.mode === 'play' && s.holding && document.getElementById('hint').classList.contains('on'); }, null, { timeout: 5000 }).catch(() => {});
   res.lose = { win: L.result && L.result.win, reason: L.result && L.result.reason, time: L.result && +L.result.time.toFixed(1), margin: L.result && L.result.margin, marginText, cardAfterMs: cardAt - lossAt, retryPlayableMs: Date.now() - lossAt, play: lose };
-  // ---- the WIN path: stage 1 with the debug override, pause/resume and hidden/back in the middle
+  // after the practice is cleared, the title leads to the stage select, with the practice card above stage 1
+  await page.evaluate(() => window.__dbg.title());
+  await sleep(300);
+  await page.click('#b-start');
+  await sleep(300);
+  res.select = await page.evaluate(() => window.__dbg.state().screen);
+  res.selectCards = await page.evaluate(() => [...document.querySelectorAll('#stages .st')].map((b) => b.dataset.stage));
+  res.selectFits = await page.evaluate(() => { const r = document.getElementById('b-back').getBoundingClientRect(); return r.bottom <= window.innerHeight + 0.5; });
+  res.textSelect = await textCheck(page);
+  await page.screenshot({ path: `${outDir}/${br}-${W}x${H}-select.png` });
+  // ---- the WIN path: stage 1 (the plan, s30 route), pause/resume and hidden/back in the middle
   await page.evaluate((p) => window.__dbg.startStage(1, 1203, true, p), winParams);
   await sleep(300);
   const win = await playOut(page, W, H, { pauseAt: 12, hideAt: 22, finaleAt: 4000, maxMs: 200000 });
@@ -199,7 +223,7 @@ for (const size of sizes) {
   res.errorCount = errs.length;
   results.push(res);
   fs.writeFileSync(`${outDir}/${br}-results.json`, JSON.stringify(results, null, 1));
-  console.log(JSON.stringify({ size, br, lose: { ...res.lose, play: undefined }, win: { win: res.win.win, time: res.win.time, stars: res.win.stars }, pause: res.win.play.checks.pause, hidden: res.win.play.checks.hidden, next: res.next, hold: res.holdToStart, margins: res.margins.allInside, text: [res.textTitle.bad.length, res.textSelect.bad.length, res.textLose.bad.length, res.textWin.bad.length], errors: res.errorCount, finale: res.win.play.finale && res.win.play.finale.frameMs }));
+  console.log(JSON.stringify({ size, br, practice: res.practice, standIn: res.practiceStandIn, select: res.select, cards: (res.selectCards || []).join(","), selectFits: res.selectFits, textPractice: res.textPractice && res.textPractice.bad.length, lose: { ...res.lose, play: undefined }, win: { win: res.win.win, time: res.win.time, stars: res.win.stars }, pause: res.win.play.checks.pause, hidden: res.win.play.checks.hidden, next: res.next, hold: res.holdToStart, margins: res.margins.allInside, text: [res.textTitle.bad.length, res.textSelect.bad.length, res.textLose.bad.length, res.textWin.bad.length], errors: res.errorCount, finale: res.win.play.finale && res.win.play.finale.frameMs }));
   await ctx.close();
 }
 await browser.close();

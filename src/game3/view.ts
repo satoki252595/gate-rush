@@ -8,7 +8,7 @@ export function fortZ(): number { return L.CANNON_Z - L.RING_R - 0.15; }
 /**
  * The red front line (DIRECTION 2.3: f = 0 our fort, 1 the castle wall; f < OVERRUN = the red line is below the gate
  * row). f in [0, ovr] spans the corridors from the fort up to the gate row. Above it the courtyard: the strip right
- * behind the arches is hidden by the boards on screen (gate row .. `occZ`), so the line crosses it in the first 0.05 of f
+ * behind the arches is hidden by the boards on screen (gate row .. `occZ`), so the line crosses it in the first 0.02 of f
  * and then spans the visible courtyard (`occZ` - 0.4 .. the castle wall), eased (^0.75).
  */
 export function frontZ(f: number, ovr = 0.3, occZ = L.GATE_Z - 1.6): number {
@@ -16,7 +16,7 @@ export function frontZ(f: number, ovr = 0.3, occZ = L.GATE_Z - 1.6): number {
   const vis = Math.min(g, occZ - 0.4);
   const ff = Math.max(0, Math.min(1, f));
   if (ff < ovr) return fort - (ff / ovr) * (fort - g);
-  const cross = 0.05;
+  const cross = 0.02;
   if (ff < ovr + cross) return g - ((ff - ovr) / cross) * (g - vis);
   return vis - Math.pow(Math.max(0, (ff - ovr - cross) / (1 - ovr - cross)), 0.75) * (vis - castle);
 }

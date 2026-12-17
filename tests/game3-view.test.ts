@@ -34,11 +34,11 @@ describe('front line mapping', () => {
 });
 
 describe('the red edge as drawn (P2b)', () => {
-  it('crosses the strip hidden by the boards in the first 0.05 of f, then lives in the visible courtyard', () => {
+  it('crosses the strip hidden by the boards in the first 0.02 of f, then lives in the visible courtyard', () => {
     L.setDepth(0);
     const occ = L.GATE_Z - 1.8;
     expect(frontZ(0.3, 0.3, occ)).toBeCloseTo(L.GATE_Z, 6);
-    expect(frontZ(0.35, 0.3, occ)).toBeCloseTo(occ - 0.4, 6);
+    expect(frontZ(0.32, 0.3, occ)).toBeCloseTo(occ - 0.4, 6);
     expect(frontZ(1, 0.3, occ)).toBeCloseTo(L.CASTLE_Z + 0.55, 6);
   });
   it('with half the horde or more it is the sim front; few reds stand near the castle whatever the front says', () => {

@@ -677,7 +677,8 @@ export class Scene3 {
     }
     // ---- blue army (the persistent crowd A; in the corridors in front of the red line when overrun)
     // the army holds the corridors only while the drawn red edge is at or below the gate row
-    w.blue.overrun = fZ > this.occZ - 0.5;
+    // (or when the visible courtyard in front of the red edge is under ~0.5 u: no room to stand there)
+    w.blue.overrun = fZ > this.occZ - 0.9;
     w.blue.occZ = this.occZ;
     for (let c = 0; c < 3; c++) w.blue.plugged[c] = v.corridors[c].plug > 0;
     w.blue.flood = v.fever.active || (s.over && s.win);
