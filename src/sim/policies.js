@@ -81,5 +81,7 @@ export const ORDERS = {
   rot1234: [0, 1, 2, 3], rot4321: [3, 2, 1, 0], rot2143: [1, 0, 3, 2], rot1324: [0, 2, 1, 3],
   pingpong: [0, 1, 2, 3, 2, 1], pingpongR: [3, 2, 1, 0, 1, 2],
   hubL1: [0, 1, 0, 2, 0, 3], hubL2: [1, 0, 1, 2, 1, 3], hubL3: [2, 0, 2, 1, 2, 3], hubL4: [3, 0, 3, 1, 3, 2],
+  // R2 re-check (verify-r2 bots_balance): two- and three-lane patterns that beat the M3 board on some stages (INFO rows)
+  pair34: [2, 3], pair14: [0, 3], tri124: [0, 1, 3],
 };
 export { laneCentre };

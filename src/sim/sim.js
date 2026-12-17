@@ -17,6 +17,7 @@ export const K = {
   OVERKILL_SPILL: 0.5, SPILL_CAP: 300, GRACE_TICKS: 6, X_MAX: 5.6, CANNON_VMAX: 22, SMOOTH: 0.06,
   PICK_MASS: 1.08, SURGE_MULT: 1.8, SURGE_DUR: 5, HARD_END: 200,
   THICK_HEARTS: 3, THICK_RAGE_DELAY: 4, FROST_FEVER_DUR: 11.0,
+  LS_ENTRY_GAP: 1.0, // R2.1: the line-crossing heart cost is charged at most once per this many s ACROSS lanes
 };
 // The three shipped Snowpack picks are pure gifts (no enemy-mass compensation): with any mass cost they lowered
 // the casual win rate (balance QA v2 r1). pickMass still applies to the unshipped CI picks (slow / sharp / lucky).
@@ -388,7 +389,12 @@ export function step(s, input) {
     if (L.cleared) continue;
     if (ls && ls.entry) {
       // LAST STAND entry: the front crossing the line costs `entry` hearts (the wall cracks), at most once per `cool` s per lane
-      if (L.f <= ls.line && !L.inLs) { L.inLs = true; if (t >= (L.lsCool || 0)) { s.hearts -= ls.entry; s.stats.heartsLost += ls.entry; L.lsCool = t + ls.cool; } }
+      // and (R2.1) at most once per LS_ENTRY_GAP s across lanes: in RAGE several fronts cross on the same tick and took up
+      // to 4 of 5 hearts at once. A lane that crosses inside the gap pays nothing for the crossing (it bleeds if it breaches).
+      if (L.f <= ls.line && !L.inLs) {
+        L.inLs = true;
+        if (t >= (L.lsCool || 0) && t >= (s.lsEntryT ?? -Infinity) + K.LS_ENTRY_GAP) { s.hearts -= ls.entry; s.stats.heartsLost += ls.entry; L.lsCool = t + ls.cool; s.lsEntryT = t; }
+      }
       else if (L.f > ls.line + 1) L.inLs = false;
     }
     if (L.f <= K.BREACH) {

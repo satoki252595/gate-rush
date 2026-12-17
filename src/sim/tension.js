@@ -57,6 +57,14 @@ function buildCells() {
     add('I-closed', 'rand1-3 thumb10+flick', st, { k: 'rand', lo: 1, hi: 3, thumb: 10 });
     add('I-closed', 'wiggle', st, { k: 'bot', name: 'wiggle' });
   }
+  // R2 re-check patterns (verify-r2 bots_balance, not gated yet): pair 3+4 4 s won S3 28-46 %, pair 1+4 1.5-2 s S5 34-43 %
+  for (const [lab, spec, picks] of [
+    ['pair34 d4 instant+flick', { k: 'rot', order: 'pair34', dwell: 4 }, []],
+    ['pair14 d1.5 instant+flick', { k: 'rot', order: 'pair14', dwell: 1.5 }, []],
+    ['pair14 d2 thumb10+flick', { k: 'rot', order: 'pair14', dwell: 2, thumb: 10 }, []],
+    ['pair14 d2 thumb10+flick rapid', { k: 'rot', order: 'pair14', dwell: 2, thumb: 10 }, ['rapid']],
+    ['tri124 d2 instant+flick', { k: 'rot', order: 'tri124', dwell: 2 }, []],
+  ]) for (const st of [3, 4, 5]) add('I-pairs', lab, st, spec, picks);
   // overfit check: rotations the reviewer did NOT use
   for (const o of ['rot4321', 'rot2143', 'rot1324', 'pingpongR', 'hubL1', 'hubL4']) for (const d of [2, 3, 4, 5]) for (const st of [3, 4, 5]) add('I-rot-extra', `${o} d${d} thumb10+flick`, st, { k: 'rot', order: o, dwell: d, thumb: 10 });
   return C;

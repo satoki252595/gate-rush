@@ -39,6 +39,8 @@ export interface SimState {
   feverDur: number;
   /** R2 M3 tempo: wave list, actual per-lane multipliers, the ones the lane clock shows, s until the announced change (0 = none) */
   waves: { T: number; v: number[]; hot?: boolean }[]; tmAct: number[]; tmShow: number[]; tmNext: number;
+  /** R2.1: sim time of the last line-crossing heart cost (any lane); undefined before the first */
+  lsEntryT?: number;
   stats: {
     delivered: number; feverExtra: number; stompDmg: number; peakBodies: number; peakRed: number; shots: number; jpUnits: number;
     heartsLost: number; feverStarts: number; divLost: number; wallBreak: [number, number, number][]; jpOpenT: number | null; deliveredAt30: number;
