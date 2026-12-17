@@ -19,6 +19,7 @@ export const PLAN: Record<string, unknown> = { ...BRAIN_DEFAULT, ...HUMAN_PLAN, 
 /** the newcomer (P1d): centre first, then the nearest plug, no glow; it learns the FEVER flick 4 s after the meter fills */
 export const NEWCOMER: Record<string, unknown> = { ...BRAIN_DEFAULT, ...NEWCOMER_PLAN };
 type BotKind = 'plan' | 'newcomer';
+type FfMode = 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer' | 'calm';
 type Mode = 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result';
 
 export const STAGE_INFO: Record<number, { name: string; sub: string; ready: boolean }> = {
@@ -706,8 +707,10 @@ export class Game {
     return { touch: a.touch, x: a.x, pop: known && !!a.pop };
   }
   /** fast-forward the attempt by `sec` s (no audio, no particles), for screenshots: mode 'plan' = the human plan,
-   *  'hold' = a novice who holds the centre gate and never steers or pops, 'nopop' = the plan without the FEVER pop */
-  ff(sec: number, mode: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer' = 'plan'): void {
+   *  'hold' = a novice who holds the centre gate and never steers or pops, 'nopop' = the plan without the FEVER pop,
+   *  'newcomer' = the newcomer bot, 'calm' = the newcomer without its pop (the practice screenshots wait on the FEVER
+   *  lines with it) */
+  ff(sec: number, mode: FfMode = 'plan'): void {
     const ses = this.ses;
     if (!ses || ses.over) return;
     if (this.holding) this.startPlay();
@@ -716,8 +719,8 @@ export class Game {
     const P = { ...PLAN, ...(mode === 'nodefend' ? { noDefend: true, defend: 'never' } : mode === 'noglow' ? { glow: 'ignore' } : {}) };
     const n = Math.round(sec * HZ);
     for (let i = 0; i < n && !ses.over; i++) {
-      const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : mode === 'newcomer' ? this.botAct('newcomer') : brainAct(ses.s, this.botMem, P);
-      if (mode === 'nopop') inp.pop = false;
+      const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : mode === 'newcomer' || mode === 'calm' ? this.botAct('newcomer') : brainAct(ses.s, this.botMem, P);
+      if (mode === 'nopop' || mode === 'calm') inp.pop = false;
       this.ev.length = 0;
       ses.tick(inp, this.ev);
       const v = ses.view();
@@ -778,7 +781,7 @@ export function installDebug(g: Game): void {
     telemetry: () => store.readTelemetry(),
     save: () => store.loadSave3(),
     bot: (kind?: 'plan' | 'newcomer') => g.bot(kind),
-    ff: (sec: number, mode?: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer') => { g.ff(sec, mode); return g.dbgState(); },
+    ff: (sec: number, mode?: FfMode) => { g.ff(sec, mode); return g.dbgState(); },
     /** debug-only stand-in for the practice stage while the sim has no stage 0 (tests); null clears it */
     practiceParams: (p: Record<string, unknown> | null) => { g.practiceParams = p; return g.hasPractice(); },
     lesson: () => g.lessonNow(),

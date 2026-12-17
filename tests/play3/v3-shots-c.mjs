@@ -59,23 +59,26 @@ for (const size of sizes) {
   await sleep(400);
   await page.mouse.up();
   await page.evaluate(() => window.__dbg.freeze(true));
-  // lesson 2: the left snow (the thumb holds the centre: nothing dug)
-  let ok = await ffUntil(() => window.__dbg.lesson().lesson === 'dig', 6, 0.2, 'hold');
-  await sleep(700); rec.lessons.dig = { ok, ...(await L()) }; await shot('P2-lesson-dig');
-  // lesson 3: the glowing gate
-  ok = await ffUntil(() => window.__dbg.lesson().lesson === 'glow', 30, 0.2, 'hold');
-  await sleep(700); rec.lessons.glow = { ok, ...(await L()) }; await shot('P3-lesson-glow');
-  // lesson 4: a squad in a mouth
-  ok = await ffUntil(() => window.__dbg.lesson().lesson === 'squad', 60, 0.2, 'hold');
-  await sleep(700); rec.lessons.squad = { ok, ...(await L()) }; await shot('P4-lesson-squad');
-  // lessons 5 and 6: FEVER ready - aim at the big snow, then flick. One gate alone cannot fill the meter (each gate
-  // type gives at most 60 %), so the plan (without its pop) plays until the meter is nearly full, then the thumb holds
-  // the centre: the meter fills with the cannon away from the big snow
-  await ffUntil(() => window.__dbg.state().sim.fever.meter > 0.9 || window.__dbg.state().sim.fever.ready, 60, 0.1, 'nopop');
-  ok = await ffUntil(() => window.__dbg.lesson().lesson === 'aimFever', 30, 0.1, 'hold');
-  await sleep(700); rec.lessons.aimFever = { ok, ...(await L()) }; await shot('P5-lesson-aim-fever');
-  ok = await ffUntil(() => window.__dbg.lesson().lesson === 'fever', 20, 0.1, 'nopop');
-  await sleep(700); rec.lessons.fever = { ok, ...(await L()) }; await shot('P6-lesson-flick-fever');
+  // lessons 2-4: the left snow, the glowing gate, a squad in a mouth. They come in the order the field brings them (the
+  // glow can burn before the snow line shows), so the thumb holds the centre (nothing dug) and each lesson is shot the
+  // first time it is on. Once the snow line is shot, the newcomer bot plays on without its pop ('calm': digs the left
+  // snow at 12 s, never reads the glow, defends every squad) - a long centre-only hold would lose the practice.
+  const NAME = { dig: 'P2-lesson-dig', glow: 'P3-lesson-glow', squad: 'P4-lesson-squad' };
+  for (let t = 0; t <= 45 && Object.keys(NAME).some((k) => !rec.lessons[k]); t += 0.2) {
+    const cur = await L();
+    if (NAME[cur.lesson] && !rec.lessons[cur.lesson]) { await sleep(700); rec.lessons[cur.lesson] = { ok: true, ...(await L()) }; await shot(NAME[cur.lesson]); }
+    const st = await page.evaluate(([x, m]) => window.__dbg.ff(x, m), [0.2, rec.lessons.dig ? 'calm' : 'hold']);
+    if (st.over) break;
+  }
+  for (const k of Object.keys(NAME)) if (!rec.lessons[k]) rec.lessons[k] = { ok: false, ...(await L()) };
+  // lessons 5 and 6: the first full meter teaches the flick (wherever the cannon points); after the first pop, the next
+  // full meter points the ghost at the big snow. The newcomer fills the meter on the centre and the left gate (each
+  // gate type gives at most 60 %) and never aims at the big snow by itself.
+  let ok = await ffUntil(() => window.__dbg.lesson().lesson === 'fever', 60, 0.1, 'calm');
+  await sleep(700); rec.lessons.fever = { ok, ...(await L()) }; await shot('P5-lesson-flick-fever');
+  await ffUntil(() => window.__dbg.game.ses.s.st.pops > 0, 20, 0.1, 'newcomer'); // the newcomer flicks
+  ok = await ffUntil(() => window.__dbg.lesson().lesson === 'aimFever', 60, 0.1, 'calm');
+  await sleep(700); rec.lessons.aimFever = { ok, ...(await L()) }; await shot('P6-lesson-aim-fever');
   // the newcomer finishes the practice stage
   await page.evaluate(() => window.__dbg.ff(150, 'newcomer'));
   await page.waitForFunction(() => window.__dbg.state().screen === 'result', null, { timeout: 9000 }).catch(() => {});

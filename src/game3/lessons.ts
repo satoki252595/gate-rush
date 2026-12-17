@@ -25,14 +25,16 @@ export interface LessonInput {
 export type Done = Partial<Record<LessonKey, boolean>>;
 
 /** the lesson to show now (null: nothing to teach right now). Order: aim first; then whatever the field asks for,
- *  most urgent first: a squad in a mouth, FEVER (aim it at the big snow, then flick), the glowing gate, the left snow. */
+ *  most urgent first: a squad in a mouth, FEVER (the flick at the first full meter, wherever the cannon points; aiming
+ *  it at the big snow from the next full meter on), the glowing gate, the left snow. The flick comes first so nobody
+ *  is left with a full meter and no way to fire it because they did not follow the ghost to the big snow. */
 export function pickLesson(i: LessonInput, done: Done): Lesson | null {
   if (!done.aim) return { key: 'aim', line: 'ゆびを おいて うごかす', ghost: { kind: 'wiggle' } };
   if (!done.squad && i.squadC >= 0) return { key: 'squad', line: 'てきを うちかえそう', ghost: i.cannonC === i.squadC ? null : { kind: 'drag', c: i.squadC } };
   if (i.ready) {
     const bigSnow = i.plug[2] > 0;
-    if (!done.aimFever && bigSnow && i.cannonC !== 2) return { key: 'aimFever', line: 'おおきな ゆきを ねらおう', ghost: { kind: 'drag', c: 2 } };
     if (!done.fever) return { key: 'fever', line: 'したに はじいて FEVER', ghost: { kind: 'flick' } };
+    if (!done.aimFever && bigSnow && i.cannonC !== 2) return { key: 'aimFever', line: 'おおきな ゆきを ねらおう', ghost: { kind: 'drag', c: 2 } };
   }
   if (!done.glow && i.glowC >= 0) return { key: 'glow', line: `ひかる ゲートは ${i.mult}ばい`, ghost: i.cannonC === i.glowC ? null : { kind: 'drag', c: i.glowC } };
   if (!done.dig && i.plug[0] > 0 && i.t >= 1.5) return { key: 'dig', line: 'ゆきを ほろう', ghost: i.cannonC === 0 ? null : { kind: 'drag', c: 0 } };

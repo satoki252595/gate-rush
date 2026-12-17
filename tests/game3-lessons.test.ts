@@ -19,11 +19,16 @@ describe('practice lessons', () => {
     const l = pickLesson({ ...base, squadC: 1, glowC: 2, ready: true }, { aim: true });
     expect(l?.key).toBe('squad');
   });
-  it('FEVER: aim it at the big snow first, then flick', () => {
-    expect(pickLesson({ ...base, ready: true }, { aim: true, dig: true })).toMatchObject({ key: 'aimFever', ghost: { kind: 'drag', c: 2 } });
+  it('FEVER: the flick first, wherever the cannon points; the big snow from the next full meter', () => {
+    expect(pickLesson({ ...base, ready: true }, { aim: true, dig: true })).toMatchObject({ key: 'fever', ghost: { kind: 'flick' } });
     expect(pickLesson({ ...base, ready: true, cannonC: 2 }, { aim: true, dig: true })).toMatchObject({ key: 'fever', ghost: { kind: 'flick' } });
-    // the big snow already open: just the flick
-    expect(pickLesson({ ...base, ready: true, plug: [0, 0, 0] }, { aim: true, dig: true })).toMatchObject({ key: 'fever' });
+    // flicked once: the next full meter points the ghost at the big snow, until the cannon is there
+    expect(pickLesson({ ...base, ready: true }, { aim: true, dig: true, fever: true })).toMatchObject({ key: 'aimFever', ghost: { kind: 'drag', c: 2 } });
+    expect(pickLesson({ ...base, ready: true, cannonC: 2 }, { aim: true, dig: true, fever: true })).toBe(null);
+    // the big snow already open: nothing to aim at
+    expect(pickLesson({ ...base, ready: true, plug: [0, 0, 0] }, { aim: true, dig: true, fever: true })).toBe(null);
+    // no full meter: no FEVER line
+    expect(pickLesson({ ...base, plug: [0, 0, 400] }, { aim: true, dig: true })).toBe(null);
   });
   it('the glowing gate says what gold is worth in this build', () => {
     const l = pickLesson({ ...base, glowC: 1, plug: [0, 0, 400] }, { aim: true, dig: true });
@@ -36,7 +41,7 @@ describe('practice lessons', () => {
   it('every line is one short kana line', () => {
     const lines = [
       pickLesson(base, {}), pickLesson(base, { aim: true }), pickLesson({ ...base, glowC: 1 }, { aim: true, dig: true }),
-      pickLesson({ ...base, squadC: 1 }, { aim: true }), pickLesson({ ...base, ready: true }, { aim: true }), pickLesson({ ...base, ready: true, cannonC: 2 }, { aim: true }),
+      pickLesson({ ...base, squadC: 1 }, { aim: true }), pickLesson({ ...base, ready: true }, { aim: true }), pickLesson({ ...base, ready: true }, { aim: true, fever: true }),
     ].map((l) => l?.line ?? '');
     expect(new Set(lines).size).toBe(6);
     for (const t of lines) { expect(t.length).toBeLessThanOrEqual(14); expect(t).not.toMatch(/[一-鿿]/); }
