@@ -88,9 +88,59 @@ R0 7000, Fr 230, x99 plug 40: planner 100% / 62 s, human 88% / 74 s, hold-x20 0%
   S1 at Fr 240-320: 95/77, 75/58, 58/40, 38/20, 23/12; S3 at Fr 195-230: 85/42, 73/35, 53/27, 33/10. The memorised
   schedule beats the human everywhere: no frontage passes both rows. Stopped tuning here (two redesigns done).
 
-## Final constants (sim.js K0 and stages.js)
+## P1 final constants (commit 96e9507; superseded by P1c below)
 Global: S 6/s (FEVER 9), flight 0.6 s, switch 0.25/0.5 s, queues 12/10/8, tau 0.2/0.6/2.5 s, kb 0.2, kr 0.3,
 F_MOUTH 90, F_ARMY 0.15, front speed 0.014 (start 0.02), start line 0.5, overrun 0.30 (tau x2), squad bleed 0.0003
 (start 0.0004), seize 9 s left alone, seized x2, FEVER 6 s / Fb x2.5 / tau x0.5, FEVER fill 5500 (start 2500),
 per-gate cap 0.6 (start 0.4), stomp 3%.
-Per stage: see stages.js (R0 6000 / 7000 / 5500, Fr 220 / 230 / 215, x999 plug 160 / 160 / 150, S3 guard 2400 Arm 26000).
+Per stage: R0 6000 / 7000 / 5500, Fr 220 / 230 / 215, x999 plug 160 / 160 / 150, S3 guard 2400 Arm 26000.
+
+# P1c (golden gate + damping + x3 stream) - tuning log
+
+All runs SIM3_WORKERS=4, quick seeds (humans and lazy 100, planner 24-30) unless noted. Configs and outputs are in
+`tuning/p1c/`. Human = HUMAN_PLAN (one learned plan for all stages) at 0.35 s reaction, 0.2 s lag, 25% / 10% slips.
+
+## Port and rescale (commit c08976a)
+- Ported: golden gate (gg copy), damping FIRE_MOVE + VMAX 34 (damping copy) plus a corridor assist in the sim (new: no
+  copy had it as a rule), the attackers' bots (attack copy; the clock sampler widened to periods 4-7 s and first burns
+  3-8 s for the irregular clock), the human FEVER fix (surges copy). Start values: the golden-gate author's cfg-final2
+  (Fr 755 / 790 / 750, R0 28000 / 24000 / 20000, rho 16, FEVER fill 6200 / 6000 / 5800, swing 8 s) with the irregular
+  clock of RULES-v2 2.1 (burn 3 s, flicker 3 s, gap 1.5-4 s, first 3-8 s, mult 3).
+- Rescale check (`rescale.js`, 300 seeds, planner 60): planner and both human rows at SCALE 1 vs 3 within |z| < 1 on all
+  stages at Fr x0.8 (`rescale-fr0.8-quick.txt`); at Fr x1 within |z| < 1.4 except the S3 planner, 82 vs 95 (z 2.27,
+  60 seeds) (`rescale-fr1-quick.txt`). biggest-open on S2 differs, 13% vs 3% (a coarse-grain effect at its margin).
+- At the author's frontage the irregular clock makes every stage too hard: human 3-15%, planner 82-95%.
+
+## Round g1 (`g1.json`, `g1.txt`): mult 3 / 4 x Fr x0.6-0.8, plan glow 'follow'
+- The glow-FOLLOWING plan lost to the same plan ignoring the glow (S1 Fr x0.6: 65 vs 83), and no plan reached the 0.6
+  gold-rush star. mult 4 is needed for the human rows (mult 3: S3 human 9-32%).
+## Human plan search (`hplans.js`, S1 mult 4 Fr x0.7, 80 seeds)
+- The 'idle' and 'late' reads (glow only instead of feeding, never instead of a dig or a horn) are best: 99% / 98-99% at
+  25% / 10% slips; 'ignore' 85% / 94%; 'follow' 73-96%. Gold share of wins: reading 0.26-0.38, ignoring 0.18-0.19.
+  HUMAN_PLAN.glow set to 'idle'.
+## Round g2 (`g2.json`, `g2.txt`): mult 4, Fr x0.75-0.9, plan 'idle'
+- S1 and S3 near every line (S1 x0.85: planner 100% / 71 s, human 89 / 97, ignore 56; S3 x0.9: 80 / 90, ignore 43).
+- S2 fails: biggest-open 23-60%, reading-vs-ignoring gap 6-9 points.
+## Rounds g3-g6: stage 2 only
+- g3: a 12 s swing gives the glow gap (30-42 points) but the planner that never defends wins 33-46% (a swing carries
+  the arch away from a standing squad); an 8 s swing: gap 6-9, biggest-open 23-45%.
+- g4: a 10 s swing: gap 8; bigger squads hurt the human as much as the never-defender.
+- g5: a stronger squad bleed (0.0005 / 0.0008) drops the human to 5-42%: rejected.
+- g6: frequent normal squads (every 6-9 s, 20-36, first 12-15 s) with the 12 s swing: human 72-77, ignore 44-54,
+  never-defend 0, single ideas <= 5. Kept.
+## Candidates (quick CI, `ci-cand*-quick.txt`)
+- cand1 (Fr x0.85 / x0.75 / x0.9; R0 trimmed to 26000 / 21600 / 18000 for the >95 s tail): 30 PASS, 4 FAIL (the gold
+  star was still 0.6 on every stage; S3 frontage sweep 90 / 79 / 54).
+- cand2 (+ goldStar 0.30, S3 Fr 650): every required line PASS on all stages at 100 seeds.
+- cand3 (S1 Fr 665, S2 Fr 610, S2 goldStar 0.31): S1 glow gap 39 but star share 16%; S2 gap 23. S2 back to 592.
+- Star thresholds from `starcal.js` on 300 PICK seeds (cand4: S1 665, S2 592, S3 650), aiming at about 30% of the
+  reading human's wins at 10% slips with glow-ignoring <= 5%: S1 0.29 (33% / 3%), S2 0.31 (29% / 2%), S3 0.30 (31% / 3%).
+- Glow tuning rounds used: one (mult 3 -> 4). The clock stayed as RULES-v2 2.1 wrote it.
+
+## P1c final constants (sim.js K0, stages.js)
+Global (base units, x3 at createStage): stream 6 (x3 = 18) / FEVER 9 (27), VMAX 34, fire while sliding, assist after 4
+ticks at rest, queues 10 / 12 / 8 (x3), tau 0.6 / 0.2 / 2.5 s per base body, kb 0.2, kr 0.3, F_MOUTH 90 (x3), F_ARMY
+0.15, front speed 0.014, overrun 0.30, squad bleed 0.0003 per base member, seize 9 s left alone, x2, FEVER 6 s, fill per
+stage, per-gate cap 0.6, stomp 3%. Glow: first 3-8 s, burn 3 s, flicker 3 s, gap 1.5-4 s, mult 4, open gates only.
+Per stage: S1 Fr 665 R0 26000 rho 16 goldStar 0.29; S2 Fr 592 R0 21600 rho 16, swing 12 s, sorties every 6-9 s
+(squads 20-36, first 12-15 s), goldStar 0.31; S3 Fr 650 R0 18000 rho 16 guard 2400 Arm 26000 goldStar 0.30.
