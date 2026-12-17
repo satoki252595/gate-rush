@@ -6,6 +6,14 @@ change is listed under "Balance changes (v2 r1)" below. The bot CI (`npm run tes
 R2 changed it again (tension: reading the board must beat fixed and random patterns); see "Balance changes (R2)". Since R2
 `npm test` also runs the tension gates (`npm run test:tension`, GDD 12.2).
 
+## R2.2 follow-ups (re-check of R2.1)
+| Where | Before | R2.2 | Why |
+|---|---|---|---|
+| fort-band hints (`controller.ts`, `hud.ts`) | start line, dig bubble, silent-sound line and ghost hand placed independently | one fort-band message at a time: while the start / drag line or the ghost hand is shown the silent-sound line waits (the first tap that starts the stage also brings the sound back; the "?" badge stays); the dig hint starts at the first touch; field hints (dig, stand, regen, div) never drop into the fort band; a visible silent-sound line is reserved on the label slot board | on the SE the dig bubble sat on 「タッチで スタート」 and the ghost hand; with audio suspended the sound line covered 「スタート」. ui-layout now asserts no pairwise overlap (held and after the first touch, audio off, 3 phone sizes) |
+| line-break caption | 「とっぱ!」 11 px under the heart, on the lane pill while it held | 16 px, above the heart; the heart starts above the lane's count pill and holds at 1.05x | the game's minimum text size is 16 px; the caption sat on the pill |
+| pause / hidden-tab overlay during a held stage | a backdrop tap or Space / arrows / A / D counted as the first touch | the input is disabled while paused or hidden | after つづける the stage ran with no finger down |
+| tests | hold-check probed a pulsing opacity with fixed waits; starcap guarded 11 px | hold-check waits on game state and covers stage cards, つぎへ, もういちど, the lose card, pause やりなおす, the pause backdrop and the Daily card in Chromium and WebKit; starcap guards 16 px | flaky under load; the guard did not match the claim |
+
 ## R2.1 follow-ups (director's re-check of R2)
 | Where | Before | R2.1 | Why |
 |---|---|---|---|
