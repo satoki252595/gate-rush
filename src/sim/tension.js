@@ -1,5 +1,5 @@
 // R2 tension gates: "reading the board must beat any fixed or random pattern" (balance targets of round R2).
-// node src/sim/tension.js [--seeds 100] [--workers N] [--json out.json] [--out log.txt] [--only G1,G4] [--quiet]
+// node src/sim/tension.js [--seeds 100] [--offset 0] [--workers N] [--json out.json] [--out log.txt] [--only G1,G4] [--quiet]
 // Exits 1 when any gate row is red. Runs the cells in parallel worker threads (the sim is deterministic, so the
 // result does not depend on the worker count). Seeds: createStage seed = stage*1000 + 17 + k*7919 (run.js play),
 // bot seed k, for k = 0..seeds-1, exactly as in ci.js.
@@ -87,7 +87,7 @@ async function workerMain() {
   parentPort.on('message', (cell) => {
     if (cell === null) { process.exit(0); }
     const runs = [];
-    for (let k = 0; k < cell.seeds; k++) {
+    for (let k = cell.offset || 0; k < (cell.offset || 0) + cell.seeds; k++) {
       const s = sim.createStage(cell.stage, cell.stage * 1000 + 17 + k * 7919, cell.picks);
       const bot = mk(cell.spec, k);
       while (!s.over) sim.step(s, bot.act(s));
@@ -120,12 +120,13 @@ function deviceBot(sim, B, k) {
 async function main() {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
   const SEEDS = Number(arg('seeds', 100));
+  const OFFSET = Number(arg('offset', 0)); // seed index offset: re-measure on seeds nobody tuned against
   const NW = Number(arg('workers', Math.max(2, Math.min(12, os.cpus().length - 2))));
   const only = arg('only', null);
   const dir = new URL('.', import.meta.url).pathname.replace(/\/$/, '');
   let cells = buildCells();
   if (only) { const g = only.split(','); cells = cells.filter((c) => g.some((x) => c.group.startsWith(x))); }
-  for (const c of cells) c.seeds = SEEDS;
+  for (const c of cells) { c.seeds = SEEDS; c.offset = OFFSET; }
   const res = new Map();
   const t0 = Date.now();
   await new Promise((resolve, reject) => {
@@ -150,7 +151,7 @@ async function main() {
     return { win: w.length / runs.length, heart: runs.filter((r) => r.hl >= 0.999).length / runs.length, anyBleed: runs.filter((r) => r.hl > 1e-6).length / runs.length,
       tw: med(w.map((r) => r.t)), hl: runs.reduce((a, r) => a + r.hl, 0) / runs.length, star3: runs.filter((r) => r.stars === 3).length / runs.length };
   };
-  log(`R2 tension gates, ${SEEDS} seeds/cell, ${cells.length} cells, ${NW} workers, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  log(`R2 tension gates, ${SEEDS} seeds/cell (offset ${OFFSET}), ${cells.length} cells, ${NW} workers, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   const groups = [...new Set(cells.map((c) => c.group))];
   const out = {};
   for (const g of groups) {

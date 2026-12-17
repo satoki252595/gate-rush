@@ -7,9 +7,10 @@
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173 --host 0.0.0.0",
-    "test": "vitest run && npm run test:bots",
+    "test": "vitest run && npm run test:bots && npm run test:tension",
     "test:unit": "vitest run",
     "test:bots": "node src/sim/ci.js --seeds 30 --lookahead 30 --out /tmp/gate-rush-bot-ci.txt",
+    "test:tension": "node src/sim/tension.js --seeds 100 --out /tmp/gate-rush-tension.txt --quiet",
     "test:render": "node tests/render/render-check.mjs",
     "test:sw": "node tests/sw/migration-check.mjs",
     "test:play": "node tests/play/real-build-sessions.mjs"
