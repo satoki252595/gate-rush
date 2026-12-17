@@ -24,6 +24,9 @@ export class Director {
   private faceUntil = 0;
   private face: Face = 'normal';
   private lastGatePop = [0, 0, 0, 0];
+  /** "÷2!" pops are throttled (QA C10): one per lane per DIV_POP_LANE s, one on screen per DIV_POP_ANY s */
+  private lastDivPop = [-9, -9, -9, -9];
+  private lastDivAny = -9;
   private lastPushSfx = [0, 0, 0, 0];
   private pushAcc = [0, 0, 0, 0];
   private jpTotal = [0, 0, 0, 0];
@@ -49,6 +52,8 @@ export class Director {
     this.jpTotal = [0, 0, 0, 0];
     this.jpOpenAt = [-1, -1, -1, -1];
     this.soldOutPending = [];
+    this.lastDivPop = [-9, -9, -9, -9];
+    this.lastDivAny = -9;
     this.rageShown = false;
     this.danger = this.ready = this.regen = this.heartsLow = false;
   }
@@ -104,7 +109,12 @@ export class Director {
       }
       case 'div':
         a.sfx('gate_div');
-        h.pop('÷2!', e.x, 4.4, 'div');
+        // a stream into the ÷2 half fires this ~8x/s: one "÷2!" per lane per second at most (the red board
+        // flash still marks every hit), and the label layer drops it when there is no free slot
+        if (this.now - this.lastDivPop[e.lane] >= 1.0 && this.now - this.lastDivAny >= 0.4) {
+          this.lastDivPop[e.lane] = this.lastDivAny = this.now;
+          h.pop('÷2!', e.x, 4.4, 'div');
+        }
         break;
       case 'wallHit':
         a.sfx('snow_hit', { frac: 1 - e.hp / e.hp0 });
@@ -127,10 +137,13 @@ export class Director {
         const big = e.M >= 999;
         this.slow(0.35, big ? 1.2 : 1.0);
         // GDD 11.3 asks FOV +10 and an 8 % pull-back; on a phone that shrinks the whole field to ~0.65x and the
-        // flood (the payoff) becomes tiny, so the breath is kept but halved
-        r.fx.fovPunch(5, 0.6);
-        r.fx.dolly(0.03, 0.6);
-        if (big) { r.fx.flash('#FFE27A', 0.2); h.pop('20 x 50 = 999', -4.5 + 3 * e.lane, e.z + 1.2, 'gold'); }
+        // flood (the payoff) becomes tiny, so the punch is strong but SHORT (gone before the flood crashes in) and
+        // carried by a hit of shake; all within the render-check envelope (FOV 10, dolly 8 %, shake 0.3)
+        r.fx.fovPunch(big ? 7 : 5, big ? 0.45 : 0.35);
+        r.fx.dolly(big ? 0.045 : 0.03, big ? 0.45 : 0.35);
+        r.fx.shake(big ? 0.28 : e.M >= 99 ? 0.18 : 0.12, big ? 0.5 : 0.32);
+        // the "20 x 50 = 999" line is a banner (banner band above the plates), not a pop on the jackpot plate
+        if (big) { r.fx.flash('#FFE27A', 0.2); h.banner('20 x 50 = 999', 'x999', 0.65); }
         a.sfx(big ? 'jackpot_x999' : e.M >= 99 ? 'jackpot_x99' : 'jackpot_x20');
         a.duck(1);
         this.jpOpenAt[e.lane] = this.now;
@@ -175,11 +188,11 @@ export class Director {
         break;
       case 'surge':
         a.sfx('surge_horn');
-        h.banner('ラッシュ!', 'surge', 1.4);
+        h.banner('ラッシュ!', 'surge', 0.6); // banners are quick flashes in play (QA C10)
         break;
       case 'rage':
         a.sfx('rage_horn');
-        if (!this.rageShown) { this.rageShown = true; h.banner('いかり!', 'rage', 1.4); }
+        if (!this.rageShown) { this.rageShown = true; h.banner('いかり!', 'rage', 0.6); }
         break;
       case 'feverReady':
         this.nextReadyChime = this.now;
@@ -188,7 +201,7 @@ export class Director {
       case 'feverStart':
         this.hitStop(0.25);
         r.fx.fovPunch(8, 0.15);
-        h.banner('FEVER!', 'fever', 1.0);
+        h.banner('FEVER!', 'fever', 0.6);
         a.sfx('fever_start');
         break;
       case 'stomp':

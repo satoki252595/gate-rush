@@ -37,7 +37,7 @@ export class SoundHub {
     const ico = el.querySelector('.gr-snd-ico');
     if (ico) ico.innerHTML = s === 'on' ? ICON.speakerOn : s === 'muted' ? ICON.speakerMuted : ICON.speakerOff;
     const txt = el.querySelector('.gr-snd-txt');
-    if (txt) txt.textContent = s === 'muted' ? 'おと OFF' : 'おと ON';
+    if (txt) txt.textContent = s === 'muted' ? 'おと OFF' : s === 'off' ? 'おと ?' : 'おと ON';
     el.setAttribute('aria-pressed', s === 'muted' ? 'false' : 'true');
   }
 }

@@ -31,7 +31,7 @@ export interface TitleOptions extends LooseProgress {
   firstLaunch?: boolean;
   /** "today" for the Daily streak chip (default: now) */
   date?: Date;
-  /** key art URL override (default: <base>art/hero-keyart.jpg) */
+  /** key art URL override (default: <base>art/title-diorama.jpg, rendered in-engine by dev/art.ts) */
   art?: string;
   /** the whole screen is the tap target; called synchronously in pointerup/click, then the title fades 0.25 s */
   onTap(): void;
@@ -134,6 +134,8 @@ export interface ScreensApi {
   soundLine(ms?: number): void;
   /** close any open screen (fade 0.2 s) and toasts */
   hideAll(): void;
+  /** landscape: full-window 「たてにしてね」 overlay with a rotating-phone icon (swallows every touch) */
+  rotate(on: boolean): void;
   readonly current: ScreenName | null;
 }
 
@@ -148,6 +150,23 @@ const asSave = (o: { save?: SaveData } & LooseProgress): SaveData =>
   o.save ?? sanitizeSave({ v: 3, stars: o.stars, bestTime: o.bestTime, hats: o.hats, hat: o.hat });
 const stageOf = (o: { stage?: number; stageId?: number }): number =>
   Math.min(5, Math.max(1, Math.round(Number(o.stage ?? o.stageId) || 1)));
+
+/**
+ * Lose reason line (GDD 8, QA C11) in words a child reads: lanes are the numbers 1-4 shown on the lane clock.
+ * [1] -> 「2ばんが とっぱされた」, [1,3] -> 「2ばんと 4ばんが とっぱされた」, [0,1,3] -> 「1・2・4ばんが とっぱされた」,
+ * all four -> 「ぜんぶ とっぱされた」, timeout -> 「じかんぎれ」.
+ */
+export const loseReasonText = loseReason; // single implementation in format.ts (unit-tested)
+
+/** rotate-the-phone glyph: a phone turning from landscape to portrait, with a curved arrow */
+const ROTATE_SVG = `<svg viewBox="0 0 96 96" aria-hidden="true">
+<path d="M18 30a34 34 0 0 1 30-16" fill="none" stroke="#14234B" stroke-width="9" stroke-linecap="round"/>
+<path d="M18 30a34 34 0 0 1 30-16" fill="none" stroke="#FFC93C" stroke-width="5" stroke-linecap="round"/>
+<path d="M44 6l9 8-10 7" fill="none" stroke="#14234B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M44 6l9 8-10 7" fill="none" stroke="#FFC93C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="gr-rotate-phone"><rect x="31" y="22" width="34" height="56" rx="7" fill="#fff" stroke="#14234B" stroke-width="4"/>
+<rect x="36" y="29" width="24" height="38" rx="2.5" fill="#8FD3FF"/><circle cx="48" cy="72" r="2.6" fill="#14234B"/></g>
+</svg>`;
 
 function fortSvg(): string {
   return `<svg class="gr-fort-svg" viewBox="0 0 220 120" aria-hidden="true">
@@ -241,6 +260,7 @@ export function createScreens(root: HTMLElement, hub: SoundHub): ScreensApi {
     }, Math.max(600, ms));
   }
 
+  let rotEl: HTMLElement | null = null; // landscape overlay (lazy)
   const api: ScreensApi = {
     // ------------------------------------------------------------ title
     title(o) {
@@ -251,7 +271,7 @@ export function createScreens(root: HTMLElement, hub: SoundHub): ScreensApi {
       const total = totalStars(save);
       const anyHat = save.hats.some(Boolean);
       const line = o.soundLine ?? o.firstLaunch ?? !save.audioHintSeen;
-      const art = o.art ?? `${BASE}art/hero-keyart.jpg`;
+      const art = o.art ?? `${BASE}art/title-diorama.jpg`;
       const flakes = Array.from({ length: 16 }, (_, i) => {
         const x = (i * 37 + 11) % 100, d = 6 + ((i * 7) % 6), dl = -((i * 1.3) % 7), sz = 5 + ((i * 5) % 6);
         return `<i style="left:${x}%;width:${sz}px;height:${sz}px;animation-duration:${d}s;animation-delay:${dl.toFixed(1)}s"></i>`;
@@ -437,11 +457,12 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       hub.register(snd);
       bindTap(snd, () => (o.onSound ? o.onSound() : hub.tap()), { armedAt: () => s.armedAt });
       s.el.append(col, snd);
-      if (o.credits && o.credits.length) {
-        const cr = h('div', 'gr-credits');
-        cr.innerHTML = o.credits.map((c) => `<div>♪ ${esc(c.title)} / ${esc(c.author)} (${esc(c.licence)})</div>`).join('');
-        s.el.appendChild(cr);
-      }
+      // CC BY 4.0 attribution: title / author (licence) per line + a visible link to the full credits page
+      // (sources, licence links, changes made); shown even if the audio manifest failed to load
+      const cr = h('div', 'gr-credits');
+      cr.innerHTML = (o.credits ?? []).map((c) => `<div>♪ ${esc(c.title)} / ${esc(c.author)} (${esc(c.licence)})</div>`).join('')
+        + '<a class="gr-credits-link" href="./credits.html" target="_blank" rel="noopener" data-action="credits">クレジット・ライセンス</a>';
+      s.el.appendChild(cr);
     },
 
     // ------------------------------------------------------------ win
@@ -471,7 +492,7 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
         lineHtml = `<span>タイム <b>${formatTime(o.time)}</b>${o.bestTime != null ? ` · ベスト ${formatTime(o.bestTime)}` : ''}</span>`;
       }
       col.innerHTML = `
-<div class="gr-emblem-wrap"><img class="gr-emblem" alt="" src="${BASE}art/victory-emblem.jpg" decoding="async" draggable="false"></div>
+<div class="gr-emblem-wrap"><img class="gr-emblem" alt="" src="${BASE}art/emblem-win.jpg" decoding="async" draggable="false"></div>
 <div class="gr-win-title gr-title-text">${o.daily ? 'デイリー クリア!' : `ステージ${id} クリア!`}</div>
 <div class="gr-stars${teaser ? ' has-teaser' : ''}">${teaser ?`<div class="gr-teaser"><span class="gr-teaser-gate">${ICON.gateArch}</span><span class="gr-teaser-t">x999 ???</span></div>` : ''}${[1, 2, 3].map((i) => `<span class="gr-star${i <= stars ? ' is-earned' : ''}" data-star="${i}"><span class="e">${ICON.star}</span><span class="f">${ICON.star}</span></span>`).join('')}</div>
 <div class="gr-score"><span class="gr-score-lbl">スコア</span><span class="gr-score-num">0</span></div>
@@ -481,8 +502,10 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
         const pr = h('div', 'gr-picks');
         const cards: HTMLButtonElement[] = [];
         for (const p of picks) {
-          const c = btn('gr-pick', `<span class="gr-pick-ico">${PICK_ICON[p]}</span><span class="gr-pick-name">${PICK_INFO[p].name}</span><span class="gr-pick-eff">${PICK_INFO[p].effect}</span><span class="gr-pick-cav">あいて ちょっと つよく</span><span class="gr-pick-check">${ICON.check}</span>`,
-            `${PICK_INFO[p].name} ${PICK_INFO[p].effect} あいて ちょっと つよく`);
+          // a downside line only for a pick that has one (v2 r1: none of the shipped picks costs enemy mass)
+          const cav = PICK_INFO[p].caveat ?? '';
+          const c = btn('gr-pick', `<span class="gr-pick-ico">${PICK_ICON[p]}</span><span class="gr-pick-name">${PICK_INFO[p].name}</span><span class="gr-pick-eff">${PICK_INFO[p].effect}</span>${cav ? `<span class="gr-pick-cav">${esc(cav)}</span>` : ''}<span class="gr-pick-check">${ICON.check}</span>`,
+            `${PICK_INFO[p].name} ${PICK_INFO[p].effect}${cav ? ` ${cav}` : ''}`);
           c.setAttribute('data-pick', p);
           c.setAttribute('aria-pressed', 'false');
           bindTap(c, () => {
@@ -558,9 +581,9 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       const left = Math.max(0, o.leftPct);
       const near = o.near ?? (left > 0 && left < 15);
       s.el.innerHTML = `<div class="gr-lose-bg"></div>
-<div class="gr-emblem-wrap gr-emblem-wrap--lose"><img class="gr-emblem" alt="" src="${BASE}art/defeat-emblem.jpg" decoding="async" draggable="false"></div>
+<div class="gr-emblem-wrap gr-emblem-wrap--lose"><img class="gr-emblem" alt="" src="${BASE}art/emblem-lose.jpg" decoding="async" draggable="false"></div>
 <div class="gr-lose-title gr-title-text">ざんねん…</div>
-<div class="gr-reason"><span>${esc(o.reason ?? loseReason(o.breached ?? [], !!o.timeout))}</span></div>
+<div class="gr-reason"><span>${esc(o.reason ?? loseReasonText(o.breached ?? [], !!o.timeout))}</span></div>
 <div class="gr-left">${near ? '<span class="gr-oshii">おしい!</span>' : ''}<span class="gr-left-t">${leftText(left)}</span></div>
 <div class="gr-left-bar"><i style="transform:scaleX(${(Math.min(100, left) / 100).toFixed(3)})"></i></div>`;
       const col = h('div', 'gr-lose-btns');
@@ -598,6 +621,21 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
     hideAll() {
       closeCur(200);
       if (toastEl) { toastEl.remove(); toastEl = null; }
+    },
+    rotate(on) {
+      if (!rotEl) {
+        if (!on) return;
+        // on <body>, not in the 480 px column: in landscape the column does not cover the window
+        rotEl = h('div', 'gr-ui gr-rotate', `<span class="gr-rotate-ico">${ROTATE_SVG}</span><span class="gr-rotate-t">たてにしてね</span>`);
+        rotEl.setAttribute('data-screen', 'rotate');
+        rotEl.setAttribute('role', 'alertdialog');
+        rotEl.setAttribute('aria-label', 'スマホを たてにしてね');
+        for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchmove', 'click', 'contextmenu']) {
+          rotEl.addEventListener(ev, (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }, { passive: false });
+        }
+        document.body.appendChild(rotEl);
+      }
+      rotEl.hidden = !on;
     },
     get current() { return cur ? cur.name : null; },
   };

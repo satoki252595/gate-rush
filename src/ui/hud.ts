@@ -72,8 +72,11 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
   const clock = h('div', 'gr-clock');
   clock.setAttribute('data-hud', 'laneclock');
   const segs: Seg[] = [0, 1, 2, 3].map((i) => {
+    // slim read-only gauge (QA C11): lane number 1-4 (the lose screen says 「2ばんが とっぱされた」), a thin track
+    // whose fill is the front distance, and the tier glyph; no button chrome
     const s = h('div', 'gr-seg',
-      `<div class="gr-seg-fill"></div><span class="gr-seg-glow"></span><span class="gr-seg-lbl">L${i + 1}</span><span class="gr-seg-ico"></span>`);
+      `<span class="gr-seg-num">${i + 1}</span><span class="gr-seg-track"><span class="gr-seg-fill"></span><span class="gr-seg-glow"></span></span><span class="gr-seg-ico"></span>`);
+    s.setAttribute('role', 'img');
     s.setAttribute('data-seg', String(i));
     clock.appendChild(s);
     return { el: s, fill: s.querySelector('.gr-seg-fill') as HTMLElement, ico: s.querySelector('.gr-seg-ico') as HTMLElement, state: '', frac: -1 };
@@ -97,6 +100,10 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
       pips.push({ el: p, f: p.querySelector('.f') as HTMLElement, v: 1 });
     }
     hearts.setAttribute('data-n', String(n));
+    // Thick Fort gives up to 8 hearts: more than 5 go into two rows (4+4, 4+3, 3+3) so the row stays clear of the
+    // enemy counter on a 375 px page
+    hearts.classList.toggle('is-2row', n > 5);
+    hearts.style.setProperty('--cols', String(Math.ceil(n / 2)));
     pipMax = n;
   }
   function popHeart(p: Pip): void {
@@ -183,7 +190,7 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
           seg.state = st;
           seg.el.setAttribute('data-t', st);
           seg.ico.innerHTML = st === 'c' ? ICON.check : TIER_ICON[Number(st)];
-          seg.el.setAttribute('aria-label', `L${i + 1} ${st === 'c' ? 'クリア' : TIER_NAME[Number(st)]}`);
+          seg.el.setAttribute('aria-label', `${i + 1}ばん ${st === 'c' ? 'クリア' : TIER_NAME[Number(st)]}`);
         }
         const f = L.cleared ? 0 : Math.round(clamp(L.frac, 0, 1) * 100) / 100;
         if (f !== seg.frac) { seg.frac = f; seg.fill.style.transform = `scaleX(${f})`; }

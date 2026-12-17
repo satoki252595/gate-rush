@@ -34,9 +34,12 @@ describe('number formats', () => {
 
 describe('lose texts (GDD 8)', () => {
   it('reason line', () => {
-    expect(loseReason([2])).toBe('L3 が とっぱされた');
-    expect(loseReason([0, 3])).toBe('ぜんぶ ふせげなかった');
-    expect(loseReason([])).toBe('ぜんぶ ふせげなかった');
+    expect(loseReason([2])).toBe('3ばんが とっぱされた');
+    expect(loseReason([1, 3])).toBe('2ばんと 4ばんが とっぱされた');
+    expect(loseReason([0, 1, 3])).toBe('1・2・4ばんが とっぱされた');
+    expect(loseReason([0, 1, 2, 3])).toBe('ぜんぶ とっぱされた');
+    expect(loseReason([0, 3])).toBe('1ばんと 4ばんが とっぱされた');
+    expect(loseReason([])).toBe('とりでが とっぱされた');
     expect(loseReason([1], true)).toBe('じかんぎれ');
   });
   it('remaining percentage', () => {

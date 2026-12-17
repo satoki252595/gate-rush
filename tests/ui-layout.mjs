@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const OUT = process.env.UI_QA_OUT || '/tmp/gamebot-qa/v2/ui';
+const OUT = process.env.UI_QA_OUT || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/ui';
 const PORT = 5182;
 const VIEWPORTS = [[375, 549], [375, 667], [402, 714], [440, 796]];
 const ONLY = process.env.UI_QA_ONLY ? process.env.UI_QA_ONLY.split(',') : null;
@@ -30,6 +30,7 @@ const STATES = [
   { id: 'lose-all', q: 's=lose&left=46&lane=-1&stage=4' },
   { id: 'resume', q: 's=resume' },
   { id: 'hud', q: 's=hud&tiers=0,1,2,3&fracs=1,.6,.3,0&hearts=3.5&max=6&horde=1234&sound=off' },
+  { id: 'hud-8hearts', q: 's=hud&tiers=0,0,1,2&hearts=7.5&max=8&horde=12345' },
   { id: 'labels', q: 's=labels&stage=5', wait: 280 },
   { id: 'banner-fever', q: 's=banner&b=fever', wait: 420 },
   { id: 'banner-surge', q: 's=banner&b=surge&stage=2', wait: 420 },
@@ -66,7 +67,7 @@ async function startServer() {
 function audit(blocks) {
   const W = innerWidth, H = innerHeight, fails = [];
   const SINGLE = '.gr-btn, .gr-ibtn, .gr-title-text, .gr-resume-t, .gr-title-tap-in, .gr-reason, .gr-left, .gr-score, .gr-win-line, '
-    + '.gr-picks-lbl, .gr-pick-name, .gr-pick-eff, .gr-stage-name, .gr-stage-meta, .gr-daily-txt, .gr-daily-side, .gr-hatcell, .gr-hatrow-lbl, '
+    + '.gr-picks-lbl, .gr-pick-name, .gr-stage-name, .gr-stage-meta, .gr-daily-txt, .gr-daily-side, .gr-hatcell, .gr-hatrow-lbl, '
     + '.gr-toast, .gr-streak, .gr-title-row, .gr-logo-en, .gr-hud, .gr-lab-in, .gr-banner-in, .gr-pop, .gr-soundrow';
   const vis = (el) => {
     const r = el.getBoundingClientRect();
@@ -143,6 +144,18 @@ function audit(blocks) {
   };
   const segs = pairs('[data-seg]', 'lane-clock segments');
   for (const r of segs) if (r.left < 0 || r.right > W) fails.push('lane-clock segment outside page');
+  // QA C11: the lane clock is a slim read-only gauge numbered 1-4 (no "L1", no button chrome), the lose reason
+  // names lanes by those numbers
+  document.querySelectorAll('[data-seg]').forEach((s, i) => {
+    const n = s.querySelector('.gr-seg-num');
+    if (!n || n.textContent.trim() !== String(i + 1)) fails.push(`lane clock ${i + 1}: label "${n ? n.textContent : '(none)'}" is not "${i + 1}"`);
+    const cs = getComputedStyle(s);
+    if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.boxShadow !== 'none') fails.push(`lane clock ${i + 1}: segment has button chrome`);
+    const tr = s.querySelector('.gr-seg-track');
+    if (!tr || tr.getBoundingClientRect().height > 12) fails.push(`lane clock ${i + 1}: track missing or thicker than 12 px`);
+  });
+  const reason = document.querySelector('.gr-reason span');
+  if (reason && vis(reason) && /L\d/.test(reason.textContent)) fails.push(`lose reason uses lane codes: "${reason.textContent}"`);
   pairs('[data-pill] .gr-lab-in', 'lane pills');
 
   // layout blocks

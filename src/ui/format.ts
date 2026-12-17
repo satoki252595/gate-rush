@@ -53,11 +53,17 @@ export function leftText(leftPct: number): string {
   return `あと ${shown}%`;
 }
 
-/** Lose reason line (GDD 8): one breached lane -> "L3 が とっぱされた", otherwise "ぜんぶ ふせげなかった". */
+/** Lose reason line (GDD 8, R1 C11) in words a child reads; lanes are the numbers 1-4 shown on the lane clock.
+ *  [1] -> 「2ばんが とっぱされた」, [1,3] -> 「2ばんと 4ばんが とっぱされた」, [0,1,3] -> 「1・2・4ばんが とっぱされた」,
+ *  all four -> 「ぜんぶ とっぱされた」, timeout -> 「じかんぎれ」. */
 export function loseReason(breached: readonly number[], timeout = false): string {
   if (timeout) return 'じかんぎれ';
-  if (breached.length === 1) return `L${breached[0] + 1} が とっぱされた`;
-  return 'ぜんぶ ふせげなかった';
+  const n = [...new Set(breached.filter((b) => b >= 0 && b <= 3))].sort((x, y) => x - y).map((b) => b + 1);
+  if (n.length === 1) return `${n[0]}ばんが とっぱされた`;
+  if (n.length === 2) return `${n[0]}ばんと ${n[1]}ばんが とっぱされた`;
+  if (n.length === 3) return `${n.join('・')}ばんが とっぱされた`;
+  if (n.length === 4) return 'ぜんぶ とっぱされた';
+  return 'とりでが とっぱされた';
 }
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);

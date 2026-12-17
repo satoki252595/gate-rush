@@ -42,7 +42,11 @@
   height: 48px; display: flex; align-items: center; gap: 1px; --pip: 20px;
   filter: drop-shadow(0 2px 0 rgba(20, 35, 75, .55));
 }
-.gr-hearts[data-n="6"], .gr-hearts[data-n="7"], .gr-hearts[data-n="8"] { --pip: 18px; }
+/* 6-8 hearts (Thick Fort): two rows of up to 4, so the row never reaches the enemy counter at 375 px */
+.gr-hearts.is-2row {
+  --pip: 19px; flex-wrap: wrap; align-content: center; gap: 2px;
+  width: calc(var(--cols, 4) * var(--pip) + (var(--cols, 4) - 1) * 2px);
+}
 .gr-heart { position: relative; width: var(--pip); height: var(--pip); flex: none; }
 .gr-heart > span { position: absolute; inset: 0; }
 .gr-heart .e svg { fill: rgba(20, 35, 75, .55); stroke: #fff; stroke-width: 2.4; }
@@ -97,14 +101,24 @@
 .gr-ibtn--light.gr-snd[data-sound="muted"] { background: #E3EAF5; }
 @keyframes gr-ring { 0% { transform: scale(.88); opacity: 1; } 100% { transform: scale(1.28); opacity: 0; } }
 
+/* Lane clock (GDD 3.5, QA C11): a slim read-only gauge per lane, not a row of buttons: lane number, a thin track
+   whose fill is the front distance (full = rim, empty = breach), tier glyph (1 chevron / 2 chevrons / skull / check).
+   Tier signals: colour + glyph + pulse (1 Hz warn, 3 Hz danger) + white ring and red glow on danger. */
 .gr-clock {
   position: absolute; left: 0; right: 0; top: calc(var(--sat) + 14%);
-  height: clamp(28px, 6%, 40px); translate: 0 -50%;
+  height: 22px; translate: 0 -50%;
 }
 .gr-seg {
-  position: absolute; top: 0; left: 0; height: 100%; border-radius: 11px; overflow: hidden; contain: layout style;
-  background: var(--bar-bg, rgba(232, 247, 255, .55));
-  box-shadow: 0 0 0 2px rgba(20, 35, 75, .92), 0 3px 0 2px rgba(20, 35, 75, .3);
+  position: absolute; top: 0; left: 0; height: 100%; contain: layout style;
+  display: flex; align-items: center; gap: 3px;
+}
+.gr-seg-num {
+  flex: none; min-width: 11px; text-align: center; font-size: 16px; line-height: 1; font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 4px var(--navy); paint-order: stroke fill; text-shadow: 0 1px 0 var(--navy);
+}
+.gr-seg-track {
+  position: relative; flex: 1 1 auto; min-width: 8px; height: 8px; border-radius: 4px; overflow: hidden;
+  background: rgba(20, 35, 75, .5); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .75);
 }
 .gr-seg-fill {
   position: absolute; inset: 0; border-radius: inherit; transform-origin: left center;
@@ -112,27 +126,25 @@
 }
 .gr-seg[data-t="1"] .gr-seg-fill { background: linear-gradient(#FFD877, var(--amber) 55%, #E89400); }
 .gr-seg[data-t="2"] .gr-seg-fill { background: linear-gradient(#FF8278, var(--danger) 55%, #B9241C); }
-.gr-seg-glow { position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 255, 255, .5); opacity: 0; }
-.gr-seg[data-t="1"] { animation: gr-warn 1s ease-in-out infinite; }
+.gr-seg-glow { position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 255, 255, .6); opacity: 0; }
+.gr-seg-ico { position: relative; flex: none; width: 17px; height: 17px; margin-left: -8px; } /* glyph sits on the end of the track */
 .gr-seg[data-t="1"] .gr-seg-glow { animation: gr-glow 1s ease-in-out infinite; }
-.gr-seg[data-t="2"] {
-  box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--navy), 0 0 10px 4px rgba(229, 53, 43, .55);
-  animation: gr-danger .3333s ease-in-out infinite alternate;
+.gr-seg[data-t="1"] .gr-seg-ico { animation: gr-warn 1s ease-in-out infinite; }
+.gr-seg[data-t="2"] .gr-seg-track {
+  height: 10px; border-radius: 5px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--navy), 0 0 8px 3px rgba(229, 53, 43, .7);
 }
 .gr-seg[data-t="2"] .gr-seg-glow { animation: gr-glow .3333s ease-in-out infinite; }
+.gr-seg[data-t="2"] .gr-seg-ico { animation: gr-danger .3333s ease-in-out infinite alternate; }
+.gr-seg[data-t="2"] .gr-seg-num { color: #FFD0CB; }
 .gr-seg[data-t="c"] { opacity: .5; }
 .gr-seg[data-t="c"] .gr-seg-fill { display: none; }
-.gr-seg-lbl {
-  position: absolute; left: 7px; top: 50%; translate: 0 -50%; font-size: 16px; letter-spacing: -.02em;
-  -webkit-text-stroke: 4px var(--navy); paint-order: stroke fill;
-}
-.gr-seg-ico { position: absolute; right: 5px; top: 50%; width: 22px; height: 22px; translate: 0 -50%; }
-@keyframes gr-glow { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
-@keyframes gr-warn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-@keyframes gr-danger { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes gr-glow { 0%, 100% { opacity: 0; } 50% { opacity: .6; } }
+@keyframes gr-warn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+@keyframes gr-danger { from { transform: scale(1); } to { transform: scale(1.22); } }
 
 .gr-marker {
-  position: absolute; left: 0; top: calc(100% - 8px); width: 20px; height: 15px; margin-left: -10px; z-index: 2;
+  position: absolute; left: 0; top: calc(100% - 5px); width: 18px; height: 13px; margin-left: -9px; z-index: 2;
   filter: drop-shadow(0 2px 0 rgba(20, 35, 75, .6));
 }
 .gr-marker svg { width: 100%; height: 100%; display: block; }
@@ -166,22 +178,26 @@
 @keyframes gr-bob { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
 
 .gr-chain-in {
-  font-size: 24px; letter-spacing: .01em;
+  font-size: 22px; letter-spacing: .01em; font-variant-numeric: tabular-nums;
   -webkit-text-stroke: 6px var(--blue-sh); paint-order: stroke fill;
   text-shadow: 0 2px 0 var(--navy);
 }
 .gr-chain.is-hot .gr-chain-in {
-  font-size: 26px; color: #FFD84A; -webkit-text-stroke-color: var(--gold-ol);
-  text-shadow: 0 2px 0 #3A2500, 0 0 12px rgba(155, 229, 100, .8);
+  font-size: 22px; color: #FFD84A; -webkit-text-stroke-color: var(--gold-ol);
+  text-shadow: 0 2px 0 #3A2500, 0 0 10px rgba(155, 229, 100, .8);
 }
 
+/* wall HP: compact (block icon + number) so it fits one lane; the HP bar is a strip along the bottom edge */
 .gr-wall-in {
-  position: relative; display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 4px;
-  border-radius: 15px; background: rgba(20, 35, 75, .88); box-shadow: 0 0 0 2px rgba(255, 255, 255, .6);
-  font-size: 18px; font-variant-numeric: tabular-nums;
+  position: relative; display: flex; align-items: center; gap: 3px; height: 28px; padding: 0 9px 3px 4px;
+  border-radius: 14px; background: rgba(20, 35, 75, .88); box-shadow: 0 0 0 2px rgba(255, 255, 255, .6);
+  font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums;
 }
-.gr-wall-ico { width: 22px; height: 22px; flex: none; }
-.gr-wall-bar { position: relative; width: 34px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.gr-wall-ico { width: 20px; height: 20px; flex: none; }
+.gr-wall-bar {
+  position: absolute; left: 9px; right: 9px; bottom: 3px; height: 4px; border-radius: 2px;
+  background: rgba(255, 255, 255, .22); overflow: hidden;
+}
 .gr-wall-bar i { position: absolute; inset: 0; transform-origin: left center; background: linear-gradient(90deg, #BFE3FF, #fff); }
 .gr-wall.is-low .gr-wall-bar i { background: linear-gradient(90deg, #FFC93C, #FFF1B0); }
 .gr-wall.is-low .gr-wall-in { box-shadow: 0 0 0 2px var(--gold), 0 0 10px 2px rgba(255, 201, 60, .7); }
@@ -197,19 +213,30 @@
 .gr-wall.is-over .gr-wall-in > :not(.gr-wall-x) { opacity: .45; }
 
 .gr-jp-in {
-  font-size: 34px; color: var(--gold); letter-spacing: .01em;
-  -webkit-text-stroke: 7px var(--gold-ol); paint-order: stroke fill;
-  text-shadow: 0 3px 0 #3A2500, 0 0 18px rgba(255, 201, 60, .85);
+  font-size: 28px; line-height: 1.15; color: var(--gold); letter-spacing: .01em; font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 6px var(--gold-ol); paint-order: stroke fill;
+  text-shadow: 0 3px 0 #3A2500, 0 0 14px rgba(255, 201, 60, .85);
+}
+/* SOLD OUT: a small stamp in the jackpot counter's slot (never a banner over the field) */
+.gr-jp.is-sold .gr-jp-in {
+  font-size: 16px; line-height: 1.15; letter-spacing: 0; color: var(--red); padding: 0 6px;
+  -webkit-text-stroke: 0; text-shadow: none; rotate: -4deg;
+  background: rgba(255, 241, 176, .96); border: 2.5px solid var(--red); border-radius: 7px;
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .gr-pop {
   position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; pointer-events: none; contain: layout style;
-  font-size: 24px; -webkit-text-stroke: 6px var(--blue-sh); paint-order: stroke fill;
+  font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 6px var(--blue-sh); paint-order: stroke fill;
 }
+/* hidden measuring probes for the label size cache */
+.gr-probe { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; visibility: hidden; pointer-events: none; }
+.gr-probe .gr-pop { opacity: 1; }
 .gr-pop--div { color: #FF5A4E; -webkit-text-stroke-color: var(--red-ol); }
 .gr-pop--plus { font-size: 20px; color: #D6EBFF; -webkit-text-stroke-color: var(--navy); }
-.gr-pop--big { font-size: 36px; -webkit-text-stroke: 8px var(--navy); text-shadow: 0 0 16px rgba(143, 193, 255, .95); }
-.gr-pop--gold { font-size: 30px; color: var(--gold); -webkit-text-stroke: 7px var(--gold-ol); text-shadow: 0 0 12px rgba(255, 201, 60, .8); }
+.gr-pop--big { font-size: 32px; -webkit-text-stroke: 8px var(--navy); text-shadow: 0 0 16px rgba(143, 193, 255, .95); }
+.gr-pop--gold { font-size: 26px; color: var(--gold); -webkit-text-stroke: 7px var(--gold-ol); text-shadow: 0 0 12px rgba(255, 201, 60, .8); }
 .gr-pop--red { color: #FF6B5E; -webkit-text-stroke-color: var(--red-ol); }
 
 .gr-banner {
@@ -326,6 +353,8 @@
   box-shadow: 0 4px 0 rgba(20, 35, 75, .45); font-size: 18px; white-space: nowrap;
 }
 .gr-toast-ico { width: 30px; height: 30px; flex: none; color: var(--blue); }
+/* first-launch sound line: over the top HUD row (stage 1 is held until the first touch), off the fronts / cannon */
+.gr-toast--sound { top: calc(var(--sat) + 3px); scale: .86; transform-origin: 50% 0; }
 .gr-toast--sound .gr-toast-t { font-size: 16px; line-height: 1.3; }
 .gr-toast--sound b { font-size: 17px; }
 
@@ -581,6 +610,15 @@
   text-align: center; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .78);
   text-wrap: balance;
 }
+/* the link's 44 px hit area overflows its 20 px line (negative margins), so it adds no height above the sound row */
+.gr-credits-link {
+  display: inline-block; line-height: 20px; padding: 12px 16px; margin: -13px 0 -8px;
+  color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+  pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+@media (max-height: 600px) {
+  .gr-credits { font-size: 11px; line-height: 1.35; bottom: calc(var(--sab) + 8px); }
+}
 
 /* =================================================================== WIN */
 .gr-win-bg {
@@ -649,7 +687,8 @@
 .gr-pick.is-down { transform: translateY(3px); }
 .gr-pick-ico { width: 34px; height: 34px; flex: none; }
 .gr-pick-name { font-size: 16.5px; white-space: nowrap; letter-spacing: -.03em; }
-.gr-pick-eff { font-size: 16px; color: var(--blue); white-space: nowrap; letter-spacing: -.02em; }
+/* the effect may take two lines (e.g. 「ハート+3 / いかり おそく」): the cards have no downside line any more */
+.gr-pick-eff { font-size: 16px; line-height: 1.15; color: var(--blue); text-align: center; letter-spacing: -.02em; word-break: keep-all; line-break: strict; }
 .gr-pick-cav {
   margin-top: auto; width: calc(100% + 2px); padding: 2px 0; border-radius: 8px; text-align: center;
   font-size: 16px; line-height: 1.12; letter-spacing: -.05em; word-break: keep-all; line-break: strict;
@@ -726,6 +765,26 @@
 }
 .gr-resume-t {
   font-size: 28px; letter-spacing: .03em;
+  -webkit-text-stroke: 7px var(--navy); paint-order: stroke fill; text-shadow: 0 4px 0 var(--navy);
+}
+
+/* =================================================================== ROTATE (landscape, QA C12) */
+/* full-window (not just the 480 px column), above every layer; swallows touches so nothing plays underneath */
+.gr-rotate {
+  position: fixed; inset: 0; z-index: 1000; pointer-events: auto; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(ellipse 70% 80% at 50% 45%, #1F3D7A 0%, #0B1A33 100%);
+}
+.gr-rotate[hidden] { display: none; }
+.gr-rotate-ico { width: 96px; height: 96px; color: #fff; filter: drop-shadow(0 4px 0 var(--navy)); }
+.gr-rotate-ico .gr-rotate-phone { transform-origin: 48px 48px; animation: gr-rotphone 2.2s ease-in-out infinite; }
+@keyframes gr-rotphone {
+  0%, 18% { transform: rotate(-90deg); }
+  48%, 82% { transform: rotate(0deg); }
+  100% { transform: rotate(-90deg); }
+}
+.gr-rotate-t {
+  font-size: 30px; letter-spacing: .04em; white-space: nowrap;
   -webkit-text-stroke: 7px var(--navy); paint-order: stroke fill; text-shadow: 0 4px 0 var(--navy);
 }
 
