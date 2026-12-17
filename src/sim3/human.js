@@ -3,13 +3,13 @@
 //   decisions:  re-made every 0.4-0.6 s (not every tick)
 //   motor lag:  the decided cannon target reaches the cannon `lag` s later (0.2 s)
 //   slips:      each decision has a `slip` chance (25%) of 0.5 s of wrong aim (a random other corridor) or a lifted
-//               finger; corridor switches cost the sim's travel time (0.25 s / 0.5 s, no fire in transit)
+//               finger (slip model of the toy: a random corridor of three); corridor switches cost the sim's travel time (0.25 s / 0.5 s, no fire in transit)
 // The brain reads what the screen shows: rings (queues), plugs and cracks, squads (and how long they have stood),
 // the horn banner, the FEVER ring, the red line (front) and the blue count. Its rules are human rules of thumb,
 // written once (see REPORT.md); they are not fitted to the sim's seeds.
 
 import { CX, GT, corridorOf, meterFull, meterSum, isOpen, cloneLight } from './sim.js';
-import { inFlight, corrOfType } from './brain.js';
+import { inFlight, corrOfType, brainAct, DEFAULT } from './brain.js';
 
 function mulberry(a) {
   return () => {
@@ -20,7 +20,16 @@ function mulberry(a) {
   };
 }
 
-export const HUMAN = { react: 0.35, lag: 0.2, slip: 0.25, slipDur: 0.5, lift: 0.3, dec: [0.4, 0.6] };
+// slip: as the toy that DIRECTION 6.2 took the model from (scratch/faithful-final.mjs): 0.5 slips per s, each one
+// 0.5 s aimed at a random corridor of the three (a third of them land in the right one); lift = share of slips that
+// lift the finger instead (0 in the toy)
+export const HUMAN = { react: 0.35, lag: 0.2, slip: 0.25, slipDur: 0.5, lift: 0, dec: [0.4, 0.6], brain: 'plan' };
+
+// The plan a player learns after a few tries (fixed once; it is the best reflex script of the first scan, written as
+// rules a person would say): dig x99 at once; from 20 s dig x999 whenever the red line is above 0.35, keeping x99
+// fed; answer every horn at once; when FEVER is full pop it at the x999 plug (else the x99 plug, else where you are);
+// otherwise keep the x999 ring and the x99 ring topped and put the rest into x20.
+export const HUMAN_PLAN = { ...DEFAULT, feeder: 'topup', digOrder: [0, 2], digAt: { 0: 0, 2: 20 }, digMinF: 0.35, x999: 'stream', defend: 'always', defDelay: 0, pop: 'full', popAim: 'plug', digGuard: 2 };
 
 // the expert reader: returns { c, pop } (corridor to aim at, pop FEVER when there)
 export function readerDecide(v, mem) {
@@ -50,20 +59,16 @@ export function readerDecide(v, mem) {
     if (want && (dc < 0 || GT[v.type[c]].N > GT[v.type[dc]].N)) dc = c;
   }
   if (dc >= 0) return { c: dc, pop: false };
-  // 3. dig the left plug early: load the x20 ring a little first (or 3 s), then dig through
-  if (v.plug[0] > 0) {
-    if (mem.dig0 || qf(C) >= 6 || v.t >= 3) {
-      mem.dig0 = true;
-      if (isOpen(v, C) && v.sq[C] === 0 && qf(C) <= 1 && v.f < 0.3) return { c: C, pop: false };
-      return { c: 0, pop: false };
-    }
-  }
-  // 4. x999 plug: wait for FEVER when its ring is half full; else dig it once the red line is well up (keep x99 fed)
-  if (v.plug[Rr] > 0 && isOpen(v, 0) && meter < 0.5 && (mem.dig2 || (v.f >= 0.4 && v.t >= 15))) {
+  // 3. dig the left plug from the first second, straight through (a started dig is finished)
+  if (v.plug[0] > 0 && v.t >= 1) return { c: 0, pop: false };
+  // 4. x999 plug: wait for FEVER once its ring is past 40%; else dig it once the red line is up (keep x99 fed);
+  //    a started dig is finished unless the red line gets close
+  if (v.plug[Rr] > 0 && isOpen(v, 0) && (mem.dig2 ? v.f >= 0.2 : meter < 0.4 && v.f >= 0.35 && v.t >= 20)) {
     mem.dig2 = true;
-    if (isOpen(v, L) && v.sq[L] === 0 && qf(L) <= 3) return { c: L, pop: false };
+    if (isOpen(v, L) && v.sq[L] === 0 && qf(L) <= 2) return { c: L, pop: false };
     return { c: Rr, pop: false };
   }
+  if (mem.dig2 && v.f < 0.2) mem.dig2 = false;
   // 5. top up: x999 ring, x99 ring, else x20; if x20 is full or blocked, the next ring with room
   const ok = (c) => isOpen(v, c) && v.sq[c] === 0;
   if (ok(Rr) && qf(Rr) <= 4) return { c: Rr, pop: false };
@@ -78,9 +83,10 @@ export function human(opts = {}) {
   const r = mulberry(o.seed ?? 1);
   const hist = [];
   const lagQ = [];
-  const mem = { c: 1 };
+  const mem = { c: 1, bm: { c: 1, mode: 0, until: 0, rot: 0 } };
   let next = 0, target = { c: 1, pop: false }, slipUntil = -1, slipKind = null;
   const reactT = Math.round(o.react * 30), lagT = Math.round(o.lag * 30);
+  const plan = { ...DEFAULT, ...(o.plan || HUMAN_PLAN) };
   return {
     name: o.name || `human-${o.react}`,
     act(s) {
@@ -92,9 +98,13 @@ export function human(opts = {}) {
         if (r() < o.slip) {
           slipUntil = s.t + o.slipDur;
           if (r() < o.lift) slipKind = { lift: true };
-          else { const others = [0, 1, 2].filter((c) => c !== target.c); slipKind = { c: others[Math.floor(r() * others.length)] }; }
+          else slipKind = { c: Math.floor(r() * 3) };
         } else {
-          target = readerDecide(view, mem);
+          if (o.brain === 'plan') {
+            const inp = brainAct(view, mem.bm, plan);
+            const c = corridorOf(inp.x);
+            target = { c: c >= 0 ? c : target.c, pop: !!inp.pop || (meterFull(view) && plan.pop !== 'never') };
+          } else target = readerDecide(view, mem);
           mem.c = target.c;
         }
       }

@@ -157,12 +157,39 @@ export function planner(opts = {}) {
     cur = best; curP = bestP; until = s.tick + D; sig = eventSig(s);
   }
 
+  // what the player is doing, read from the input and the board: dig c / defend c / feed <gate> / pop / travel
+  const act = { key: '', mode: '', t: 0, mt: 0, gaps: [], modeGaps: [], endGaps: [], endTicks: { feed20: 0, feed99: 0, feed999: 0, defend: 0, dig: 0, other: 0 }, endT0: null };
+  function track(s, inp) {
+    const c = corridorOf(inp.x);
+    let key, mode;
+    if (inp.pop) { key = 'pop'; mode = 'pop'; }
+    else if (c < 0) { key = 'travel'; mode = 'travel'; }
+    else if (s.sq[c] > 0) { key = 'def' + c; mode = 'defend'; }
+    else if (s.plug[c] > 0) { key = 'dig' + c; mode = 'dig'; }
+    else { key = 'feed' + s.type[c]; mode = 'feed'; }
+    const allOpen = s.plug[0] === 0 && s.plug[2] === 0;
+    if (allOpen && act.endT0 == null) act.endT0 = s.t;
+    if (key !== act.key) { if (act.key) { act.gaps.push(s.t - act.t); if (allOpen) act.endGaps.push(s.t - act.t); } act.key = key; act.t = s.t; }
+    if (mode !== act.mode) { if (act.mode) act.modeGaps.push(s.t - act.mt); act.mode = mode; act.mt = s.t; }
+    if (allOpen) {
+      const e = act.endTicks;
+      if (mode === 'feed') e[['feed99', 'feed20', 'feed999'][s.type[c]]]++; else if (mode === 'defend') e.defend++; else if (mode === 'dig') e.dig++; else e.other++;
+    }
+  }
+  // endgame hand-over (diagnostic): once both plugs are open, play the plain ring-topping brain instead
+  const endBrain = opts.endgame === 'topup' ? { ...DEFAULT, digOrder: [], defend: 'always', pop: 'full', popAim: 'here' } : null;
+  const endMem = newMem();
+
   return {
     name,
     act(s) {
+      if (endBrain && s.plug[0] === 0 && s.plug[2] === 0) return brainAct(s, endMem, endBrain);
       if (!cur || s.tick >= until || eventSig(s) !== sig) decide(s);
-      return macroInput(s, cur, curP, mem);
+      const inp = macroInput(s, cur, curP, mem);
+      track(s, inp);
+      return inp;
     },
-    stats: () => ({ decisions: st.decisions, changes: st.changes, gaps: st.gaps, rollouts: st.rollouts, kinds: st.kinds }),
+    stats: () => ({ decisions: st.decisions, changes: st.changes, gaps: st.gaps, rollouts: st.rollouts, kinds: st.kinds,
+      actGaps: act.gaps, modeGaps: act.modeGaps, endGaps: act.endGaps, endTicks: act.endTicks, endT0: act.endT0 }),
   };
 }

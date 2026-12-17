@@ -24,11 +24,12 @@ export const K0 = {
   S: 6, S_FEVER: 9,      // stream bodies per s
   FLIGHT: 18,            // ticks (0.6 s) from the cannon to the gate row
   kb: 0.2, kr: 0.3, Fr: 180, F_MOUTH: 90, F_ARMY: 0.15, MOUTH_WIN: 120, // field (MOUTH_WIN = 4 s in ticks)
-  FRONT_V: 0.02, F0: 0.5, OVERRUN: 0.30, SQ_BLEED: 0.0004,
+  FRONT_V: 0.014, F0: 0.5, OVERRUN: 0.30, SQ_BLEED: 0.0003, // tuned: FRONT_V 0.02 -> 0.014, SQ_BLEED 0.0004 -> 0.0003
   SEIZE: 270,            // ticks a squad may stand before the gate is seized (9 s)
   SEIZE_MUL: 2,          // clearing a seized gate costs this many bodies per squad member
+  SEIZE_GRACE: 30,       // ticks after a stream hit during which the seize clock does not run
   OUT_WIN: 8,            // s of output the sortie looks at
-  FEVER_T: 180, FEVER_FB: 2.5, FEVER_FILL: 2500, FEVER_GATE_CAP: 0.6, STOMP: 0.03, FEVER_BLAST: 1,
+  FEVER_T: 180, FEVER_FB: 2.5, FEVER_FILL: 5500, FEVER_GATE_CAP: 0.6, STOMP: 0.03, FEVER_BLAST: 1, // tuned: FILL 2500 -> 5500
   HARD_END: 150,         // s: safety stop (counted as a loss "timeout"; CI checks nobody real gets near it)
   // rule switches for the redesign probes (0 / 'output' = DIRECTION 2.3 as written)
   OVR_STOP: 0,           // 1: while overrun the gates stop instead of running at half speed
@@ -79,7 +80,7 @@ export function createStage(stageId, seed, opts = {}) {
     type: [0, 1, 2],
     plug: [0, 0, 0], plug0: [0, 0, 0], lastHit: [0, 0, 0], regAcc: [0, 0, 0],
     q: [0, 0, 0], prog: [0, 0, 0],
-    sq: [0, 0, 0], seized: [0, 0, 0], sqT: [0, 0, 0], sqN: [0, 0, 0],
+    sq: [0, 0, 0], seized: [0, 0, 0], sqT: [0, 0, 0], sqN: [0, 0, 0], sqHit: [-9999, -9999, -9999],
     lastEmit: [-9999, -9999, -9999],
     out: new Array(3 * 8).fill(0), outSec: 0, // output per corridor in 1 s buckets (ring of OUT_WIN)
     mg: [0, 0, 0], // FEVER meter parts by gate TYPE, in 1/FEVER_FILL units
@@ -154,6 +155,7 @@ function emit(s, c) {
 
 function arrive(s, c) {
   if (s.sq[c] > 0) {
+    s.sqHit[c] = s.tick;
     const k = hitSquad(s, c, 1); s.st.kStream += k; s.st.defended++;
     if (s.K.DEF_FILL && k > 0 && s.feverT === 0) { const g = s.type[c]; s.mg[g] = Math.min(Math.round(s.K.FEVER_GATE_CAP * s.K.FEVER_FILL), s.mg[g] + s.K.DEF_FILL * k); }
     return;
@@ -248,7 +250,7 @@ export function step(s, inp) {
   let sqMembers = 0;
   for (let c = 0; c < 3; c++) {
     if (s.sq[c] <= 0) continue;
-    s.sqT[c]++;
+    if (tick - s.sqHit[c] > K.SEIZE_GRACE) s.sqT[c]++; // "left 9 s": the seize clock stops while the squad is being hit
     if (K.SQ_EAT && s.q[c] > 0 && s.sqT[c] % K.SQ_EAT === 0) s.q[c]--;
     if (!s.seized[c] && s.sqT[c] >= K.SEIZE) { s.seized[c] = 1; s.sq[c] *= K.SEIZE_MUL; s.st.seized++; }
     sqMembers += members(s, c);
@@ -281,7 +283,7 @@ export function step(s, inp) {
   if (s.Rn === 0 && s.Rg > 0 && p.arm > 0) { const r = s.A / p.arm; G = r >= 1 ? 1 : r * r; }
   const Fb = (K.F_MOUTH * m + K.F_ARMY * s.A) * (fever ? K.FEVER_FB : 1);
   const Kb = K.kb * Math.min(s.A, Fb) * G;
-  const Kr = Rc > 0 ? K.kr * Math.min(Rc, K.Fr) : 0;
+  const Kr = Rc > 0 ? (p.kr ?? K.kr) * Math.min(Rc, p.Fr ?? K.Fr) : 0; // stage may set its courtyard frontage
   s.accB += Kb / HZ;
   if (s.accB >= 1) { const n = Math.floor(s.accB); s.accB -= n; s.st.kField += killReds(s, n); }
   s.accR += Kr / HZ;
@@ -362,7 +364,7 @@ export function cloneState(s) {
     ...s,
     flT: s.flT.slice(), flC: s.flC.slice(), type: s.type.slice(),
     plug: s.plug.slice(), plug0: s.plug0, lastHit: s.lastHit.slice(), regAcc: s.regAcc.slice(), q: s.q.slice(), prog: s.prog.slice(),
-    sq: s.sq.slice(), seized: s.seized.slice(), sqT: s.sqT.slice(), sqN: s.sqN.slice(),
+    sq: s.sq.slice(), seized: s.seized.slice(), sqT: s.sqT.slice(), sqN: s.sqN.slice(), sqHit: s.sqHit.slice(),
     lastEmit: s.lastEmit.slice(), out: s.out.slice(), mg: s.mg.slice(),
     st: {
       ...s.st, firstEmit: s.st.firstEmit.slice(), plugOpen: s.st.plugOpen.slice(), plugBlast: s.st.plugBlast.slice(),
@@ -378,7 +380,7 @@ export function cloneLight(s) {
     ...s,
     flT: s.flT.slice(), flC: s.flC.slice(), type: s.type.slice(),
     plug: s.plug.slice(), lastHit: s.lastHit.slice(), regAcc: s.regAcc.slice(), q: s.q.slice(), prog: s.prog.slice(),
-    sq: s.sq.slice(), seized: s.seized.slice(), sqT: s.sqT.slice(), sqN: s.sqN.slice(),
+    sq: s.sq.slice(), seized: s.seized.slice(), sqT: s.sqT.slice(), sqN: s.sqN.slice(), sqHit: s.sqHit.slice(),
     lastEmit: s.lastEmit.slice(), out: s.out.slice(), mg: s.mg.slice(),
     st: ROLL_ST,
   };
