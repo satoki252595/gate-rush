@@ -134,7 +134,7 @@ export class Scene3 {
     const fort = buildFort();
     const crew = new Crowd(this.crewModel, 8, { outlineColor: PAL.navy, outlineWidth: 0.07, bob: { freq: 9, amp: 0.18, tilt: 0.14 }, shadow: false, tint: '#FFC93C' });
     const giant = new Crowd(this.giantModel, 1, { outlineColor: '#8A4B00', outlineWidth: 0.05, bob: { freq: 4, amp: 0.1, tilt: 0.05 }, shadow: { alpha: 0.35 }, tint: '#FFC93C' });
-    const chips = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.36), new THREE.MeshBasicMaterial({ map: chipTexture(), transparent: true, depthWrite: false, depthTest: false }), 64);
+    const chips = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.52), new THREE.MeshBasicMaterial({ map: chipTexture(), transparent: true, depthWrite: false, depthTest: false }), 64);
     chips.count = 0; chips.frustumCulled = false; chips.renderOrder = 20;
     const reticle = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({
       vertexShader: RET_VS, fragmentShader: RET_FS, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: this.time, uOn: { value: 0 } },
@@ -444,6 +444,7 @@ export class Scene3 {
     }
   }
   private lastBig = -99;
+  private wasSliding = false;
 
   private impact(power: number): void {
     const { w } = this;
@@ -529,6 +530,9 @@ export class Scene3 {
     w.cart.x = cx;
     const ready = v.fever.ready;
     w.cart.update(dt || dtR * 0.2, { firing: o.firing && !s.over, meter: v.fever.meter, ready, fever: v.fever.active, feverK: v.fever.leftS / (K.FEVER_T / HZ), cheer: s.over && s.win, gold: v.fever.active ? 1 : 0 });
+    // damping: a small snow puff when the cannon settles (the corridor assist snap) - RULES-v2 5
+    if (this.wasSliding && !v.cannon.sliding && !this.quiet) for (let k = 0; k < 5; k++) w.parts.spawn({ x: cx + (R() - 0.5) * 1.6, y: 0.2, z: CANNON_Z + 0.6 + (R() - 0.5) * 0.6, vx: (R() - 0.5) * 2, vy: 1.2 + R(), vz: 0.5, g: 4, drag: 1.5, life: 0.35, size: 0.4, grow: 1.5, color: '#FFFFFF', alpha: 0.85, kind: PK.Puff });
+    this.wasSliding = v.cannon.sliding;
     // ---- the stream: every body in flight, from where it was fired to where it will land
     const extras: Extra[] = [];
     const tickF = s.tick + alpha;
@@ -666,8 +670,11 @@ export class Scene3 {
       else (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.75 : pu > dim || flash ? 1 : 0.6, seized ? 0.2 : pu > dim || flash ? 1 : 0.65, seized ? 0.2 : pu > dim || flash ? 1 : 0.8, tintA);
       w.gates.arches[g].scale.setScalar(1 + pu * 0.1);
       const b = w.gates.boards[g];
-      b.scale.setScalar(1 + pu * 0.08 + flash * 0.1);
-      (b.material as THREE.MeshBasicMaterial).color.setScalar(1 + pu * 0.35);
+      // the plate pulses while its gate burns (size only: the board never changes colour for the glow); the stage 2
+      // swing warning flashes the x sign itself (brightness), never the glow (RULES-v2 5)
+      const burnPulse = gq.burn ? 0.05 * gq.burnK * (0.5 + 0.5 * Math.sin(this.rigT * 10)) : 0;
+      b.scale.setScalar(1 + pu * 0.08 + flash * 0.1 + burnPulse);
+      (b.material as THREE.MeshBasicMaterial).color.setScalar(1 + pu * 0.35 + flash * 0.7);
       w.gates.bars[c].uniforms.uOn.value = seized ? 1 : 0;
       // golden gate (RULES-v2 5): white-gold halo + sparkles falling on the arch; the flicker speeds up toward the burn
       const p = gp[c];

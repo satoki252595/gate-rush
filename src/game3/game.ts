@@ -435,7 +435,7 @@ export class Game {
     if (v && ses && this.mode === 'play' && !ses.over) {
       this.audio.update(dtR, { fever: v.fever.active, danger: dn > 0.05 });
       if (v.fever.ready) { this.readyBeep += dtR; if (this.readyBeep > 4) { this.readyBeep = 0; this.audio.sfx('fever_ready'); } }
-    }
+    } else if (this.mode !== 'paused' && this.mode !== 'hidden') this.audio.update(dtR, { fever: false, danger: false }); // menus / result: back to the normal track
     this.hud(v, dtR, dn);
     this.scene.render(dtR, this.mode === 'paused' || this.mode === 'hidden');
     if (this.tipT > 0) { this.tipT -= dtR; if (this.tipT <= 0) $('tip').classList.remove('on'); }
