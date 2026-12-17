@@ -10,14 +10,29 @@ describe('loss tip: one, from what the player did not do, in the brief order', (
   });
   it('then FEVER left full for 5 s', () => {
     expect(lossTipKey({ ...good, maxReadyIdleS: 5, maxSquadStandS: 9, goldShare: 0 })).toBe('fever');
-    expect(lossTipKey({ ...good, maxReadyIdleS: 4.9 })).toBe(null);
+    expect(lossTipKey({ ...good, maxReadyIdleS: 4.9 })).toBe('big');
   });
   it('then a squad left standing 5 s', () => {
     expect(lossTipKey({ ...good, maxSquadStandS: 5, goldShare: 0 })).toBe('squad');
   });
   it('then under 10 % gold', () => {
     expect(lossTipKey({ ...good, goldShare: 0.099 })).toBe('glow');
-    expect(lossTipKey({ ...good, goldShare: 0.1 })).toBe(null);
+    expect(lossTipKey({ ...good, goldShare: 0.1 })).toBe('big');
+  });
+  it('a loss always has a next step: the big snow if it never opened, else chase the glow', () => {
+    expect(lossTipKey(good)).toBe('big');
+    expect(lossTipKey({ ...good, bigOpen: false })).toBe('big');
+    expect(lossTipKey({ ...good, bigOpen: true })).toBe('chase');
+    // the four taught things still come first
+    expect(lossTipKey({ ...good, bigOpen: true, goldShare: 0.05 })).toBe('glow');
+    expect(tipText('big', 4)).toBe('おおきな ゆきに FEVER!');
+    expect(tipText('chase', 4)).toBe('ひかる ゲートを おいかけよう');
+    // a stall of more than 10 s at a part cap comes right after FEVER left full
+    expect(lossTipKey({ ...good, maxCapS: 10.1, maxSquadStandS: 9 })).toBe('stall');
+    expect(lossTipKey({ ...good, maxCapS: 10, bigOpen: true })).toBe('chase');
+    expect(lossTipKey({ ...good, maxCapS: 20, maxReadyIdleS: 6 })).toBe('fever');
+    expect(tipText('stall', 4)).toBe('ほかの ゲートも つかおう!');
+    for (const k of ['big', 'chase', 'stall'] as const) { expect(tipText(k, 4).length).toBeLessThanOrEqual(16); expect(tipText(k, 4)).not.toMatch(/[一-鿿]/); }
   });
   it('texts are one short kana line; the glow tip says what a gold body is worth', () => {
     for (const k of ['dig', 'fever', 'squad', 'glow'] as const) {

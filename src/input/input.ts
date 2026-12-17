@@ -27,6 +27,16 @@ export interface InputConfig {
   rearmFlick?: boolean;
   /** v3 telemetry: a flick-shaped stroke that was not accepted (FEVER not ready, or already used), at most once / 400 ms */
   onFlickReject?: () => void;
+  /** v3 (P2d): the flick shape, dy > flickRatio * |dx| (default 2, the live rule; v3 passes 1.2: a right thumb flicks
+   *  down AND sideways) */
+  flickRatio?: number;
+  /** v3 (P2d): ring tap radius around the cannon in CSS px (default STEER.RING_R) */
+  ringR?: number;
+  /** v3 (P2d): a tap that starts inside one of these page rects (the FEVER gauge, the FEVER chip) pops like the ring */
+  tapPopRects?: () => { left: number; top: number; right: number; bottom: number }[];
+  /** v3 (P2d): while FEVER is ready, a fast stroke with a big vertical part that is NOT a valid flick (upward, or too
+   *  sideways) - the game answers it (the flick ghost shakes); at most once / 500 ms */
+  onFlickMiss?: () => void;
 }
 
 export interface InputFrame { touch: boolean; x: number; flick: boolean }
@@ -107,6 +117,7 @@ export class InputController {
   private ringCandidate = false;
   private flickPending = false;
   private flickUsed = false;
+  private missT = -1e9;
   /** rearmFlick: ready() has been false since the last accepted flick */
   private flickArm = false;
   private rejT = -1e9;
@@ -216,7 +227,9 @@ export class InputController {
     if (this.cfg.ready()) {
       const c = this.cfg.cannonPx();
       const r = this.el.getBoundingClientRect();
-      if (Math.hypot(e.clientX - r.left - c.x, e.clientY - r.top - c.y) <= STEER.RING_R) this.ringCandidate = true;
+      if (Math.hypot(e.clientX - r.left - c.x, e.clientY - r.top - c.y) <= (this.cfg.ringR ?? STEER.RING_R)) this.ringCandidate = true;
+      // v3: a tap on the FEVER gauge or chip pops too
+      for (const q of this.cfg.tapPopRects?.() ?? []) if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) this.ringCandidate = true;
     }
     if (!this.touchedOnce) { this.touchedOnce = true; this.onFirstTouch?.(); }
   }
@@ -279,11 +292,18 @@ export class InputController {
     if ((!lh || now - lh.t > STEER.FLICK_MS) && y - prevY >= 0.75 * STEER.FLICK_PX) this.hist.push({ t: now - 17, x: prevX, y: prevY });
     this.hist.push({ t: now, x, y });
     while (this.hist.length > 2 && now - this.hist[0].t > STEER.FLICK_MS + 10) this.hist.shift();
-    let flickShape = false;
+    let flickShape = false, miss = false;
+    const ratio = cfg.flickRatio ?? 2;
     for (const h of this.hist) {
       if (now - h.t > STEER.FLICK_MS) continue;
       const fy = y - h.y, fx = x - h.x;
-      if (fy >= STEER.FLICK_PX && fy > 2 * Math.abs(fx)) { flickShape = true; break; }
+      if (fy >= STEER.FLICK_PX && fy > ratio * Math.abs(fx)) { flickShape = true; break; }
+      // (v3) a fast stroke with a big vertical part that is not a flick: up, or down but too sideways
+      if (Math.abs(fy) >= STEER.FLICK_PX && (fy < 0 || fy <= ratio * Math.abs(fx)) && Math.abs(fy) >= 0.5 * Math.abs(fx)) miss = true;
+    }
+    if (!flickShape && miss && cfg.onFlickMiss && !this.flickUsed && cfg.ready() && now - this.missT > 500) {
+      this.missT = now;
+      try { cfg.onFlickMiss(); } catch { /* feedback only */ }
     }
     if (flickShape) {
       if (!this.flickUsed && cfg.ready()) {

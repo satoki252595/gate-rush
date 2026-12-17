@@ -95,6 +95,8 @@ export interface RunTelemetry {
   overrunShare?: number; front30?: number | null; front60?: number | null; frontEnd?: number;
   /** flick-shaped strokes not accepted (FEVER not ready or already used) */
   rejectedFlicks?: number;
+  /** P2d: strokes meant as a flick that were not one while FEVER was ready; the longest FEVER-cap stall (s) */
+  missedFlicks?: number; maxCapS?: number;
   /** the tip the loss card showed */
   lossTip?: string | null;
 }

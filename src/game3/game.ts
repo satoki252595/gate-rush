@@ -7,7 +7,7 @@ import { InputController } from '../input/input';
 import { Scene3 } from './render/scene';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
-import { pickLesson, doneNow, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
+import { pickLesson, doneNow, doneChip, nudgeText, gaugeParts, maxPlacement, LINE_MIN_S, CAP_STUCK_S, NUDGE_AFTER_S, NUDGE_S, THUMB_UP_S, CUE_THUMB, CHIP_S, LINES, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
 import { fmt } from './view';
 import * as store from './storage3';
 import { lossTipKey, tipText, defeatedShare, pctDown, type TipKey } from './coach';
@@ -38,6 +38,10 @@ interface Tele {
   pops: { t: number; aim: number; blasted: number }[];
   /** P2b: flick-shaped strokes the game did not accept (FEVER not ready / already used) */
   rejectedFlicks: number;
+  /** P2d: strokes meant as a flick that were not one (up, too sideways) while FEVER was ready */
+  missedFlicks: number;
+  /** P2d: the longest time (s) the gate in use stood at its FEVER cap with the meter not full */
+  maxCapS: number;
   /** the sim front at 30 s and 60 s (null = the attempt ended before) */
   front30: number | null; front60: number | null;
   /** loss-card coaching: the longest unpopped FEVER-ready stretch, the longest a squad was left standing */
@@ -95,6 +99,36 @@ export class Game {
   private startCx = 0;
   private ghostMode: Ghost = null;
   private botFullSince = -1;
+  /** P2d: the gate in use has stood at its FEVER cap (meter not full) since this sim time (-1 not), and its type */
+  private capSince = -1;
+  private capG = -1;
+  /** the meter per gate type on the previous tick (the "another gate" lesson is done when another type grows) */
+  private prevMg = [0, 0, 0];
+  /** the capped type when the stall line first showed (-1 not shown yet), and the open plugs then */
+  private stallArmedG = -1;
+  private stallPlugs0 = 0;
+  /** lesson-scoped done (P2d addendum): which lines have been on screen this run, and the counters when they first were */
+  private shown: Partial<Record<LessonKey, boolean>> = {};
+  private base = { traded: 0, pops: 0 };
+  private feverBaseSet = false;
+  private aimTravel = 0;
+  private lastTargetX = 0;
+  /** the line on screen since (s, sim; the nudge clock), the thumb up since (-1 down), the chip until */
+  private lineSince = 0;
+  private upSince = -1;
+  private chipUntil = -1;
+  /** the glow lesson: the corridor its ghost points at, the one the player moved into (and goldArr then) */
+  private glowPointC = -1;
+  private glowInC = -1;
+  private glowGold0 = 0;
+  /** the line in the tip band (line + done tick) as last drawn */
+  private lineKey = '';
+  /** real stages: the "another gate" first-times tip, at most once per run (twice per save) */
+  private capTipRun = false;
+  private gpEls: HTMLElement[] = [];
+  /** P2d: when (performance.now) the last missed flick was answered */
+  private missAt = -1e9;
+  private gpCls = ['', '', ''];
   /** debug stage overrides of the current attempt (kept for retry / next) */
   params: Record<string, unknown> | undefined;
   readonly frames: { t: number; dt: number; cpu: number }[] = [];
@@ -125,7 +159,7 @@ export class Game {
   }
 
   private freshTele(): Tele {
-    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0 };
+    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, missedFlicks: 0, maxCapS: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0 };
   }
 
   // ------------------------------------------------------------------ screens
@@ -218,6 +252,8 @@ export class Game {
     this.mode = 'play';
     this.input.enabled = true;
     this.last = performance.now();
+    // P2d: back to hold-to-start - the simulation never runs while the thumb is up after a resume
+    if (this.ses && !this.ses.over) { this.holding = true; this.input.release(); this.input.touchedOnce = false; this.acc = 0; $('hint').classList.add('on'); }
   }
 
   // ------------------------------------------------------------------ an attempt
@@ -238,6 +274,12 @@ export class Game {
       // P2b: a held thumb may flick FEVER again whenever it is ready again (no lift needed)
       rearmFlick: true,
       onFlickReject: () => { if (this.mode === 'play' && this.ses && !this.ses.over && !this.holding) this.tele.rejectedFlicks++; },
+      // P2d: a right thumb flicks down AND sideways; the ring tap is wider; a tap on the gauge or the FEVER chip pops
+      flickRatio: 1.2, ringR: 64,
+      tapPopRects: () => [$('gauge').getBoundingClientRect(), $('fchip').getBoundingClientRect()],
+      // a stroke that was meant as a flick but is not one (up, too sideways) while FEVER is ready: the flick ghost
+      // shakes and its arrow pulses down
+      onFlickMiss: () => { if (this.mode === 'play' && this.ses && !this.ses.over && !this.holding) { this.missAt = performance.now(); this.tele.missedFlicks++; } },
     }, CX[1]);
     this.input.touchedOnce = false;
     this.input.enabled = true;
@@ -253,7 +295,11 @@ export class Game {
     this.ghostMode = null; this.lesson = null; this.lessonSince = 0; this.startCx = this.ses.s.cx; this.botFullSince = -1;
     // practice lessons already done stay done (each line shows only until the player has done it, across runs)
     this.lessonDone = {};
-    for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
+    for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
+    this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
+    this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
+    this.lineSince = 0; this.upSince = -1; this.chipUntil = -1; $('tipok').classList.remove('on');
+    this.glowPointC = -1; this.glowInC = -1; this.glowGold0 = 0; this.lineKey = ''; this.capTipRun = false;
     this.botMem = newMem();
     this.shownR = this.shownA = -1;
     this.mode = 'play';
@@ -311,44 +357,133 @@ export class Game {
       else if (!this.save.seen.dug && s.t >= 10 && v.corridors[0].plug > 0) want = 0;
       if (want !== this.ghostC) { this.ghostC = want; this.ghostT = 0; }
     }
+    this.capWatch(s, v);
+    if (this.capSince >= 0) this.tele.maxCapS = Math.max(this.tele.maxCapS, s.t - this.capSince);
     if (this.stageId === 0) this.teach(s, v);
+    else if (!this.capTipRun && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S) {
+      // real stages: the same "another gate" line as a first-times tip, at most once a run and twice a save
+      this.capTipRun = true;
+      const k = !this.save.seen.swTip1 ? 'swTip1' : !this.save.seen.swTip2 ? 'swTip2' : '';
+      if (k) { this.save.seen[k] = true; store.writeSave3(this.save); this.tip(LINES.stall, 2.8); }
+    }
+    this.prevMg = s.mg.slice();
     this.track(s, v);
     // the beat before an x999 release: the music holds its breath (only after a quiet spell of the big gate)
     this.hushX999(ses, v);
   }
 
-  /** the practice stage teaches by doing (lessons.ts): one line + the ghost finger, each only until done */
+  /** P2d: the meter is filled per gate type, each up to K.FEVER_GATE_CAP of FILL. Is the gate in use (the cannon's
+   *  corridor, or the last one over a wall band) at its cap while the meter is not full? Since when? */
+  private capWatch(s: Session3['s'], v: SimView): void {
+    const c = v.cannon.corridor >= 0 ? v.cannon.corridor : this.tele.lastCorr;
+    const capN = Math.round(s.K.FEVER_GATE_CAP * s.FILL);
+    const g = c >= 0 ? s.type[c] : -1;
+    const stuck = g >= 0 && s.feverT === 0 && !meterFull(s) && s.mg[g] >= capN;
+    if (!stuck) { this.capSince = -1; this.capG = -1; } else if (this.capSince < 0 || this.capG !== g) { this.capSince = s.t; this.capG = g; }
+  }
+
+  /** the practice stage teaches by doing (lessons.ts): one line + the ghost finger, each only until the player has done
+   *  it while or after the line was on screen (lesson-scoped: an accident before does not count and is not saved). An
+   *  undone line stays at least LINE_MIN_S unless a squad or FEVER line pre-empts it; a done one gives way at once and a
+   *  small "できた!" chip shows beside the next. Cues (not lessons): the thumb has been up 1.5 s; a line unchanged 8 s. */
   private teach(s: Session3['s'], v: SimView): void {
+    const c = v.cannon.corridor;
+    const cv = v.corridors;
+    const mult = s.p.glow ? s.p.glow.mult : 3;
+    const sh = this.shown;
+    if (this.chipUntil >= 0 && s.t >= this.chipUntil) { $('tipok').classList.remove('on'); this.chipUntil = -1; }
+    // ---- what the player did since each line was first shown
+    if (sh.aim && !this.lessonDone.aim) this.aimTravel += Math.abs(this.input.targetX - this.lastTargetX);
+    this.lastTargetX = this.input.targetX;
+    // the glow: the player moved into the gate the line pointed at and a gold body went through there
+    const glowTaught = this.glowInC >= 0 && s.st.goldArr > this.glowGold0;
+    const glowing = (k: number) => cv[k].glow.state !== 'none' && cv[k].plug === 0 && (!cv[k].squad || cv[k].squad.state === 'announced');
+    if (this.glowInC >= 0 && (c !== this.glowInC || !glowing(this.glowInC))) this.glowInC = -1; // left, or the glow ended first
+    if (this.glowInC < 0 && this.lesson?.key === 'glow' && !this.lessonDone.glow && this.glowPointC >= 0 && c === this.glowPointC && glowing(c)) {
+      this.glowInC = c; this.glowGold0 = s.st.goldArr;
+    }
+    const plugsOpen = s.plug.filter((x, k) => s.plug0[k] > 0 && x === 0).length;
+    const unstalled = this.stallArmedG >= 0 && ([0, 1, 2].some((g) => g !== this.stallArmedG && s.mg[g] > this.prevMg[g]) || plugsOpen > this.stallPlugs0);
     const now = doneNow({
-      moved: Math.abs(s.cx - this.startCx) >= 1.5 && this.input.touchedOnce, dugLeft: s.st.dug[0], leftOpen: s.plug0[0] > 0 && s.plug[0] === 0,
-      goldArr: s.st.goldArr, traded: s.st.defended, pops: s.st.pops, bigOpen: s.plug0[2] > 0 && s.plug[2] === 0,
-    });
+      aimTravel: this.aimTravel, leftOpen: s.plug[0] === 0, glowTaught,
+      traded: s.st.defended - this.base.traded, pops: s.st.pops - this.base.pops, bigOpen: s.plug0[2] > 0 && s.plug[2] === 0, unstalled,
+    }, sh);
     for (const k of Object.keys(now) as LessonKey[]) {
       if (now[k] && !this.lessonDone[k]) {
         this.lessonDone[k] = true;
         this.save.seen['l_' + k] = true;
-        // a lesson done here also counts for the first-time tips of the real stages
+        // a lesson completed while shown also counts for the first-time tips of the real stages
         if (k === 'aim') this.save.seen.aim = true;
         if (k === 'dig') this.save.seen.dug = true;
         if (k === 'glow') { this.save.seen.glow = true; this.save.seen.goldHit = true; }
         if (k === 'squad') this.save.seen.horn = true;
         if (k === 'fever') this.save.seen.fever = true;
         store.writeSave3(this.save);
+        if (this.lesson && this.lesson.key === k) this.chip(doneChip(k, mult), s.t);
       }
     }
-    const glowC = v.corridors.findIndex((cv) => cv.glow.state !== 'none' && cv.plug === 0 && (!cv.squad || cv.squad.state === 'announced'));
-    const squadC = v.corridors.findIndex((cv) => !!cv.squad);
-    const want = pickLesson({ t: s.t, cannonC: v.cannon.corridor, plug: s.plug, glowC, squadC, ready: v.fever.ready, mult: s.p.glow ? s.p.glow.mult : 3 }, this.lessonDone);
-    // a line stays at least 1.2 s unless it was done (no flicker between lessons)
+    // ---- the field
+    const glowIn = this.glowInC >= 0;
+    const glowC = glowIn ? this.glowInC : [0, 1, 2].find((k) => k !== c && glowing(k)) ?? -1;
+    const squadC = cv.findIndex((x) => !!x.squad);
+    const stalled = this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S;
+    let stallC = -1;
+    if (stalled) {
+      const capN = Math.round(s.K.FEVER_GATE_CAP * s.FILL), from = c >= 0 ? c : this.tele.lastCorr;
+      const cand = [0, 1, 2].filter((k) => k !== from && cv[k].plug === 0 && !s.seized[k] && s.mg[s.type[k]] < capN);
+      cand.sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+      stallC = cand.length ? cand[0] : -1;
+    }
+    const readyS = v.fever.ready && this.tele.readySince >= 0 ? s.t - this.tele.readySince : 0;
+    const sinceTouch = s.t; // (the sim starts at the first touch)
+    const want = pickLesson({ t: s.t, sinceTouch, cannonC: c, plug: s.plug, glowC, glowIn, squadC, ready: v.fever.ready, readyS, mult, stalled, stallC }, this.lessonDone);
+    // ---- one line at a time: an undone line keeps its 2.5 s unless a squad / FEVER line pre-empts it
     const cur = this.lesson;
-    if (cur && !this.lessonDone[cur.key] && s.t - this.lessonSince < 1.2 && (!want || want.key !== cur.key)) return;
-    if (!want) { if (cur) { this.lesson = null; this.tip('', 0); this.ghostMode = null; } return; }
-    if (!cur || cur.key !== want.key) { this.lesson = want; this.lessonSince = s.t; this.ghostT = 0; }
-    else this.lesson = want;
-    // (the line is re-asserted every tick: anything that cleared the tip band cannot leave a lesson without its line)
-    const tipEl = $('tip');
-    if (!tipEl.classList.contains('on') || tipEl.textContent !== want.line) this.tip(want.line, 1e9);
-    this.ghostMode = want.ghost;
+    let show: Lesson | null = want;
+    if (cur && !this.lessonDone[cur.key] && s.t - this.lessonSince < LINE_MIN_S && (!want || want.key !== cur.key) && !(want && want.preempt)) show = cur;
+    if (show !== cur && (!show || !cur || show.key !== cur.key)) {
+      this.lesson = show; this.lessonSince = s.t; this.lineSince = s.t; this.ghostT = 0;
+    } else this.lesson = show;
+    if (show) {
+      if (!sh[show.key]) {
+        // first shown: the baselines that make "done" lesson-scoped
+        sh[show.key] = true;
+        if (show.key === 'squad') this.base.traded = s.st.defended;
+        if ((show.key === 'fever' || show.key === 'aimFever') && !this.feverBaseSet) { this.feverBaseSet = true; this.base.pops = s.st.pops; }
+        if (show.key === 'aim') { this.aimTravel = 0; this.lastTargetX = this.input.targetX; }
+      }
+      if (show.key === 'stall' && this.stallArmedG < 0) { this.stallArmedG = this.capG >= 0 ? this.capG : -2; this.stallPlugs0 = plugsOpen; }
+      if (show.key === 'glow') this.glowPointC = glowC;
+    }
+    // ---- what the tip band says: a cue, or the line
+    let text: string | null = show ? show.line : null;
+    let ghost: Ghost = show && show === want ? show.ghost : null;
+    if (!this.input.down) { if (this.upSince < 0) this.upSince = s.t; } else this.upSince = -1;
+    if (this.upSince >= 0 && s.t - this.upSince > THUMB_UP_S) { text = CUE_THUMB; ghost = null; this.lineSince = s.t; }
+    else if (show && s.t - this.lineSince >= NUDGE_AFTER_S) {
+      // the same undone line for 8 s: say it another way for a moment, then the line again
+      text = nudgeText(show, c);
+      if (s.t - this.lineSince >= NUDGE_AFTER_S + NUDGE_S) this.lineSince = s.t;
+    }
+    if (text) this.showLine(text); else if (this.lineKey) { this.tip('', 0); }
+    this.ghostMode = ghost;
+  }
+  /** the line (or cue) in the tip band; re-asserted every tick so nothing can leave a lesson without its line */
+  private showLine(line: string): void {
+    const el = $('tip');
+    if (this.lineKey !== line || !el.classList.contains('on')) {
+      el.textContent = line;
+      el.classList.add('on');
+      this.lineKey = line;
+    }
+    this.tipT = 1e9;
+  }
+  /** the small "できた!" chip beside the line */
+  private chip(text: string, t: number): void {
+    const el = $('tipok');
+    el.textContent = text;
+    el.classList.add('on');
+    this.chipUntil = t + CHIP_S;
   }
 
   /** telemetry / coaching per tick: the front at 30 s and 60 s, FEVER left full, squads left standing */
@@ -493,7 +628,8 @@ export class Game {
   private clearBanners(): void { this.bannerQ.length = 0; this.bannerCur?.el.remove(); this.bannerCur = null; }
   private tip(text: string, secs: number): void {
     const el = $('tip');
-    if (text) el.textContent = text;
+    if (text) { el.textContent = text; el.classList.remove('done'); }
+    this.lineKey = '';
     el.classList.toggle('on', !!text && secs > 0);
     this.tipT = secs;
   }
@@ -526,7 +662,7 @@ export class Game {
       overrunShare: r.frontBelowShare != null ? +r.frontBelowShare.toFixed(3) : r.time > 0 ? +(r.overrunT / r.time).toFixed(3) : 0,
       front30: r.frontAt30 != null ? +r.frontAt30.toFixed(3) : this.tele.front30, front60: r.frontAt60 != null ? +r.frontAt60.toFixed(3) : this.tele.front60,
       frontEnd: +(r.frontEnd ?? r.f).toFixed(3),
-      rejectedFlicks: this.tele.rejectedFlicks,
+      rejectedFlicks: this.tele.rejectedFlicks, missedFlicks: this.tele.missedFlicks, maxCapS: +this.tele.maxCapS.toFixed(1),
       lossTip: r.win ? null : this.lossTip(),
     });
   }
@@ -536,7 +672,9 @@ export class Game {
     const ses = this.ses;
     if (!ses) return null;
     const st = ses.s.st, r = ses.result();
-    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare });
+    const s = ses.s;
+    const bigOpen = s.plug0[2] <= 0 || s.plug[2] === 0;
+    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare, bigOpen, maxCapS: this.tele.maxCapS });
   }
 
   private showResult(): void {
@@ -624,9 +762,13 @@ export class Game {
   /** the ghost finger: a translucent hand that drags from the cannon toward the corridor to aim at (loops 1.4 s) */
   private ghost(dt: number): void {
     const el = $('ghost');
-    const mode: Ghost = this.stageId === 0 ? this.ghostMode : this.ghostC >= 0 ? { kind: 'drag', c: this.ghostC } : null;
+    const missK = Math.max(0, 1 - (performance.now() - this.missAt) / 1400);
+    const ready = !!this.ses && this.ses.ready();
+    const mode: Ghost = missK > 0 && ready ? { kind: 'flick' } : this.stageId === 0 ? this.ghostMode : this.ghostC >= 0 ? { kind: 'drag', c: this.ghostC } : null;
     const on = !!mode && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
+    el.classList.toggle('fk', on && !!mode && mode.kind === 'flick');
+    el.classList.toggle('miss', on && missK > 0 && ready);
     if (!on || !mode) return;
     this.ghostT += dt;
     const a = this.scene.cannonPx();
@@ -650,6 +792,7 @@ export class Game {
       x = a.x + (b.x - a.x) * e;
       op = u < 0.1 ? u / 0.1 : u > 0.8 ? (1 - u) / 0.2 : 1;
     }
+    if (missK > 0) { x += Math.sin(performance.now() / 28) * 7 * missK; op = 1; }
     el.style.opacity = op.toFixed(2);
     el.style.transform = `translate(${(x - 22).toFixed(0)}px, ${y.toFixed(0)}px)`;
   }
@@ -674,17 +817,47 @@ export class Game {
     $('feverEdge').style.opacity = (fever ? 0.75 + 0.25 * Math.sin(t * 8) : ready ? 0.25 + 0.2 * Math.sin(t * 6) : 0).toFixed(3);
     const sp = $('speed');
     sp.style.opacity = (this.scene.speedK * 0.75).toFixed(3);
+    sp.classList.toggle('run', this.scene.speedK > 0.01);
     const c = this.scene.cannonPx();
     sp.style.setProperty('--cx', `${c.x.toFixed(0)}px`);
     sp.style.setProperty('--cy', `${c.y.toFixed(0)}px`);
     const g = $('gauge');
     if (v && this.ses) {
-      const fill = fever ? v.fever.leftS / (this.ses.K.FEVER_T / HZ) : v.fever.meter;
+      const s = this.ses.s;
+      // FEVER drains and "FEVER OK!" stay one bar; filling, the meter shows its three parts (one per gate TYPE, each up
+      // to its cap), so a player stuck in one gate sees why the meter stopped
+      const fill = fever ? v.fever.leftS / (this.ses.K.FEVER_T / HZ) : ready ? 1 : 0;
       $('gfill').style.width = `${(fill * 100).toFixed(1)}%`;
+      if (!this.gpEls.length) this.gpEls = [...$('gparts').children] as HTMLElement[];
+      const stuck = !fever && !ready && this.capSince >= 0;
+      const parts = gaugeParts(s.mg, s.FILL, s.K.FEVER_GATE_CAP);
+      // the small MAX on the part at its cap (at most one can be while the meter is not full)
+      const capped = !fever && !ready ? parts.find((p) => p.max && p.width > 0) : undefined;
+      const gm = $('gmax');
+      gm.classList.toggle('on', !!capped);
+      let align = '';
+      if (capped) {
+        const at = maxPlacement(capped);
+        if (at.maxAt === 'left') { gm.style.left = `calc(${(capped.left * 100).toFixed(2)}% + 6px)`; gm.style.transform = 'translateY(-50%)'; }
+        else { gm.style.left = `calc(${((capped.left + capped.width) * 100).toFixed(2)}% - 8px)`; gm.style.transform = 'translate(-100%, -50%)'; }
+        align = at.textAt === 'left' ? 'tl' : 'tr';
+      }
+      g.classList.toggle('tl', align === 'tl');
+      g.classList.toggle('tr', align === 'tr');
+      for (const p of parts) {
+        const el = this.gpEls[p.g];
+        if (!el) continue;
+        const show = !fever && !ready && p.width > 0;
+        const cls = show ? `t${s.gt[p.g].name.slice(1)}${p.max ? ' max' : ''}${stuck && p.g === this.capG ? ' stuck' : ''}` : 'off';
+        if (this.gpCls[p.g] !== cls) { el.className = cls; this.gpCls[p.g] = cls; }
+        if (show) { el.style.left = `${(p.left * 100).toFixed(2)}%`; el.style.width = `${(p.width * 100).toFixed(2)}%`; }
+        else el.style.width = '0';
+      }
       g.classList.toggle('ready', ready && !fever);
       $('fchip').classList.toggle('on', ready && !fever && this.mode === 'play');
       g.classList.toggle('fever', fever);
-      const txt = fever ? 'FEVER!' : ready ? 'FEVER OK!' : 'FEVER';
+      g.classList.toggle('cap', stuck);
+      const txt = fever ? 'FEVER!' : ready ? 'FEVER OK!' : stuck ? 'ほかの ゲート!' : 'FEVER';
       const gt = $('gtxt');
       if (gt.textContent !== txt) gt.textContent = txt;
     }
@@ -750,7 +923,19 @@ export class Game {
       t: this.ses ? +this.ses.s.t.toFixed(2) : 0,
     };
   }
-  lessonNow() { return { lesson: this.lesson ? this.lesson.key : null, line: this.lesson ? this.lesson.line : null, ghost: this.ghostMode, done: { ...this.lessonDone } }; }
+  lessonNow() {
+    const s = this.ses?.s;
+    return {
+      lesson: this.lesson ? this.lesson.key : null, line: this.lesson ? this.lesson.line : null, ghost: this.ghostMode, done: { ...this.lessonDone },
+      // P2d: the line on screen is a done one (shown with its "できた!" tick for the rest of its 2.5 s)
+      lineDone: !!this.lesson && !!this.lessonDone[this.lesson.key],
+      // what the tip band shows right now (a line, a cue or a nudge; null = nothing), and the "できた!" chip
+      text: $('tip').classList.contains('on') ? $('tip').textContent : null,
+      chip: $('tipok').classList.contains('on') ? $('tipok').textContent : null,
+      // the FEVER gauge: parts per gate type (shares of the meter), the type in use at its cap (-1 none), the gauge text
+      gauge: s ? { mg: s.mg.map((m) => +(m / s.FILL).toFixed(3)), capG: this.capSince >= 0 ? this.capG : -1, capForS: this.capSince >= 0 ? +(s.t - this.capSince).toFixed(2) : 0, text: $('gtxt').textContent } : null,
+    };
+  }
   dbgState() {
     const ses = this.ses;
     const v = ses ? ses.view() : null;

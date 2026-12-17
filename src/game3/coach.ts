@@ -10,17 +10,23 @@ export interface CoachStats {
   maxSquadStandS: number;
   /** share of landed bodies that were gold */
   goldShare: number;
+  /** P2d: the big snow (x999 plug) was opened in this attempt (or the stage has none) */
+  bigOpen?: boolean;
+  /** P2d: the longest time (s) the gate in use stood at its FEVER cap with the meter not full */
+  maxCapS?: number;
 }
 
-export type TipKey = 'dig' | 'fever' | 'squad' | 'glow';
+export type TipKey = 'dig' | 'fever' | 'stall' | 'squad' | 'glow' | 'big' | 'chase';
 
-/** ONE tip for a loss, from what the player did not do, in this order (null: they did all of it) */
-export function lossTipKey(c: CoachStats): TipKey | null {
+/** ONE tip for a loss, from what the player did not do, in this order. A loss always has a next step (P2d): someone
+ *  who did the four taught things gets a fifth - break the big snow with FEVER if it never opened, else chase the glow. */
+export function lossTipKey(c: CoachStats): TipKey {
   if (c.dug <= 0) return 'dig';
   if (c.maxReadyIdleS >= 5) return 'fever';
+  if ((c.maxCapS ?? 0) > 10) return 'stall';
   if (c.maxSquadStandS >= 5) return 'squad';
   if (c.goldShare < 0.1) return 'glow';
-  return null;
+  return c.bigOpen ? 'chase' : 'big';
 }
 
 /** the tip line (short, kana): `mult` = what a gold body is worth in this build of the rules */
@@ -30,6 +36,9 @@ export function tipText(k: TipKey, mult: number): string {
     case 'fever': return 'FEVERは したに はじく!';
     case 'squad': return 'てきの ぶたいを うちかえそう!';
     case 'glow': return `ひかる ゲートは ${mult}ばい!`;
+    case 'stall': return 'ほかの ゲートも つかおう!';
+    case 'big': return 'おおきな ゆきに FEVER!';
+    case 'chase': return 'ひかる ゲートを おいかけよう';
   }
 }
 
