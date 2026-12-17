@@ -680,6 +680,8 @@ export class BlueArmy {
         if (u >= 1) { this.kill(a, false); continue; }
         inAir = true;
       } else if (a.mode === M.Stand) {
+        // the FEVER flood's wall runners leave the castle walls once FEVER is over (they stay for the win)
+        if (!this.flood && !this.conquer && this.rand() < dt * 1.5) { this.kill(a, true); this.wallN[a.side < 0 ? 0 : 1] = Math.max(0, this.wallN[a.side < 0 ? 0 : 1] - 1); continue; }
         a.y = rampY + Math.abs(Math.sin(time * 9 + a.ph)) * 0.25;
       } else if (a.mode === M.Wall) {
         if (a.t < 1) {
