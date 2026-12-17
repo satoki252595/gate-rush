@@ -481,7 +481,10 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       const cr = h('div', 'gr-credits');
       cr.innerHTML = (o.credits ?? []).map((c) => `<div>♪ ${esc(c.title)} / ${esc(c.author)} (${esc(c.licence)})</div>`).join('');
       // the full credits open as a sheet INSIDE the pause screen (a new tab would come back as a second game instance)
-      const crLink = btn('gr-credits-link', 'クレジット・ライセンス');
+      // a text link (like the old <a>): not a chrome button, so no data-ui-button; data-ui keeps it off the steering input
+      const crLink = h('button', 'gr-credits-link', 'クレジット・ライセンス');
+      crLink.type = 'button';
+      crLink.setAttribute('data-ui', '');
       crLink.setAttribute('data-action', 'credits');
       bindTap(crLink, () => openCreditsSheet(s.el), { armedAt: () => s.armedAt });
       cr.appendChild(crLink);

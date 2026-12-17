@@ -64,6 +64,15 @@ a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below th
 | 5.10 / 13.5 pause menu credits | One line per composer + one line for sampled SFX | The full source list overflowed the pause buttons on the 375x549 page |
 | 14.4 SFX all synthesised | Synth SFX layered with Kenney CC0 samples (boom, thud, snow crunch, jingles) and a CC BY 4.0 crowd cheer | Director override: "layer CC0 samples where a synth sounds weak" |
 
+## Robustness (v2 r2)
+| GDD | v2 r2 | Why |
+|---|---|---|
+| 3.3 extra touches ignored while a touch is down | Still ignored while the first touch is live; a new PRIMARY pointerdown takes over a stale pointer (no event for 1 s, or its `lostpointercapture`). A touch in the side margins of a wide window steers too | A lost pointerup/pointercancel left steering dead until the pause menu |
+| 5.10 / 13.5 pause-menu credits link opens credits.html | Opens an in-game scrollable sheet inside the pause screen (generated from `audio/manifest.json` + the credits.html text); `credits.html` stays as a standalone page whose back link uses `history.back()` when opened from the game | A new tab's back link started a second game instance |
+| 14.5 honest "?" badge | Plus a one-line hint 「タップで おとを もどす」 in the fort band while the stage runs silent (not when the player muted) | A drag is not an iOS user gesture; the player must know a tap brings the sound back |
+| PWA: v2 pages never reloaded mid-stage; 500 ms ack window | Worker remembers v2 pages (hello + answers) and never navigates them, however late; unknown silent pages are navigated after 1.5 s (v1). Music (about 3 MB) is precached in its own cache named after the audio content, so a deploy without audio changes does not re-download it and the second visit works offline with sound. `cache.put` failures never fail a response | A busy page could answer late and be reloaded mid-stage; music was fetched again every session and was not available offline |
+| Portrait only: 「たてにしてね」 overlay on every landscape touch device | Only when the window is shorter than 600 px (phones). Tablets (touch, landscape, height >= 600) play in the centred 480 px portrait column | The overlay also blocked an iPad held in landscape |
+
 ## Things deliberately left as the GDD says, with evidence
 - GDD 12.4-1 (steering not in the sim): a thumb-travel + lane-assist bot (`src/sim/thumb-bot.js`) is printed as an info block in the bot CI. Stage 3 is sensitive to thumb speed (50 % at 12 u/s, 83 % at 20 u/s). Real-touch play: the scripted player won S3 in Chromium (62.7 s) and on the SE3 simulator without a Snowpack pick (64.9 s), and lost it once on SE3 with the Rapid pick active (+12 % enemy mass) while its control loop was stalling for screenshots (near miss, 11 % left). Re-tuned in v2 r1 (S3/S4, above): thumb12 S3 50 -> 100 %, S4 77 -> 100 %.
 - GDD 12.4-3 (RAGE overlaps par on S4/S5): unchanged; RAGE is telegraphed (horn, いかり! banner, red vignette).

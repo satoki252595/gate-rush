@@ -122,6 +122,12 @@ export class InputController {
     this.viewW = host.viewW ?? (() => window.innerWidth);
     const opt = { passive: false } as AddEventListenerOptions;
     el.addEventListener('pointerdown', (e) => this.onDown(e as PointerEvent), opt);
+    // wide screens (a tablet in landscape, a desktop window): the game is a centred portrait column; a touch in the
+    // side margins steers too (the thumbs rest there), exactly like a touch on the column
+    win.addEventListener('pointerdown', (e) => {
+      const t = e.target as Node | null;
+      if (typeof el.contains === 'function' && !(t && el.contains(t))) this.onDown(e as PointerEvent);
+    }, opt);
     win.addEventListener('pointermove', (e) => this.onMove(e as PointerEvent), opt);
     win.addEventListener('pointerup', (e) => this.onUp(e as PointerEvent), opt);
     win.addEventListener('pointercancel', (e) => this.onUp(e as PointerEvent, true), opt);

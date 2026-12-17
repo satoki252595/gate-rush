@@ -87,7 +87,7 @@ for (const [W, H, safeTop] of SIZES) {
   // pause screen buttons
   await page.evaluate(() => window.__dbg.pause());
   await sleep(400);
-  const btns = await page.evaluate(() => [...document.querySelectorAll('#screens button')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 12), x: r.x, y: r.y, w: r.width, h: r.height }; }));
+  const btns = await page.evaluate(() => [...document.querySelectorAll('#screens button:not(.gr-credits-link)')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 12), x: r.x, y: r.y, w: r.width, h: r.height }; }));
   await page.screenshot({ path: `${OUT}/${tag}-pause.png` });
   for (const b of btns) ok(b.w >= 47.5 && b.h >= 47.5 && b.y + b.h <= 0.8 * H + 0.5, `${tag}: pause button "${b.t}" ${b.w.toFixed(0)}x${b.h.toFixed(0)} bottom ${(100 * (b.y + b.h) / H).toFixed(0)}% (>=48, above 80%)`);
   ok(errors.length === 0, `${tag}: no page errors ${errors.join(' | ')}`);
