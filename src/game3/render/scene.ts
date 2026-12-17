@@ -103,6 +103,9 @@ export class Scene3 {
   private mouthEl: (HTMLElement | null)[] = [null, null, null];
   private seizedEl: (HTMLElement | null)[] = [null, null, null];
   quiet = false;
+  /** P2d: corridors whose golden gate is NOT drawn (the practice: a glow on the only open gate teaches nothing and pins
+   *  a glow-chaser there); the sim still pays its gold */
+  glowHide: boolean[] = [false, false, false];
   /** what a gold body is worth (the sim's glow.mult), for the in-flight chip */
   goldMult = 3;
   /** courtyard floor z hidden behind the boards (solved per layout) */
@@ -611,7 +614,7 @@ export class Scene3 {
       const left = s.flT[i] - tickF;
       const u = 1 - left / K.FLIGHT;
       const p = streamPos(u, ses.flX[i] + m.x, CORR_X[c], z0, this.targetZ(c, v));
-      const gold = !!glow && goldOnArrival(left / HZ, v.corridors[c].glow, len) && u > 0.25;
+      const gold = !!glow && !this.glowHide[c] && goldOnArrival(left / HZ, v.corridors[c].glow, len) && u > 0.25;
       extras.push({ x: p.x, y: p.y + m.y * Math.max(0, 1 - u * 4), z: p.z, s: STREAM_SCALE, tint: gold ? 0.9 : 0, rate: 2.2 });
       w.trails.add(p.x, 0.08, p.z, Math.min(2.4, u * 8 + 0.4), 0.6);
       if (gold && nChip < 64) {
@@ -727,7 +730,7 @@ export class Scene3 {
       }
       w.gates.arches[g].position.y = lift;
     }
-    const gp = [0, 1, 2].map((c) => glowPhase(v.corridors[c].glow, tele, len));
+    const gp = [0, 1, 2].map((c) => glowPhase(this.glowHide[c] ? { state: 'none' } : v.corridors[c].glow, tele, len));
     for (let c = 0; c < 3; c++) {
       const g = s.type[c];
       const cv = v.corridors[c];

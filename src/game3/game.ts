@@ -367,6 +367,10 @@ export class Game {
 
   /** per tick (real time and fast-forward): the FEVER cap watch, the practice lessons, the real stages' stall tip */
   private coach(s: Session3['s'], v: SimView): void {
+    // P2d: in the practice a glow on the ONLY open gate is not drawn (it cannot teach a choice and would pin a player who
+    // chases the glow to x20 before the left snow is dug); the sim still pays its gold
+    const open = [0, 1, 2].filter((k) => s.plug[k] === 0 && !s.seized[k]);
+    for (let k = 0; k < 3; k++) this.scene.glowHide[k] = this.stageId === 0 && open.length === 1 && open[0] === k;
     this.capWatch(s, v);
     if (this.capSince >= 0) this.tele.maxCapS = Math.max(this.tele.maxCapS, s.t - this.capSince);
     if (this.stageId === 0) this.teach(s, v);
@@ -458,7 +462,7 @@ export class Game {
         sh[show.key] = true;
         if (show.key === 'squad') this.base.traded = s.st.defended;
         if ((show.key === 'fever' || show.key === 'aimFever') && !this.feverBaseSet) { this.feverBaseSet = true; this.base.pops = s.st.pops; }
-        if (show.key === 'aim') { this.aimTravel = 0; this.lastTargetX = this.input.targetX; }
+        if (show.key === 'aim') { this.aimTravel = 0; this.lastTargetX = fingerX; }
       }
       if (show.key === 'stall' && this.stallArmedG < 0) { this.stallArmedG = this.capG >= 0 ? this.capG : -2; this.stallPlugs0 = plugsOpen; }
       if (show.key === 'glow') this.glowPointC = glowC;
@@ -530,7 +534,7 @@ export class Game {
         else if (e.did === 'bounced' || e.did === 'plinked') a.sfx('gate_div');
         break;
       case 'emit': {
-        if (e.gold) a.sfx('glow_pay');
+        if (e.gold && !this.scene.glowHide[e.c]) a.sfx('glow_pay');
         if (e.gate === 'x999') {
           if (e.t - this.lastX999 > 2.5) a.sfx('jackpot_x999'); else a.sfx('gate', { n: 9 });
           this.lastX999 = e.t;
@@ -556,7 +560,7 @@ export class Game {
       case 'glowFlicker':
         if (!this.save.seen.glow && this.stageId !== 0) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
         break;
-      case 'glowBurn': a.sfx('glow_burn', { frac: e.forS }); break;
+      case 'glowBurn': if (!this.scene.glowHide[e.c]) a.sfx('glow_burn', { frac: e.forS }); break;
       case 'feverReady':
         // ready must be impossible to miss without looking down: a short rising chime, the ring pulses, the top chip
         a.sfx('rally');
@@ -943,6 +947,8 @@ export class Game {
       // what the tip band shows right now (a line, a cue or a nudge; null = nothing), and the "できた!" chip
       text: $('tip').classList.contains('on') ? $('tip').textContent : null,
       chip: $('tipok').classList.contains('on') ? $('tipok').textContent : null,
+      // the golden gates as DRAWN (what a player can see: the practice hides a glow on the only open gate)
+      glowDrawn: this.ses ? this.ses.view().corridors.map((cv, k) => cv.glow.state !== 'none' && !this.scene.glowHide[k]) : [false, false, false],
       // the FEVER gauge: parts per gate type (shares of the meter), the type in use at its cap (-1 none), the gauge text
       gauge: s ? { mg: s.mg.map((m) => +(m / s.FILL).toFixed(3)), capG: this.capSince >= 0 ? this.capG : -1, capForS: this.capSince >= 0 ? +(s.t - this.capSince).toFixed(2) : 0, text: $('gtxt').textContent } : null,
     };

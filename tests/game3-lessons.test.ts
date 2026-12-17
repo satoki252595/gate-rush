@@ -35,6 +35,11 @@ describe('practice lessons', () => {
     expect(pickLesson({ ...base, ready: true }, { ...dug, fever: true })).toMatchObject({ key: 'aimFever' });
     expect(pickLesson({ ...base, ready: true, cannonC: 2 }, { ...dug, fever: true })).toBe(null);
   });
+  it('a meter full 5 s gets the flick line wherever the cannon is, even once the flick is known', () => {
+    expect(pickLesson({ ...base, ready: true, readyS: 5 }, dug)).toMatchObject({ key: 'fever', ghost: { kind: 'flick' } });
+    expect(pickLesson({ ...base, ready: true, readyS: 5 }, { ...dug, fever: true })).toMatchObject({ key: 'fever' });
+    expect(pickLesson({ ...base, ready: true, readyS: 4.9 }, { ...dug, fever: true })?.key).toBe('aimFever');
+  });
   it('the glow only once the left snow is open, only for a glowing open gate the cannon is not in', () => {
     expect(pickLesson({ ...base, glowC: 2 }, aimed)?.key).toBe('dig');
     expect(pickLesson({ ...open, cannonC: 0, glowC: 1 }, dug)).toMatchObject({ key: 'glow', line: LINES.glow, ghost: { kind: 'drag', c: 1 } });
@@ -51,7 +56,9 @@ describe('practice lessons', () => {
   });
   it('a lesson never comes back once done; nothing left when all are done', () => {
     const all: Done = { aim: true, dig: true, glow: true, squad: true, fever: true, aimFever: true, stall: true };
-    expect(pickLesson({ ...base, squadC: 0, glowC: 1, ready: true, readyS: 5, stalled: true, stallC: 2 }, all)).toBe(null);
+    expect(pickLesson({ ...base, squadC: 0, glowC: 1, ready: true, readyS: 4, stalled: true, stallC: 2 }, all)).toBe(null);
+    // (a meter full 5 s still gets the flick reminder)
+    expect(pickLesson({ ...base, ready: true, readyS: 5 }, all)?.key).toBe('fever');
   });
   it('every line is one short kana line', () => {
     for (const t of Object.values(LINES)) { expect(t.length).toBeLessThanOrEqual(14); expect(t).not.toMatch(/[一-鿿]/); }

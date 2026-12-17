@@ -13,6 +13,8 @@ export const LINE_MIN_S = 2.5;
 export const FLICK_OVER_SQUAD_S = 3;
 /** the gate in use has stood at its cap this long (s) with the meter not full: the stall line */
 export const CAP_STUCK_S = 2;
+/** a full meter is never left idle: after this long (s) full, the flick line shows wherever the cannon is */
+export const FLICK_FALLBACK_S = 5;
 /** the aim lesson gives up this long (s) after the first touch (the dig line's drag ghost teaches the drag anyway) */
 export const AIM_GIVE_UP_S = 5;
 /** aiming is learned after this much finger travel (sim units) while the line is up */
@@ -71,7 +73,8 @@ const drag = (c: number, cannonC: number): Ghost => (cannonC === c ? null : { ki
 /** the lesson to show now (null: nothing to teach right now). Aim first (it gives up 5 s after the first touch); then
  *  the flick once the meter has stood full 3 s while a squad stands (FEVER clears it too); a squad; FEVER at a full
  *  meter (while the big snow stands and the cannon is not there: "おおきな ゆきへ" first, then the flick; a pop anywhere
- *  still teaches the flick, and the big snow comes back at the next full meter); the left snow until it is OPEN; the
+ *  still teaches the flick, and the big snow comes back at the next full meter; a meter full 5 s gets the flick line
+ *  wherever the cannon is, even once the flick is known); the left snow until it is OPEN; the
  *  glow (only once the left snow is open, only for a glowing open gate the cannon is not in); the stall (the gate in
  *  use is capped: another open gate, or the nearest snow when no other gate is open). */
 export function pickLesson(i: LessonInput, done: Done): Lesson | null {
@@ -82,6 +85,7 @@ export function pickLesson(i: LessonInput, done: Done): Lesson | null {
   if (i.ready && !done.fever && i.squadC >= 0 && (i.readyS ?? 0) >= FLICK_OVER_SQUAD_S) return flick;
   if (!done.squad && i.squadC >= 0) return { key: 'squad', line: LINES.squad, ghost: drag(i.squadC, i.cannonC), preempt: true };
   if (i.ready) {
+    if ((i.readyS ?? 0) >= FLICK_FALLBACK_S) return flick;
     if (!done.fever) return bigSnow && i.cannonC !== 2 ? bigStep : flick;
     if (!done.aimFever && bigSnow && i.cannonC !== 2) return bigStep;
   }

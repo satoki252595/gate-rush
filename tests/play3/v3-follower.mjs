@@ -85,7 +85,7 @@ async function run(size, k) {
       over: st.over || (sim && sim.over), mode: st.mode, t: sim ? sim.t : 0,
       ready: !!(sim && sim.fever.ready), active: !!(sim && sim.fever.active),
       corr: sim ? sim.cannon.corridor : -1, plugs: sim ? sim.corridors.map((c) => c.plug) : [], sq: sim ? sim.corridors.map((c) => (c.squad ? 1 : 0)) : [],
-      glow: sim ? sim.corridors.map((c) => c.glow.state) : [], text: l.text, chip: l.chip, lesson: l.lesson, ghost: l.ghost, gauge: l.gauge,
+      glow: l.glowDrawn ? l.glowDrawn.map((x) => (x ? 'lit' : 'none')) : (sim ? sim.corridors.map((c) => c.glow.state) : []), text: l.text, chip: l.chip, lesson: l.lesson, ghost: l.ghost, gauge: l.gauge,
       inp: { target: i.target, travel: i.travel, down: i.down },
     };
   });
