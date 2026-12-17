@@ -13,7 +13,7 @@ R2 changed it again (tension: reading the board must beat fixed and random patte
 | `controller.ts` | sim seed = stageId*1000+17 every attempt | a fresh seed per attempt (Daily: date seed; `__dbg.startStage` pins the old seed) | otherwise the tempo schedule would be the same every retry and could be memorised |
 | `sim.js` K.FEVER_DUR | 7.0 s | 6.0 s | rallies made FEVER carry more damage: FEVER share 30 % on S3/S4 (> 28 % cap) |
 | `stages.js` S5 tr | 72 s | 69 s | the S5 duration row (competent mean win time, slowest win) |
-| `stages.js` par | 52 / 58 / 64 / 68 / 84 s | 56 / 60 / 68 / 65 / 80 s | = the skilled (MID) model's median win time, so the time star is a goal a skilled player meets about half the time (was 0-18 % on S1-S3); 3 stars for MID 67 / 56 / 40 / 6 / 13 % (S4/S5 need a no-damage run); casual 0-23 % (`src/sim/stars.js`) |
+| `stages.js` par | 52 / 58 / 64 / 68 / 84 s | 56 / 60 / 68 / 65 / 80 s | = the skilled (MID) model's median win time, so the time star is a goal a skilled player meets about half the time (was 0-18 % on S1-S3); 3 stars for MID 67 / 56 / 40 / 6 / 13 % (S4/S5 need a no-damage run); casual 0-2 % (`src/sim/stars.js`, 200 seeds) |
 | `sim.js` result() stars | 1 clear, 2 par, 3 par + no bleed + every jackpot charge | one star each for clear / no bleed / within par (`starConds`) | the same no-damage win gave 1 or 3 stars with no reason shown |
 | Known gaps | | | hub-L4 rotation (not in the R1 review) wins S5 15-20 %; G6 S5 sits at 90 % on seeds 0-99 (94 % on 300 held-out seeds); "rand-urgent" (random weighted by the lane clock = reading the board) wins 93-98 % |
 
