@@ -143,6 +143,26 @@ void main(){
   gl_FragColor = vec4(c * a, a);
 }`;
 
+/** n additive flickering glow sprites (lanterns, braziers) in one draw */
+export function glowSprites(pts: [number, number, number][], color: string, time: THREE.IUniform, scale = 1): THREE.Mesh {
+  const geo = new THREE.BufferGeometry();
+  const pos: number[] = [], uv: number[] = [], seed: number[] = [], idx: number[] = [];
+  pts.forEach(([x, y, z], i) => {
+    pos.push(x, y, z, x, y, z, x, y, z, x, y, z);
+    uv.push(0, 0, 1, 0, 0, 1, 1, 1);
+    seed.push(i, i, i, i);
+    const a = i * 4; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+  });
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
+  geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: GLOW_VS.replace('* 0.75', `* ${(0.75 * scale).toFixed(3)}`), fragmentShader: LANTERN_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uColor: { value: new THREE.Color(color) } } }));
+  m.renderOrder = 6;
+  m.frustumCulled = false;
+  return m;
+}
+
 export function stageExtras(id: number, time: THREE.IUniform): THREE.Group {
   const g = new THREE.Group();
   if (id === 2) {
@@ -150,22 +170,7 @@ export function stageExtras(id: number, time: THREE.IUniform): THREE.Group {
     const S = slots(16, 11 + id * 7).filter((s) => s[2] >= 0.75);
     const pts: [number, number, number][] = S.map(([x, z]) => [x, groundY(z) + 1.5, dz(z)]);
     for (let i = 0; i < 6; i++) pts.push([-7 + i * 2.8, groundY(23.5) + 1.1 + (i % 2) * 0.5, dz(23.6)]);
-    const geo = new THREE.BufferGeometry();
-    const pos: number[] = [], uv: number[] = [], seed: number[] = [], idx: number[] = [];
-    pts.forEach(([x, y, z], i) => {
-      pos.push(x, y, z, x, y, z, x, y, z, x, y, z);
-      uv.push(0, 0, 1, 0, 0, 1, 1, 1);
-      seed.push(i, i, i, i);
-      const a = i * 4; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
-    });
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
-    geo.setIndex(idx);
-    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: LANTERN_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uColor: { value: new THREE.Color('#FFB050') } } }));
-    m.renderOrder = 6;
-    m.frustumCulled = false;
-    g.add(m);
+    g.add(glowSprites(pts, '#FFB050', time));
   } else if (id === 4) {
     // two aurora ribbons hanging in the sky beyond the backdrop
     const mk = (a: string, b: string, z: number, y: number, seed: number, tilt: number) => {
@@ -181,16 +186,21 @@ export function stageExtras(id: number, time: THREE.IUniform): THREE.Group {
       m.renderOrder = -2;
       return m;
     };
-    g.add(mk('#5CFFB0', '#2E7CFF', 25.6, groundY(24) + 3.6, 0.0, -0.75), mk('#7A8CFF', '#5CFFB0', 27.5, groundY(24) + 6.2, 2.1, -0.8));
+    g.add(mk('#5CFFB0', '#2E7CFF', 25.6, groundY(24) + 1.4, 0.0, -0.7), mk('#7A8CFF', '#5CFFB0', 27.5, groundY(24) + 3.4, 2.1, -0.75));
+    // twinkling stars in the sky band
+    const r = rng(77);
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i < 36; i++) pts.push([(r() - 0.5) * 26, groundY(26) + 2.5 + r() * 6, dz(26 + r() * 3)]);
+    g.add(glowSprites(pts, '#E8F0FF', time, 0.28));
   } else if (id === 5) {
     // lava glow strip under the backdrop fortress
     const geo = new THREE.PlaneGeometry(32, 3.2);
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       vertexShader: AURORA_VS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      fragmentShader: /* glsl */ `uniform float uTime; varying vec2 vUv; void main(){ float a = (1.0 - smoothstep(0.0, 1.0, abs(vUv.y - 0.35) * 2.2)) * (0.45 + 0.12 * sin(uTime * 2.0 + vUv.x * 9.0)); gl_FragColor = vec4(vec3(1.0, 0.42, 0.12) * a, a); }`,
+      fragmentShader: /* glsl */ `uniform float uTime; varying vec2 vUv; void main(){ float a = (1.0 - smoothstep(0.0, 1.0, abs(vUv.y - 0.35) * 2.2)) * (0.85 + 0.2 * sin(uTime * 2.0 + vUv.x * 9.0)); gl_FragColor = vec4(vec3(1.0, 0.42, 0.12) * a, a); }`,
       uniforms: { uTime: time },
     }));
-    m.position.set(0, groundY(24) + 0.6, dz(24.3));
+    m.position.set(0, groundY(24) + 1.1, dz(24.3));
     m.rotation.x = -0.6;
     m.renderOrder = -2;
     g.add(m);
@@ -228,4 +238,84 @@ export class Ambient {
       }
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------------
+/**
+ * Per-stage fort-band props (GDD 13.2: scenery lives in the sky band and the fort band): static toon parts in
+ * display coordinates (merged with the parapet by env.ts) + glow sprite points. zf = display z of the parapet's
+ * up-field face. Decoration only; nothing here sits on a lane.
+ */
+export function fortDressing(id: number, zf: number): { parts: THREE.BufferGeometry[]; glows: [number, number, number][]; glowColor: string; glowScale: number } {
+  const parts: THREE.BufferGeometry[] = [];
+  const glows: [number, number, number][] = [];
+  const zc = zf + 0.34, yTop = 0.9;
+  const simZ = (zl: number) => -(zf + zl) / ZK; // sim z of a point zl display units in front of the parapet
+  const X = [-3, 0, 3];
+  let glowColor = '#FFB050', glowScale = 1;
+  if (id === 1) {
+    // daisies in snow pots on the parapet + two sheep on the courtyard
+    for (const x of X) {
+      parts.push(paint(xf(new THREE.CylinderGeometry(0.26, 0.2, 0.28, 7, 1), { p: [x, yTop + 0.14, zc] }), '#C99A6A', '#8A5E3A'));
+      parts.push(paint(xf(new THREE.CylinderGeometry(0.045, 0.045, 0.6, 5, 1), { p: [x, yTop + 0.55, zc] }), '#4FAE4A', '#2E7A34'));
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        parts.push(paint(xf(new THREE.SphereGeometry(0.15, 6, 4), { s: [1, 0.5, 1], p: [x + Math.cos(a) * 0.28, yTop + 0.9, zc + Math.sin(a) * 0.28] }), PAL.white, '#D5E0F5'));
+      }
+      parts.push(paint(xf(new THREE.SphereGeometry(0.21, 7, 5), { s: [1, 0.7, 1], p: [x, yTop + 0.92, zc] }), '#FFD84A', '#E0A81C'));
+    }
+    for (const [x, zl, f] of [[-4.2, 2.5, 1], [4.7, 2.3, -1]] as const) {
+      const z = zf + zl;
+      const before = parts.length;
+      parts.push(paint(xf(new THREE.SphereGeometry(0.4, 8, 6), { s: [1.25, 0.85, 1], p: [x, 0.38, z] }), PAL.white, '#CFDAF0'));
+      for (const [dx, dz2] of [[-0.3, -0.12], [0.3, -0.12], [0, -0.28], [-0.12, 0.2], [0.18, 0.18]]) parts.push(paint(xf(new THREE.SphereGeometry(0.22, 6, 4), { p: [x + dx, 0.5, z + dz2] }), PAL.white, '#CFDAF0'));
+      parts.push(paint(xf(new THREE.SphereGeometry(0.19, 7, 5), { p: [x + f * 0.05, 0.4, z + 0.42] }), '#3B3B4F', '#1E1E2C'));
+      for (const e of [-1, 1]) parts.push(paint(xf(new THREE.SphereGeometry(0.06, 5, 3), { p: [x + e * 0.2 + f * 0.05, 0.47, z + 0.5] }), '#3B3B4F', '#1E1E2C'));
+      for (const e of [-1, 1]) parts.push(paint(xf(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 5, 1), { p: [x + e * 0.24, 0.1, z + 0.12] }), '#3B3B4F', '#1E1E2C'));
+      for (const g of parts.slice(before)) { xf(g, { p: [-x, 0, -z] }); xf(g, { s: [1.45, 1.45, 1.45] }); xf(g, { p: [x, 0, z] }); }
+    }
+  } else if (id === 2) {
+    for (const x of X) {
+      parts.push(paint(xf(new THREE.CylinderGeometry(0.06, 0.07, 0.85, 6, 1), { p: [x, yTop + 0.42, zc] }), '#5A3A24', '#3A2414'));
+      parts.push(paint(xf(new THREE.BoxGeometry(0.42, 0.46, 0.42), { p: [x, yTop + 1.05, zc] }), '#FFC46A', '#E08A2A', 0.9));
+      parts.push(paint(xf(new THREE.ConeGeometry(0.2, 0.2, 4, 1), { r: [0, Math.PI / 4, 0], p: [x, yTop + 1.4, zc - 0.12] }), '#9A5A30', '#6A3A1C'));
+      glows.push([x, yTop + 1.05, zc + 0.25]);
+    }
+    for (const x of [-6.3, 6.3]) parts.push(...pine(x, simZ(1.2), 0.95, true));
+  } else if (id === 3) {
+    glowColor = '#3EE6D8';
+    for (const [x, h, a] of [[-3, 0.95, -0.2], [0, 1.1, 0.15], [3, 0.95, 0.25]] as const) {
+      const c = crystal(x, simZ(-0.34), h, a, '#3EE6D8', '#1B6E7A');
+      parts.push(xf(c, { p: [0, yTop + 0.02, 0] }));
+      glows.push([x, yTop + 0.5, zc + 0.3]);
+    }
+    for (const [x, zl, h, a] of [[-6.1, 1.0, 1.5, 0.2], [-5.4, 1.7, 1.0, -0.3], [6.1, 1.0, 1.5, -0.2], [5.4, 1.7, 1.0, 0.3]] as const) {
+      parts.push(crystal(x, simZ(zl), h, a, '#7FF3E8', '#1B6E7A'));
+      glows.push([x, 0.5, zf + zl]);
+    }
+  } else if (id === 4) {
+    glowColor = '#BFD6FF';
+    const star = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.26 : 0.6, a = Math.PI / 2 + (i * Math.PI) / 5; const px = Math.cos(a) * r, py = Math.sin(a) * r; if (i) star.lineTo(px, py); else star.moveTo(px, py); }
+    for (const x of X) {
+      parts.push(paint(xf(new THREE.CylinderGeometry(0.06, 0.07, 0.8, 6, 1), { p: [x, yTop + 0.4, zc] }), '#8FA3C8', '#5E6F96'));
+      const st = new THREE.ExtrudeGeometry(star, { depth: 0.1, bevelEnabled: false });
+      xf(st, { p: [0, 0, -0.05] });
+      xf(st, { r: [-0.6, 0, 0], p: [x, yTop + 1.1, zc] });
+      parts.push(paint(st, '#FFF1B0', '#E8C66A', 0.85));
+      glows.push([x, yTop + 1.1, zc + 0.2]);
+    }
+    for (const x of [-6.3, 6.3]) parts.push(...pine(x, simZ(1.2), 0.95, true, true));
+  } else {
+    glowColor = '#FF6A20'; glowScale = 1.35;
+    for (const x of X) {
+      parts.push(paint(xf(new THREE.CylinderGeometry(0.07, 0.09, 0.55, 6, 1), { p: [x, yTop + 0.28, zc] }), '#2A1A18', '#120A08'));
+      parts.push(paint(xf(new THREE.CylinderGeometry(0.46, 0.27, 0.32, 8, 1, true), { p: [x, yTop + 0.65, zc] }), '#3A2A28', '#1A100E'));
+      parts.push(paint(xf(new THREE.ConeGeometry(0.34, 0.85, 6, 1), { p: [x, yTop + 1.1, zc] }), '#FF7A2A', '#FF5A1F', 1));
+      parts.push(paint(xf(new THREE.ConeGeometry(0.17, 0.55, 5, 1), { p: [x, yTop + 1.0, zc] }), '#FFD070', '#FFB030', 1));
+      glows.push([x, yTop + 1.0, zc + 0.25]);
+    }
+    for (let i = -7; i <= 7; i++) parts.push(paint(xf(new THREE.ConeGeometry(0.12, 0.5, 4, 1), { p: [i * 1.5 - 0.08, 1.1, zc - 0.02] }), '#3A2A28', '#1A100E'));
+  }
+  return { parts, glows, glowColor, glowScale };
 }

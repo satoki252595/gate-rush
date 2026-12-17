@@ -82,6 +82,7 @@ for (const c of CASES) {
   // play: hold fire, steer onto the jackpot lane with the arrow keys
   await page.keyboard.down(' ');
   let held = null, openAt = null, st = null, worst = -1e9, pushed = false;
+  const perf = { calls: 0, tris: 0, particles: 0, fpsMin: 999 };
   const t0 = Date.now();
   while (Date.now() - t0 < 25000) {
     st = await page.evaluate(() => {
@@ -90,7 +91,7 @@ for (const c of CASES) {
       const a = g.r.project(x - 0.85, 0.6, 0), b = g.r.project(x + 0.85, 0.6, 0), c = g.r.project(x, 1.9, 0);
       return { ...window.__dbg.state(), overflow: Math.max(-a.x, b.x - g.W, -c.y) };
     });
-    if (openAt != null) worst = Math.max(worst, st.overflow);
+    if (openAt != null) { worst = Math.max(worst, st.overflow); perf.calls = Math.max(perf.calls, st.render.calls); perf.tris = Math.max(perf.tris, st.render.tris); perf.particles = Math.max(perf.particles, st.render.instances.particles); perf.fpsMin = Math.min(perf.fpsMin, st.render.fps); }
     const fl = st.render && st.render.flood;
     if (openAt == null && fl && fl.M === c.M) openAt = Date.now() / 1000;
     // R2 B7 stress (test setup only): 0.3 s after the opening, bring the other lanes' fronts up beside the jackpot plate so
@@ -116,6 +117,7 @@ for (const c of CASES) {
   if (cdp) await cdp.send('Page.stopScreencast').catch(() => {});
   st = await page.evaluate(() => window.__dbg.state());
   const fl = st.render.flood;
+  console.log(`${tag}: PERF during flood: peak draw calls ${perf.calls}, peak tris ${perf.tris}, peak particles ${perf.particles}, min render fps ${perf.fpsMin.toFixed(1)}`);
   console.log(`${tag}: opened=${openAt != null} flood=${JSON.stringify(fl)} quality=${st.render.quality} fps=${st.fps} jp charges left=${st.lanes[jp.lane].jp}`);
   ok(openAt != null, `${tag}: the jackpot opened in real play`);
   ok(fl.peak >= c.min, `${tag}: peak visible flood bodies ${fl.peak} (${fl.peakSim} sim + ${fl.peakFollowers} followers) >= ${c.min}`);

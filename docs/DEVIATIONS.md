@@ -88,3 +88,12 @@ a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below th
 - GDD 12.4-1 (steering not in the sim): a thumb-travel + lane-assist bot (`src/sim/thumb-bot.js`) is printed as an info block in the bot CI. Stage 3 is sensitive to thumb speed (50 % at 12 u/s, 83 % at 20 u/s). Real-touch play: the scripted player won S3 in Chromium (62.7 s) and on the SE3 simulator without a Snowpack pick (64.9 s), and lost it once on SE3 with the Rapid pick active (+12 % enemy mass) while its control loop was stalling for screenshots (near miss, 11 % left). Re-tuned in v2 r1 (S3/S4, above): thumb12 S3 50 -> 100 %, S4 77 -> 100 %.
 - GDD 12.4-3 (RAGE overlaps par on S4/S5): unchanged; RAGE is telegraphed (horn, いかり! banner, red vignette).
 - The title screen keeps v1's generated key art (director: reusable). It shows a wheeled cannon and armoured soldiers, which do not match v2's snowman-fort style; replacing it with an in-engine render is a possible follow-up.
+
+## C8 look pass (camera solver contract, art)
+| GDD | v2 | Why |
+|---|---|---|
+| 3.2 (a)/(b): cannon top 68-74 % everywhere, width = +-6.6 u at 2 %..98 % | Cannon top 74.5-78.5 % when H <= 600; new constraint: FEVER ring edge (+-7.2 u at z = 0) inside 0.5 %..99.5 %. Table updated (SE: D 37.5, zt 6.10, 25.8 px/u at the cannon, parapet 84 % so the fort band is 16 % not 21 %, rim 30 % not 23 %; every other row ~4 % smaller scale) | Reviewer evidence: the FEVER ring was clipped at x = +-5.6; the SE fort band wasted a fifth of the page. Measured with tests/camera.test.ts and render-check (cannon + ring fully visible at both extremes on 375x549 and 440x796) |
+| 3.4: bottom 25 % thumb band | ~16 % on short pages (cannon mound still clears the 70 px thumb circle at 88 %) | Same |
+| 13.1 blue soldier faces forward (-Z) | Blue faces tip up and look at the camera (+Z), cap pushed back | Seen from behind the eyes were never visible; 20-30 px soldiers need the eyes on the visible face |
+| 13.1 gate = posts + beam | Posts + arch + lintel + snow crown, stone-tinted frame; floor glow becomes a threshold mat | The plate hid the posts; gates read as a sign row, not arches |
+| 13.2 courtyard emblem (fort) | Removed (kept the brick deck) | It sat at the page bottom, half behind the Safari toolbar |
