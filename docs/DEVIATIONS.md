@@ -114,6 +114,7 @@ a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below th
 ## R2 tension (M3) presentation
 | Item | What the player sees / hears | Notes |
 |---|---|---|
+| Opening wave (controller) | S2-S5 open with one lane already rushing (the sim announces only later waves); 1.5 s in, after the intro camera, the same horn + 「はやいぞ!」 pop as an announced wave | A calm opening (every lane x1 until the first announced wave) was measured and rejected: casual S3/S4 81/87 -> 56/42 %, slower 53/48 -> 24/12 % (the sleeping lanes are what give a reader time for the rusher) |
 | Tempo glyph (HUD) | Lane-clock segment: bold red double chevron (rush, tmAct >= 1.6) or "zzz" (sleep, < 0.6) above the bar; the UPCOMING wave blinks during the 3 s announcement | Thresholds in `events.ts` (RUSH_AT / SLEEP_AT); horn + drum roll `tempo_horn` once per wave if a lane newly rushes, `tempo_go` when it lands |
 | Tempo in the world | Rushing slab: march bob ~2x, 2.2x dust, white speed streaks; sleeping: slow bob, drifting "z" particles; floor down-chevrons ahead of the lane that will rush (3 s) | Bob phase accumulated per lane on the CPU (`horde.ts lanePh`) so tempo changes never scramble the phase. Arrows are hidden when the front is within ~7 u of the gate row (clock, pill and 「はやいぞ!」 carry the cue instead) |
 | 「はやいぞ!」 | First newly-rushing announcement of each stage, popped over that lane's front on the slot board | x clamped on screen (lane 4 sits at the edge) |
