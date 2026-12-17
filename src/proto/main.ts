@@ -313,7 +313,7 @@ function surge(kind: 'first' | 'big' | 'mini') {
   impacts.push({ t: tS + dur, power: kind === 'first' ? 1.25 : kind === 'big' ? 1 : 0.7 });
   w.gates.pulse[2] = 1; w.gates.pulse[1] = Math.max(w.gates.pulse[1], 0.6); w.gates.pulse[0] = Math.max(w.gates.pulse[0], 0.6);
   shake(0.07, 0.3);
-  speedK = Math.max(speedK, 0.8);
+  speedK = Math.max(speedK, 0.5);
 }
 function impact(power: number) {
   w.red.knock = 1.1 * power;
@@ -324,10 +324,10 @@ function impact(power: number) {
   glowK = Math.max(glowK, 0.9);
   hitstop = Math.max(hitstop, power > 1.1 ? 0.12 : 0.05);
   if (fastForward) return;
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 22; i++) {
     const x = -INNER_HALF + 0.3 + Math.random() * (INNER_HALF * 2 - 0.6);
     const z = w.red.frontAt(x) + 0.2;
-    w.parts.spawn({ x, y: 0.4 + Math.random() * 0.6, z, vx: (Math.random() - 0.5) * 3, vy: 2.5 + Math.random() * 3, vz: (Math.random() - 0.5) * 2, g: 5, drag: 1.2, life: 0.8, size: 0.7, grow: 1.8, color: Math.random() < 0.7 ? '#FFFFFF' : '#CFE6FF', alpha: 0.9, kind: PK.Puff });
+    w.parts.spawn({ x, y: 0.4 + Math.random() * 0.6, z, vx: (Math.random() - 0.5) * 3, vy: 2.5 + Math.random() * 3, vz: (Math.random() - 0.5) * 2, g: 5, drag: 1.2, life: 0.6, size: 0.5, grow: 1.6, color: Math.random() < 0.7 ? '#FFFFFF' : '#CFE6FF', alpha: 0.9, kind: PK.Puff });
     if (i % 2) w.parts.spawn({ x, y: 0.8, z, vx: (Math.random() - 0.5) * 4, vy: 4 + Math.random() * 3, vz: -1 - Math.random() * 2, g: 9, life: 0.5, size: 0.4, color: '#FFFFFF', kind: PK.Spark });
   }
 }
@@ -415,8 +415,8 @@ function step(dt: number, dtR: number) {
   red.creep = st.creep;
   const dentK = Math.min(1, st.A / 260) * Math.max(0, Math.min(1, (3200 - st.A) / 1400));
   red.update(st.R, rigT, st.A > 0 ? 1 : 0, [0, 1, 2].map((g) => (st.emit[g] > 0 && st.R > 0 ? dentK : 0)), dt);
-  if (!fastForward) for (const p of red.poofs.slice(0, 7)) {
-    parts.spawn({ x: p.x, y: 0.4, z: p.z, vx: (Math.random() - 0.5) * 1.5, vy: 2.2, vz: -0.5, g: 5, drag: 1, life: 0.55, size: 0.6, grow: 1.6, color: '#FFFFFF', alpha: 0.95, kind: PK.Puff });
+  if (!fastForward) for (const p of red.poofs.slice(0, 4)) {
+    parts.spawn({ x: p.x, y: 0.4, z: p.z, vx: (Math.random() - 0.5) * 1.5, vy: 2.2, vz: -0.5, g: 5, drag: 1, life: 0.45, size: 0.42, grow: 1.5, color: '#FFE4E0', alpha: 0.85, kind: PK.Puff });
     parts.spawn({ x: p.x, y: 0.6, z: p.z, vx: (Math.random() - 0.5) * 2, vy: 3, vz: -0.3, g: 9, life: 0.45, size: 0.28, color: '#FF6A5A', kind: PK.Spark });
   }
   // ---- blue army
@@ -604,6 +604,7 @@ function hud(dt: number) {
   gaugeFill.style.width = `${(fill * 100).toFixed(1)}%`;
   gaugeEl.classList.toggle('ready', st.ready && !st.fever);
   gaugeEl.classList.toggle('fever', st.fever);
+  gaugeEl.classList.toggle('off', st.win);
   const txt = st.fever ? 'FEVER!' : st.ready ? 'FEVER OK!' : 'FEVER';
   if (gaugeTxt.textContent !== txt) gaugeTxt.textContent = txt;
 }

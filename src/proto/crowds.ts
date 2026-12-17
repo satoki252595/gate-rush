@@ -296,7 +296,7 @@ export class RedHorde {
       if (depth < 0.8 && contact > 0) {
         rate = 1.9;
         const hit = Math.sin(time * 9 + s.ph * 7 + s.x * 3);
-        if (hit > 0.92) tint = -0.75;
+        if (hit > 0.975) tint = -0.6;
         sq = 1 - 0.12 * Math.max(0, hit);
       }
       if (shove > 0.05) sq *= 1 - Math.min(0.25, shove * 0.2);

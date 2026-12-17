@@ -48,6 +48,7 @@
   #gauge.ready #gfill{background:linear-gradient(90deg,#FFD84A,#FFF1B0,#FFD84A);animation:gp .5s ease-in-out infinite alternate}
   #gauge.fever #gfill{background:linear-gradient(90deg,#FFB020,#FFD84A)}
   #gauge.ready{box-shadow:0 0 14px 4px rgba(255,216,74,.85)}
+  #gauge.off{opacity:0}
   @keyframes gp{to{filter:brightness(1.25)}}
   #hint{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);padding:9px 20px;border-radius:999px;background:rgba(20,35,75,.86);color:#fff;
     font-size:21px;font-weight:900;white-space:nowrap;pointer-events:none;animation:pulse 1.1s ease-in-out infinite;display:flex;align-items:center;gap:8px}
@@ -56,11 +57,12 @@
   .pop{position:absolute;left:0;top:0;font-weight:900;white-space:nowrap;will-change:transform,opacity;-webkit-text-stroke:6px #14234B;paint-order:stroke fill;
     text-shadow:0 3px 0 rgba(20,35,75,.45)}
   .pop.g1{color:#BFF0FF;font-size:24px} .pop.g0{color:#FFE58A;font-size:26px} .pop.g2{color:#F1EBFF;font-size:32px;-webkit-text-stroke-width:7px}
-  .banner{position:absolute;left:0;right:0;text-align:center;pointer-events:none;font-weight:900;white-space:nowrap;bottom:92px}
+  .banner{position:absolute;left:0;right:0;text-align:center;pointer-events:none;font-weight:900;white-space:nowrap;bottom:48px}
   .banner span{display:inline-block;padding:8px 22px;border-radius:18px;font-size:26px;color:#fff;-webkit-text-stroke:6px #14234B;paint-order:stroke fill}
   .banner.horn span{background:linear-gradient(#B91C1C,#7F1010);border:3px solid #14234B;-webkit-text-stroke:0;font-size:22px}
   .banner.fever{bottom:auto;top:56%}
   .banner.fever span{font-size:46px;font-style:italic;color:#FFD84A;-webkit-text-stroke:8px #8A4B00;text-shadow:0 0 18px rgba(255,201,60,.9)}
+  .banner.win{bottom:2px}
   .banner.win span{font-size:44px;color:#fff;-webkit-text-stroke:8px #14234B;text-shadow:0 0 16px rgba(143,193,255,.95)}
   #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(255,250,225,.9)}
   #redglow{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 60px 18px rgba(220,38,38,.75)}

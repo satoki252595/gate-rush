@@ -63,9 +63,9 @@ export let PLUG_Z0 = 2.75;
 export let PLUG_Z1 = -0.55;
 /** courtyard (walled) and the red carpet */
 export let COURT_NEAR = -1.55;
-export let RED_FRONT0 = -3.85;
-export let RED_BACK = -9.25;
-export let CASTLE_Z = -9.75; // front face of the rampart
+export let RED_FRONT0 = -4.15;
+export let RED_BACK = -9.55;
+export let CASTLE_Z = -10.05; // front face of the rampart
 
 export function setDepth(e: number): void {
   DEPTH_E = e;
@@ -75,7 +75,7 @@ export function setDepth(e: number): void {
   PLUG_Z1 = GATE_Z + 0.85;
   PLUG_Z0 = PLUG_Z1 + 3.3 + ec * 0.5;
   COURT_NEAR = GATE_Z - 0.15;
-  RED_FRONT0 = GATE_Z - 2.45;
+  RED_FRONT0 = GATE_Z - 2.75;
   RED_BACK = RED_FRONT0 - 5.4 - ey;
   CASTLE_Z = RED_BACK - 0.5;
 }

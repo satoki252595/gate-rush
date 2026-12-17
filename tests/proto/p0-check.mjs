@@ -11,7 +11,9 @@ const URL = arg('url', 'http://127.0.0.1:4176/gate-rush/proto.html');
 const OUT = arg('out', '.scratch/p0');
 const BROWSERS = arg('browsers', 'chromium,webkit').split(',');
 const SIZES = arg('sizes', '375x549,402x714,440x796').split(',').map((s) => s.split('x').map(Number));
-const TIMES = arg('times', '0,5,25,55').split(',').map(Number);
+const TIMES = arg('times', '0,5,13,25,34,46,55,62.5').split(',').map(Number);
+// extra frames at another visual stream rate (the design fires 6/s; P0b compares a denser stream)
+const ALT_STREAM = +arg('alt-stream', '18');
 const PERF_S = +arg('perf', '10');
 // Chromium only: a second finale window with the CPU throttled (a rough stand-in for a slower phone CPU, still not evidence)
 const THROTTLE = +arg('throttle', '4');
@@ -32,6 +34,7 @@ function inside(name, r, W, H, ctx) {
 }
 function checkRects(rc, W, H, ctx) {
   inside('cannon', rc.cannon, W, H, ctx);
+  if (rc.castle && rc.hudBottom !== undefined && rc.castle.flagTopY < rc.hudBottom + 2) fails.push(`${ctx}: castle flags (y ${rc.castle.flagTopY}) touch the HUD (bottom ${rc.hudBottom})`);
   inside('ring', rc.ring, W, H, ctx);
   for (const b of rc.boards) {
     inside('board ' + b.gate, b, W, H, ctx);
@@ -66,12 +69,24 @@ for (const bname of BROWSERS) {
       await page.evaluate(() => window.__dbg.pause());
       await page.evaluate((s) => window.__dbg.seek(s), t);
       await sleep(350);
-      const name = `${tag}-t${String(t).padStart(2, '0')}.png`;
+      const name = `${tag}-t${String(t).replace('.', '_').padStart(2, '0')}.png`;
       await page.screenshot({ path: path.join(OUT, name) });
       rec.shots['t' + t] = name;
       rec.rects['t' + t] = await page.evaluate(() => window.__dbg.rects());
       rec.stats['t' + t] = await page.evaluate(() => window.__dbg.stats());
       checkRects(rec.rects['t' + t], W, H, `${tag} t=${t}`);
+    }
+    // 2b. the same small-phone moment with a denser visual stream (for the stream-rate comparison)
+    if (ALT_STREAM > 0) {
+      const alt = await ctx.newPage();
+      await alt.goto(URL + (URL.includes('?') ? '&' : '?') + 'stream=' + ALT_STREAM, { waitUntil: 'load' });
+      await alt.waitForFunction(() => window.__dbg && window.__dbg.ready, null, { timeout: 30000 });
+      await alt.evaluate(() => window.__dbg.pause());
+      await alt.evaluate(() => window.__dbg.seek(5));
+      await sleep(350);
+      await alt.screenshot({ path: path.join(OUT, `${tag}-t05-stream${ALT_STREAM}.png`) });
+      rec.shots['t5-stream' + ALT_STREAM] = `${tag}-t05-stream${ALT_STREAM}.png`;
+      await alt.close();
     }
     // 3. drag extremes with a real pointer (relative 1:1 drag through input.ts), mid-stage (t = 25)
     await page.evaluate(() => window.__dbg.seek(25));

@@ -135,7 +135,7 @@ export function stateAt(t: number): ScriptState {
   const win = t >= 62;
   const churn = t < 5 ? 0 : t < 45.8 ? 7 : t < 62 ? 230 : 0;
   const wash = t >= 45 && t < 45.25 ? 1 - (t - 45) / 0.25 : 0;
-  const creep = t < 6 ? 0.55 * smooth(Math.min(1, t / 6)) : t < 12 ? 0.55 * (1 - smooth((t - 6) / 6)) : 0;
+  const creep = t < 4 ? 0.3 * smooth(Math.min(1, t / 4)) : t < 9 ? 0.3 * (1 - smooth((t - 4) / 5)) : 0;
   return {
     t, R, A, plugHp: [hpL, hpR], plugMax: [36, 100], gateOpen: [openL, true, openR], emit,
     meter, ready: t >= 40 && t < 45, fever, feverK: fever ? 1 - (t - 45) / 6 : 0,
