@@ -18,6 +18,9 @@ export interface HudState {
   /** cannon marker x in CSS px relative to #stage (preferred when given) */
   markerX?: number;
   sound: SoundState;
+  /** R2.2: another fort-band message (start / drag line) is shown: the silent-sound line waits (one fort-band message at a
+   *  time; the first tap that starts the stage also brings the sound back, and the "?" badge stays on the speaker) */
+  soundHintWait?: boolean;
 }
 export interface LaneColumn { x0: number; x1: number }
 export interface HudTheme { fog: string; accent: string }
@@ -95,10 +98,11 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
   hint.setAttribute('data-hud', 'sound-hint');
   hint.setAttribute('role', 'status');
   let hintTimer: ReturnType<typeof setTimeout> | null = null;
+  let hintWait = false;
   const syncHint = (s: string): void => {
     if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
-    if (s !== 'off') { hint.classList.remove('is-on'); return; }
-    hintTimer = setTimeout(() => { hintTimer = null; if (hub.state === 'off') hint.classList.add('is-on'); }, 400);
+    if (s !== 'off' || hintWait) { hint.classList.remove('is-on'); return; }
+    hintTimer = setTimeout(() => { hintTimer = null; if (hub.state === 'off' && !hintWait) hint.classList.add('is-on'); }, 400);
   };
   hub.onChange(syncHint);
   // R2.1: also from the state the HUD is built in (audio already 'off' before any change was announced)
@@ -179,6 +183,9 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
 
   const api: HudApi = {
     update(s) {
+      // R2.2: the silent-sound line waits while another fort-band message is shown
+      const wait = !!s.soundHintWait;
+      if (wait !== hintWait) { hintWait = wait; syncHint(hub.state); }
       // hearts
       const max = clamp(Math.round(s.heartsMax || 5), 1, 8);
       if (max !== pipMax) buildHearts(max);

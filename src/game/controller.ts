@@ -58,6 +58,8 @@ class Game {
   seed = 0;
   /** R2: the opening tempo wave (S2-S5 start with one lane already rushing) got its cue this attempt */
   private openCue = false;
+  /** R2.2: end time (s, performance clock) of a play-time ghost-thumb animation */
+  private ghostUntil = 0;
   sol: CameraSolution = solveCamera(375, 549, 0);
   W = 375; H = 549; safeTop = 0;
   mode: 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result' = 'title';
@@ -104,6 +106,9 @@ class Game {
       },
       lineFly: (lane, z, cost) => {
         const from = this.r.project(laneCentre(lane), 0.3, z);
+        // R2.2: the heart (and its caption above it) starts above the lane's count pill, never on it
+        const pill = this.stageEl.querySelector(`[data-pill="${lane}"]:not(.is-hidden)`) as HTMLElement | null;
+        if (pill) { const pr = pill.getBoundingClientRect(), sr0 = this.stageEl.getBoundingClientRect(); if (pr.height > 0) from.y = Math.min(from.y, pr.top - sr0.top - 20); }
         // fly to the heart that was just lost (the first empty pip), else the middle of the hearts
         const hearts = this.stageEl.querySelector('[data-hud="hearts"]') as HTMLElement | null;
         const sr = this.stageEl.getBoundingClientRect();
@@ -199,13 +204,16 @@ class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.audio.onHidden();
-        if (this.mode === 'play') { this.wasPlayingBeforeHide = true; this.mode = 'hidden'; this.input.release(); }
+        // R2.2: input is off while the stage is interrupted, so a tap on the resume overlay (or a key) can never count as
+        // the first touch of a held stage
+        if (this.mode === 'play') { this.wasPlayingBeforeHide = true; this.mode = 'hidden'; this.input.release(); this.input.enabled = false; }
       } else {
         this.audio.onVisible();
         if (this.mode === 'hidden') {
           this.ui.screens.resume(() => {
             this.audio.unlock();
             this.mode = 'play';
+            this.input.enabled = true;
             this.last = performance.now();
           });
         }
@@ -350,7 +358,8 @@ class Game {
       if (dragHint) this.showHint('drag', 'ドラッグでねらう', 1e9, undefined, false);
       if (startHint) this.showHint('start', 'タッチで スタート', 1e9, undefined, false);
     }
-    if (this.opts.stageId === 2) this.showHint('dig', 'ほって あけよう', 4, 'shovel');
+    // R2.2: the dig hint belongs to play: on a held stage it starts (4 s) at the first touch, never next to the start line
+    if (this.opts.stageId === 2 && !this.holdForTouch) this.showHint('dig', 'ほって あけよう', 4, 'shovel');
     if (this.opts.stageId === 5) this.audio.sfx('boss_roar');
     const names: Record<number, string> = { 1: 'まきば', 2: 'もりのみち', 3: 'こおりのどうくつ', 4: 'オーロラのよる', 5: 'あかいとりで' };
     this.ui.labels.banner(`${this.opts.daily ? 'デイリー ' : ''}ステージ${this.opts.stageId} ${names[this.opts.stageId]}`, 'stage', 1.4);
@@ -360,11 +369,14 @@ class Game {
     if (this.mode !== 'play') return;
     this.mode = 'paused';
     this.input.release();
+    // R2.2: input is off while paused: a tap on the dim backdrop or Space / arrows / A / D must not count as the first
+    // touch of a held stage (after つづける the stage would run with no finger down)
+    this.input.enabled = false;
     this.audio.setPaused(true);
     this.ui.screens.pause({
       sound: this.audio.status,
       credits: this.creditLines(),
-      onResume: () => { this.audio.unlock(); this.audio.setPaused(false); this.ui.screens.hideAll?.(); this.mode = 'play'; this.last = performance.now(); },
+      onResume: () => { this.audio.unlock(); this.audio.setPaused(false); this.ui.screens.hideAll?.(); this.mode = 'play'; this.input.enabled = true; this.last = performance.now(); },
       onRetry: () => { this.audio.unlock(); this.audio.setPaused(false); this.prepare(this.opts); this.begin(); },
       onSelect: () => { this.audio.unlock(); this.audio.setPaused(false); this.showSelect(); },
       onSound: () => this.toggleSound(),
@@ -417,10 +429,13 @@ class Game {
   /** laid-out width of a hint bubble (measured once per text from the DOM; `guess` until it has been laid out) */
   /** R1: hint bubbles take a free slot on the label board (never over gate/jackpot plates, pills or pops).
    *  The bubble hangs ~52 px above its anchor (40 px box). Hidden when no slot is free. */
-  private placeHint(k: string, x: number, anchorY: number, text: string, icon: string | undefined, w: number): void {
+  /** `maxCy`: lowest allowed centre of the reserved box (R2.2: field hints stay above the fort band, which belongs to the
+   *  start / drag / FEVER / line / sound lines and the ghost hand) */
+  private placeHint(k: string, x: number, anchorY: number, text: string, icon: string | undefined, w: number, maxCy?: number): void {
     const L = this.ui.labels, h = 52; // reserved box covers the 40 px bubble plus its tail gap
     const cl = (v: number): number => Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, v)); // candidates already on screen: the board reserves what is drawn
-    const q = L.board.place(cl(x), anchorY - 26, w + 4, h, { y0: 0.2 * this.H, y1: this.H - h / 2, pad: 10, xs: [cl(x), cl(x + w * 0.6), cl(x - w * 0.6)] }, 1);
+    const y1 = Math.max(0.2 * this.H, Math.min(this.H - h / 2, maxCy ?? Infinity));
+    const q = L.board.place(cl(x), Math.min(anchorY - 26, y1), w + 4, h, { y0: 0.2 * this.H, y1, pad: 10, xs: [cl(x), cl(x + w * 0.6), cl(x - w * 0.6)] }, 1);
     if (!q) { L.hint(k, { x: 0, y: 0, visible: false }); return; }
     L.hint(k, { x: Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, q.x)), y: q.y + 26, text, icon, visible: true });
   }
@@ -449,7 +464,10 @@ class Game {
     if (playing && ses) {
       const scale = this.director.timeScale();
       // B6 guard: the held stage-1 sim starts on the first touch of the attempt (ticks resume from t = 0)
-      if (this.holdForTouch && this.input.touchedOnce) { this.holdForTouch = false; this.acc = 0; }
+      if (this.holdForTouch && this.input.touchedOnce) {
+        this.holdForTouch = false; this.acc = 0;
+        if (this.opts.stageId === 2) this.showHint('dig', 'ほって あけよう', 4, 'shovel');
+      }
       if (!this.holdForTouch) this.acc += dt * scale;
       let ticks = 0;
       while (this.acc >= DT && ticks < 8) {
@@ -543,6 +561,7 @@ class Game {
         this.hintState.nudgeShown = true;
         const a = this.r.project(laneCentre(lane), 0, 0), b = this.r.project(laneCentre(target), 0, 0);
         this.ui.labels.ghostThumb({ mode: 'drag-to', fromX: a.x, toX: b.x, y: 0.88 * this.H });
+        this.ghostUntil = performance.now() / 1000 + 2.6; // R2.2: the silent-sound line waits while the ghost runs in the fort band
         setTimeout(() => { if (!this.hintState.ghost) this.ui.labels.ghostThumb({ mode: 'off' }); }, 2600);
       }
     }
@@ -708,6 +727,11 @@ class Game {
     // the gate plates or the field. A hint bubble hangs 52 px above its anchor (40 px box + 12 px tail gap); the anchor
     // is clamped to the page bottom (the band moves with the 1.4 s intro camera).
     const fortTop = this.r.project(v.cannonX, 1.0, ARENA.FORT_Z).y;
+    // R2.2: field hints (dig, stand, regen, div) keep their whole box above the parapet
+    const fieldMax = fortTop - 26 - 6;
+    // R2.2: a visible silent-sound line is reserved on the slot board, so the board-placed hints (FEVER, line, field) avoid it
+    const sh = this.stageEl.querySelector('[data-hud="sound-hint"].is-on') as HTMLElement | null;
+    if (sh) { const r = sh.getBoundingClientRect(), sr = this.stageEl.getBoundingClientRect(); L.board.add(r.left - sr.left, r.top - sr.top, r.right - sr.left, r.bottom - sr.top, 1); }
     for (const k of Object.keys(this.hintTimers)) {
       const h = this.hintText[k];
       if (!h) continue;
@@ -724,18 +748,18 @@ class Game {
         const cx = this.r.project(v.cannonX, 0, 0).x;
         this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, cx)), Math.min(this.H, fortTop + 62), text, tap ? 'hand' : 'down', w);
       }
-      else if (k === 'dig') { const q = this.r.project(laneCentre(2), 3.2, 7.6); this.placeHint(k, q.x, q.y, h.text, h.icon, this.hintWidth(k, h.text, 170)); }
-      else if (k === 'stand') { const q = this.r.project(laneCentre(this.standLane), 0, Math.min(this.r.drawnFront(this.standLane), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, h.icon, this.hintWidth(k, h.text, 172)); }
+      else if (k === 'dig') { const q = this.r.project(laneCentre(2), 3.2, 7.6); this.placeHint(k, q.x, q.y, h.text, h.icon, this.hintWidth(k, h.text, 170), fieldMax); }
+      else if (k === 'stand') { const q = this.r.project(laneCentre(this.standLane), 0, Math.min(this.r.drawnFront(this.standLane), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, h.icon, this.hintWidth(k, h.text, 172), fieldMax); }
       else if (k === 'line') {
         const w = this.hintWidth(k, h.text, 215);
         this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, this.W / 2)), Math.min(this.H, fortTop + 62 + (this.hintTimers.flick != null ? 50 : 0)), h.text, 'none', w);
       }
-      else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, 'regen', this.hintWidth(k, h.text, 150)); }
+      else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, 'regen', this.hintWidth(k, h.text, 150), fieldMax); }
       else {
         // ÷2 (stage 3) and any other short hint: a free slot on the board just above the gate row of the cannon's lane
         // (it used to sit at mid-page, over the x99 plate early in stage 3)
         const q = this.r.project(laneCentre(v.activeLane), 0, K.GATE_Z);
-        this.placeHint(k, q.x, q.y - 30, h.text, h.icon, this.hintWidth(k, h.text, 160));
+        this.placeHint(k, q.x, q.y - 30, h.text, h.icon, this.hintWidth(k, h.text, 160), fieldMax);
       }
     }
   }
@@ -755,6 +779,8 @@ class Game {
       hearts: ses ? Math.max(0, ses.s.hearts) : 5, heartsMax: ses ? ses.s.hearts0 : 5,
       horde: ses ? Math.ceil(ses.s.lanes.reduce((a, L) => a + L.m, 0)) : 0, hordeMax: ses ? ses.s.total0 : 1,
       lanes, marker: cx, sound: this.audio.status,
+      // R2.2: one fort-band message at a time: the start / drag line wins over the silent-sound line
+      soundHintWait: this.hintTimers.start != null || this.hintTimers.drag != null || this.hintState.ghost || performance.now() / 1000 < this.ghostUntil,
     };
   }
 

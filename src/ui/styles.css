@@ -210,7 +210,7 @@
   position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 1px; white-space: nowrap; pointer-events: none;
   font-size: 22px; line-height: 1; color: #FF4A3E; -webkit-text-stroke: 6px #fff; paint-order: stroke fill;
 }
-.gr-fly-cap { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 1px); font-size: 11px; line-height: 1; white-space: nowrap; color: #FF4A3E; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; opacity: 0; }
+.gr-fly-cap { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -1px); font-size: 16px; line-height: 1; white-space: nowrap; color: #FF4A3E; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; opacity: 0; }
 .gr-fly-cap:empty { display: none; }
 .gr-fly-ico { width: 24px; height: 24px; color: #E5352B; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 1px 0 #7A130E); }
 .gr-fly-ico svg { width: 100%; height: 100%; fill: currentColor; }

@@ -478,12 +478,14 @@ export function createLabels(root: HTMLElement): LabelsApi {
       const hold = caption ? 0.5 : 0.34, dur = caption ? 1400 : 900;
       const lw = layer.clientWidth || window.innerWidth;
       if (caption) x0 = Math.max(64, Math.min(lw - 64, x0));
+      // R2.2: the captioned heart holds at 1.05x (its 16 px caption above it stays a 16-17 px text, not 24 px)
+      const sc = caption ? 1.05 : 1.5;
       const T = (x: number, y: number, s: number): string => `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${s})`;
       slot.el.style.opacity = '';
       slot.a = anim(slot.el, [
         { transform: T(x0, y0, 0.5), opacity: 0 },
-        { transform: T(x0, y0 - 6, 1.5), opacity: 1, offset: 0.12 },
-        { transform: T(x0, y0 - 22, 1.5), opacity: 1, offset: hold },
+        { transform: T(x0, y0 - 6, sc), opacity: 1, offset: 0.12 },
+        { transform: T(x0, y0 - 22, sc), opacity: 1, offset: hold },
         { transform: T(x1, y1, 0.8), opacity: 1, offset: 0.9 },
         { transform: T(x1, y1, 0.6), opacity: 0 },
       ], { duration: dur, easing: 'ease-in-out' });
