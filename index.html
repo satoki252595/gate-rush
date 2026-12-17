@@ -6,7 +6,10 @@
 <meta name="theme-color" content="#8FD3FF" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<!-- "default", not "black-translucent": on iOS 26 an installed (home-screen) web app with black-translucent gets a
+     web view that stops one status-bar height short of the bottom, so the lowest ~60 pt of the thumb zone is dead
+     to touch and painted with the manifest background (R1 device finding, DEVIATIONS.md). Safari tabs ignore this tag. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="ゆきのとりで" />
 <meta name="format-detection" content="telephone=no" />
 <meta name="description" content="ゆきのとりで - Gate Rush: Snow Line. 雪の砦から兵隊を撃ち出し、増殖ゲートで大軍にして赤い大群を押し返そう。" />

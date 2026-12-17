@@ -41,6 +41,7 @@ a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below th
 | - | Landscape: full-screen 「たてにしてね」 overlay + pause | Layouts collapsed in landscape |
 | 6 / override 2 floods | Full-size soldiers stream from the jackpot into the horde (x99 about 99, x999 20 knights + >= 600) | The x99 read as a clump of specks |
 | v1 key art, emblems, icons kept | All replaced by in-engine renders of v2's own world (dev/art.*) | v1 art did not match v2 and looked derivative |
+| Status bar style black-translucent (draw under the status bar) | `default` | iOS 26 home-screen app: with black-translucent the web view ends one status-bar height above the bottom (Pro Max: page 894 of 956 pt; taps at y 905-950 never arrive; the band shows the manifest background). With `default` the page fills to the bottom and all those taps arrive. Safari tabs are unaffected. Icons added before this change keep the old style until re-added (WebKit 316008) |
 | PWA activate navigates every client and deletes every cache | Deletes only gate-rush-v1/v2 and snowline-* caches; v2 pages in play are never reloaded (they reload themselves on title / result / stage select; pages that do not answer = v1 are navigated); HTML network-first with a 3 s fallback | The origin is shared with other projects; a mid-stage reload lost progress |
 
 ## Director overrides (implemented)
