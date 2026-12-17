@@ -1,0 +1,99 @@
+{
+  "_doc": "Input for tools/audio/build-sfx.mjs. Each sample is cut from a CC0 / CC-BY source (paths relative to srcDir), mixed to mono, trimmed of leading silence, faded, peak-normalised to peakDb and encoded as AAC .m4a into public/audio/sfx/. The engine layers these under synthesised SFX.",
+  "srcDir": "/tmp/gamebot-qa/v2/audio/src",
+  "outDir": "public/audio/sfx",
+  "manifest": "public/audio/manifest.json",
+  "sampleRate": 44100,
+  "bitrate": "64k",
+  "peakDb": -1,
+  "samples": [
+    {
+      "id": "cheer",
+      "src": "dl-oga-cheer/x/Gregor Quendel - Free Crowd Cheering Sounds - MP3/Gregor Quendel - Crowd Cheering Sounds - 04 - Strong cheering - II - Short.mp3",
+      "start": 5.0, "dur": 3.6, "fadeIn": 0.06, "fadeOut": 1.4,
+      "use": "jackpot crowd roar, giant_stomp cheer, win_sting",
+      "title": "Free Crowd Cheering Sounds (04 - Strong cheering - II - Short)",
+      "author": "Gregor Quendel",
+      "url": "https://opengameart.org/content/free-crowd-cheering-sounds",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "boom",
+      "src": "dl-kenney/x-sci-fi-sounds/Audio/lowFrequency_explosion_001.ogg",
+      "start": 0, "dur": 1.0, "fadeIn": 0.0, "fadeOut": 0.35,
+      "use": "snow_break, giant_stomp, jackpot_x999 sub boom",
+      "title": "Sci-Fi Sounds (lowFrequency_explosion_001)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/sci-fi-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "thud",
+      "src": "dl-kenney/x-impact-sounds/Audio/impactSoft_heavy_000.ogg",
+      "start": 0, "dur": 0.5, "fadeIn": 0.0, "fadeOut": 0.15,
+      "use": "snow_break chunk thud, breach",
+      "title": "Impact Sounds (impactSoft_heavy_000)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "snow1",
+      "src": "dl-kenney/x-impact-sounds/Audio/footstep_snow_000.ogg",
+      "start": 0, "dur": 0.37, "fadeIn": 0.0, "fadeOut": 0.08,
+      "use": "snow_hit / snow_crack / snow_break crunch",
+      "title": "Impact Sounds (footstep_snow_000)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "snow2",
+      "src": "dl-kenney/x-impact-sounds/Audio/footstep_snow_002.ogg",
+      "start": 0, "dur": 0.37, "fadeIn": 0.0, "fadeOut": 0.08,
+      "use": "snow_hit / snow_crack / snow_break crunch",
+      "title": "Impact Sounds (footstep_snow_002)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "snow3",
+      "src": "dl-kenney/x-impact-sounds/Audio/footstep_snow_004.ogg",
+      "start": 0, "dur": 0.37, "fadeIn": 0.0, "fadeOut": 0.08,
+      "use": "snow_hit / snow_crack / snow_break crunch",
+      "title": "Impact Sounds (footstep_snow_004)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "jingle_win",
+      "src": "dl-kenney/x-music-jingles/Audio/Pizzicato jingles/jingles_PIZZI10.ogg",
+      "start": 0, "dur": 0.8, "fadeIn": 0.0, "fadeOut": 0.2,
+      "use": "win_sting opening flourish (D major rising, played 2 semitones down in C)",
+      "title": "Music Jingles (jingles_PIZZI10)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/music-jingles",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "jingle_lose",
+      "src": "dl-kenney/x-music-jingles/Audio/Pizzicato jingles/jingles_PIZZI07.ogg",
+      "start": 0, "dur": 1.32, "fadeIn": 0.0, "fadeOut": 0.3,
+      "use": "lose_sting (D minor descending)",
+      "title": "Music Jingles (jingles_PIZZI07)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/music-jingles",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  ]
+}

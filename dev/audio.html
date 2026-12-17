@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>dev: audio (Gate Rush: Snow Line)</title>
+<style>
+  body{margin:0;padding:12px 12px 40px;font:14px/1.4 -apple-system,"Hiragino Sans",system-ui,sans-serif;background:#0b1a33;color:#e8f2ff}
+  h1{font-size:18px;margin:4px 0 8px} h2{font-size:14px;margin:16px 0 6px;color:#9fd0ff;text-transform:uppercase;letter-spacing:.06em}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  button{font:inherit;padding:10px 12px;min-height:44px;border-radius:10px;border:1px solid #3b5a8a;background:#17305a;color:#fff}
+  button.on{background:#2f7d3a;border-color:#5fcf6f} button.warn{background:#7a2730;border-color:#d55}
+  #status{font-weight:700;padding:6px 10px;border-radius:8px;background:#22314d;display:inline-block}
+  pre{background:#081226;padding:8px;border-radius:8px;overflow:auto;max-height:42vh;font-size:12px}
+  label{display:inline-flex;gap:4px;align-items:center} input[type=range]{width:120px}
+  #credits{font-size:12px;color:#bcd}
+</style>
+</head>
+<body>
+<h1>Audio harness <span id="status">…</span></h1>
+<div class="row">
+  <button id="unlock">unlock (tap first)</button>
+  <button id="start">startMusic</button>
+  <button id="stop">stopMusic 0.4s</button>
+  <button id="mute">mute</button>
+  <button id="pause">pause</button>
+  <button id="hide">onHidden</button>
+  <button id="show">onVisible</button>
+</div>
+<h2>Music state (update() every frame)</h2>
+<div class="row">
+  <button id="fever">fever: off</button>
+  <button id="danger">danger: off</button>
+  <button id="duck">duck 1 s</button>
+  <button id="dip">lowpassDip 0.5 s</button>
+</div>
+<h2>SFX</h2>
+<div class="row">
+  <label>gate N <input id="gateN" type="range" min="2" max="9" value="4" /><span id="gateNv">4</span></label>
+  <label>wall damage (1 - hp/hp0) <input id="frac" type="range" min="0" max="100" value="0" /><span id="fracv">0.00</span></label>
+  <label>tier <select id="tier"><option value="1">1 WARN</option><option value="2">2 DANGER</option></select></label>
+  <label>star <select id="star"><option>1</option><option>2</option><option>3</option></select></label>
+  <button id="stream">gate stream 10/s: off</button>
+</div>
+<div class="row" id="sfx"></div>
+<h2>Debug</h2>
+<pre id="debug"></pre>
+<div id="credits"></div>
+<script type="module" src="./audio.ts"></script>
+</body>
+</html>

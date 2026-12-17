@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "tracks": {
+    "normal": {
+      "file": "bgm-normal.m4a",
+      "loopStart": 1,
+      "loopEnd": 128.058821,
+      "startAt": 41.588234,
+      "bpm": 136,
+      "beatOffset": 0.117647,
+      "beatsPerBar": 4,
+      "bars": 72,
+      "key": "A",
+      "gainDb": 0,
+      "sampleRate": 44100,
+      "fileDuration": 129.058821,
+      "lufs": -16.1,
+      "truePeak": -2.9,
+      "lra": 8.4,
+      "title": "Adventures in Adventureland",
+      "author": "Kevin MacLeod (incompetech.com)",
+      "url": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100029",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "pinch": {
+      "file": "bgm-pinch.m4a",
+      "loopStart": 1,
+      "loopEnd": 46.405351,
+      "startAt": 1,
+      "bpm": 148.0002,
+      "beatOffset": 0.18919,
+      "beatsPerBar": 4,
+      "bars": 28,
+      "key": "C",
+      "gainDb": 1.2,
+      "sampleRate": 44100,
+      "fileDuration": 47.405351,
+      "lufs": -16.2,
+      "truePeak": -1.4,
+      "lra": 4.4,
+      "title": "Run Amok",
+      "author": "Kevin MacLeod (incompetech.com)",
+      "url": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400024",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+    }
+  },
+  "sfx": {
+    "cheer": {
+      "file": "sfx/cheer.m4a",
+      "duration": 3.6007,
+      "use": "jackpot crowd roar, giant_stomp cheer, win_sting",
+      "title": "Free Crowd Cheering Sounds (04 - Strong cheering - II - Short)",
+      "author": "Gregor Quendel",
+      "url": "https://opengameart.org/content/free-crowd-cheering-sounds",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "boom": {
+      "file": "sfx/boom.m4a",
+      "duration": 0.9991,
+      "use": "snow_break, giant_stomp, jackpot_x999 sub boom",
+      "title": "Sci-Fi Sounds (lowFrequency_explosion_001)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/sci-fi-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "thud": {
+      "file": "sfx/thud.m4a",
+      "duration": 0.5,
+      "use": "snow_break chunk thud, breach",
+      "title": "Impact Sounds (impactSoft_heavy_000)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "snow1": {
+      "file": "sfx/snow1.m4a",
+      "duration": 0.37,
+      "use": "snow_hit / snow_crack / snow_break crunch",
+      "title": "Impact Sounds (footstep_snow_000)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "snow2": {
+      "file": "sfx/snow2.m4a",
+      "duration": 0.37,
+      "use": "snow_hit / snow_crack / snow_break crunch",
+      "title": "Impact Sounds (footstep_snow_002)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "snow3": {
+      "file": "sfx/snow3.m4a",
+      "duration": 0.37,
+      "use": "snow_hit / snow_crack / snow_break crunch",
+      "title": "Impact Sounds (footstep_snow_004)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "jingle_win": {
+      "file": "sfx/jingle_win.m4a",
+      "duration": 0.7972,
+      "use": "win_sting opening flourish (D major rising, played 2 semitones down in C)",
+      "title": "Music Jingles (jingles_PIZZI10)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/music-jingles",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "jingle_lose": {
+      "file": "sfx/jingle_lose.m4a",
+      "duration": 1.32,
+      "use": "lose_sting (D minor descending)",
+      "title": "Music Jingles (jingles_PIZZI07)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/music-jingles",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  }
+}
