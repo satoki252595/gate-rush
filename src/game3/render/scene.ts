@@ -18,7 +18,7 @@ import { RedHorde, BlueArmy, BLUE_SCALE, STREAM_SCALE, RED_SCALE, type Extra, ty
 import { Ribbon, streamTrails } from './fx';
 import { frontZ, drawnFrontZ, dangerOf, fortZ, redDepth, danger, glowPhase, goldOnArrival, queueRing, streamPos, fmt } from '../view';
 import type { Session3, Ev } from '../session';
-import { HZ, type SimView } from '../sim3-bridge.js';
+import { HZ, STAGES, type SimView } from '../sim3-bridge.js';
 
 THREE.ColorManagement.enabled = false;
 
@@ -122,7 +122,9 @@ export class Scene3 {
 
   // ------------------------------------------------------------------ world
   private buildWorld(e: number, pitch: number): World {
-    const th = setTheme(this.stageId);
+    // (a stage may borrow another stage's look: the practice stage 0 is drawn like stage 1)
+    const look = (STAGES as Record<number, { look?: number }>)[this.stageId]?.look ?? this.stageId;
+    const th = setTheme(look);
     this.gl.setClearColor(th.clear);
     shared.uFogColor.value.set(th.fog);
     shared.uFogMax.value = th.fogMax;
@@ -654,7 +656,7 @@ export class Scene3 {
     for (let c = 0; c < 3; c++) {
       const sq = v.corridors[c].squad;
       if (sq && sq.state !== 'announced' && sq.n) squads.push({ c, n: sq.n, seized: sq.state === 'seized', t: now - this.sqAt[c] });
-      else if (sq && sq.state === 'announced') squads.push({ c, n: 0, seized: false, t: 0, announced: true, k: 1 - sq.inS / 3 });
+      else if (sq && sq.state === 'announced') squads.push({ c, n: 0, seized: false, t: 0, announced: true, k: Math.max(0, 1 - sq.inS / (s.p.sortie ? s.p.sortie.warn : 3)) });
     }
     const dentK = Math.min(1, v.blue / 900) * Math.max(0, Math.min(1, (60000 - v.blue) / 30000));
     const dents = [0, 1, 2].map((c) => (now - this.emitAt[c] < 1.2 && Rc > 0 ? dentK : 0));

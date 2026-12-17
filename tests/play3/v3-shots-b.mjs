@@ -138,7 +138,7 @@ for (const size of sizes) {
 
   // ---- C. the loss card, one per tip
   rec.tips = {};
-  for (const [tip, mode, seed, params] of [['dig', 'hold', 2202, null], ['fever', 'nopop', 2202, { Fr: 900 }], ['squad', 'nodefend', 2202, { Fr: 900 }], ['glow', 'noglow', 2203, { Fr: 900 }]]) {
+  for (const [tip, mode, seed, params] of [['dig', 'hold', 2202, null], ['fever', 'nopop', 2203, { Fr: 900 }], ['squad', 'nodefend', 2202, { Fr: 900 }], ['glow', 'noglow', 2202, { Fr: 900 }]] /* P1d numbers */) {
     await page.evaluate(([sd, p]) => window.__dbg.startStage(1, sd, false, p || undefined), [seed, params]);
     await page.evaluate((m) => window.__dbg.ff(150, m), mode);
     await page.waitForFunction(() => window.__dbg.state().screen === 'result', null, { timeout: 8000 }).catch(() => {});
