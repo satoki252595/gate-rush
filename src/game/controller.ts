@@ -119,7 +119,10 @@ class Game {
       soldOut: (lane, delay) => { const c = this.jpCount[lane]; const t = performance.now() / 1000 + delay; c.sold = t; c.until = Math.min(c.until, t); },
     });
     this.input.onFever = () => {};
-    this.input.onFirstTouch = () => { this.hintState.ghost = false; this.ui.labels.ghostThumb({ mode: 'off' }); };
+    this.input.onFirstTouch = () => {
+      this.hintState.ghost = false; this.ui.labels.ghostThumb({ mode: 'off' });
+      if (this.hintTimers.start != null) { delete this.hintTimers.start; this.ui.labels.hint('start', { x: 0, y: 0, visible: false }); }
+    };
     // After a phone call / Siri / Control Centre (or a failed music load) any touch brings the sound back: the
     // playfield through the input hook, every other screen area (title, select, result, overlays) through a
     // capture-phase pointerup on #app. unlock() is idempotent and must run synchronously inside the gesture.
@@ -320,7 +323,10 @@ class Game {
     this.ui.hud.update(this.hudState());
   }
 
-  begin(): void {
+  /** Start the prepared stage. R2.1: EVERY stage (retry, next, Daily included) holds the sim - no ticks, no tempo
+   *  clock, no auto-fire - until the first touch of the attempt, like stage 1 since R1; the intro camera, the banner and
+   *  the opening-rush cue still play. `hold: false` exists only for the __dbg test helper (old behaviour, S2-S5). */
+  begin(o: { hold?: boolean } = {}): void {
     if (!this.ses) this.prepare(this.opts);
     this.ui.screens.hideAll?.();
     this.ui.hud.show(true);
@@ -331,14 +337,17 @@ class Game {
     this.r.fx.intro?.(1.4);
     this.last = performance.now();
     this.hintState.dragX0 = this.input.targetX;
-    if (this.opts.stageId === 1) {
-      // B6: every stage-1 attempt waits for the first touch (a player still reading must not lose); the ghost thumb
-      // invites it. B7: the 「ドラッグでねらう」 line only until the first drag ever, in the fort band left of the ghost
+    if (o.hold ?? true) {
+      // B6 / R2.1: the attempt waits for the first touch (a player still reading must not lose); the ghost thumb invites
+      // it. Stage 1, B7: 「ドラッグでねらう」 only until the first drag ever; other stages: 「タッチで スタート」 while held.
+      // Both lines sit in the fort band left of the ghost.
       this.holdForTouch = true;
       this.hintState.ghost = true;
-      const dragHint = !store.load().seenHints?.[DRAG_DONE];
-      this.ui.labels.ghostThumb({ mode: 'press-drag', fromX: dragHint ? 0.73 * this.W : 0.5 * this.W, y: 0.88 * this.H });
+      const dragHint = this.opts.stageId === 1 && !store.load().seenHints?.[DRAG_DONE];
+      const startHint = this.opts.stageId !== 1;
+      this.ui.labels.ghostThumb({ mode: 'press-drag', fromX: dragHint || startHint ? 0.73 * this.W : 0.5 * this.W, y: 0.88 * this.H });
       if (dragHint) this.showHint('drag', 'ドラッグでねらう', 1e9, undefined, false);
+      if (startHint) this.showHint('start', 'タッチで スタート', 1e9, undefined, false);
     }
     if (this.opts.stageId === 2) this.showHint('dig', 'ほって あけよう', 4, 'shovel');
     if (this.opts.stageId === 5) this.audio.sfx('boss_roar');
@@ -382,7 +391,7 @@ class Game {
   /** remove ghost thumb + hints (result screens, leaving a stage) */
   private clearOnboarding(): void {
     this.ui.labels.ghostThumb({ mode: 'off' });
-    for (const k of ['drag', 'dig', 'flick', 'regen', 'x20', 'div', 'stand', 'line']) this.ui.labels.hint(k, { x: 0, y: 0, visible: false });
+    for (const k of ['drag', 'start', 'dig', 'flick', 'regen', 'x20', 'div', 'stand', 'line']) this.ui.labels.hint(k, { x: 0, y: 0, visible: false });
     this.hintTimers = {};
   }
 
@@ -447,19 +456,20 @@ class Game {
         const inp = this.input.frame(DT, ses.s.cannon.x);
         this.events.length = 0;
         ses.tick(inp, this.events);
-        // R2: the opening wave is not announced by the sim (it runs from t = 0), so once the 1.4 s intro camera is over
-        // it gets the same cue as every later wave: horn + 「はやいぞ!」 over the lane that already rushes
-        if (!this.openCue && ses.s.p.tempo && ses.s.t >= 1.5) {
-          this.openCue = true;
-          const rush = [0, 1, 2, 3].filter((i) => !ses.s.lanes[i].cleared && tempoClass(ses.s.tmAct[i]) === 1);
-          const sleep = [0, 1, 2, 3].filter((i) => !ses.s.lanes[i].cleared && tempoClass(ses.s.tmAct[i]) === 2);
-          if (rush.length) this.events.push({ type: 'tempoAnnounce', rush, sleep, next: 0 });
-        }
         for (const e of this.events) this.onEvent(e);
         if (ses.over) { this.acc = 0; break; }
       }
       if (this.acc > DT) this.acc = DT;
       this.stageClock += dt;
+      // R2: the opening wave is not announced by the sim (it runs from t = 0), so once the 1.4 s intro camera is over it
+      // gets the same cue as every later wave: horn + 「はやいぞ!」 over the lane that already rushes. R2.1: on the intro
+      // clock, so a player who looks before the first touch (the stage holds) is told where the rush is
+      if (!this.openCue && ses.s.p.tempo && this.stageClock >= 1.5 && !ses.over) {
+        this.openCue = true;
+        const rush = [0, 1, 2, 3].filter((i) => !ses.s.lanes[i].cleared && tempoClass(ses.s.tmAct[i]) === 1);
+        const sleep = [0, 1, 2, 3].filter((i) => !ses.s.lanes[i].cleared && tempoClass(ses.s.tmAct[i]) === 2);
+        if (rush.length) this.onEvent({ type: 'tempoAnnounce', rush, sleep, next: 0 });
+      }
       this.updateOnboarding(dt);
     }
     if (ses) {
@@ -700,7 +710,7 @@ class Game {
     for (const k of Object.keys(this.hintTimers)) {
       const h = this.hintText[k];
       if (!h) continue;
-      if (k === 'drag') {
+      if (k === 'drag' || k === 'start') {
         // left half of the band, level with the ghost thumb (0.88 H) that runs on the right half (begin())
         const w = this.hintWidth(k, h.text, 165);
         const y = Math.min(this.H, Math.max(fortTop + 60, 0.88 * this.H + 32));
@@ -855,8 +865,8 @@ class Game {
       },
       audio() { return g.audio.debug(); },
       pause() { g.pause(); },
-      /** test helper: start a stage directly (no audio unlock: synthetic) */
-      startStage(id: number, picks: Pick[] = [], seed?: number) { g.prepare({ stageId: id, picks, seed: seed ?? id * 1000 + 17 }); g.begin(); },
+      /** test helper: start a stage directly; it holds for the first touch on stage 1 only (as before R2.1) unless hold is given */
+      startStage(id: number, picks: Pick[] = [], seed?: number, hold?: boolean) { g.prepare({ stageId: id, picks, seed: seed ?? id * 1000 + 17 }); g.begin({ hold: hold ?? id === 1 }); },
       title() { g.showTitle(); },
       select() { g.showSelect(); },
       setTimeScale(x: number) { (g as unknown as { forcedScale: number }).forcedScale = x; },
