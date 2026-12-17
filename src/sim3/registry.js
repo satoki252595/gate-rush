@@ -8,12 +8,14 @@ import { brain } from './brain.js';
 import { planner } from './planner.js';
 import { human } from './human.js';
 import { schedAct } from './scripts.js';
+import { atkFactory } from './attack.js';
 
 export function factory(spec) {
   switch (spec.kind) {
     case 'lazy': return LAZY[spec.name];
     case 'brain': return () => brain(spec.P, spec.name || 'script');
     case 'sched': return () => { const mem = {}; return { name: spec.name || 'schedule', act: (s) => schedAct(s, mem, spec.G) }; };
+    case 'atk': return atkFactory(spec);
     case 'planner': return (k, st) => planner({ ...spec.opts, seed: 977 * (k + 1) + st });
     case 'human': return (k, st) => human({ ...spec.opts, seed: 7919 * (k + 1) + 31 * st });
     default: throw new Error('unknown bot kind ' + spec.kind);

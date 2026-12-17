@@ -41,15 +41,15 @@ export function scriptParams(g) {
 // Its bodies hit whatever stands in the corridor (a squad takes them). It reads only: plug gone, FEVER full.
 export const SCHED = {
   t1: [0, 3, 6, 10, 15],
-  cyc: [[1, 2], [1.5, 2], [2, 3], [1, 4], [2, 1.5]],
+  cyc: [[1, 2], [1.5, 2], [2, 3], [1, 4], [2, 1.5], [1, 1], [3, 3], [4, 2]], // the last three added for the golden gate
   route: ['s20', 's30', 's40', 'fever', 'never'],
-  c: [0.8, 1.5],
+  c: [0.8, 1.5, 3],
   pop: ['plug', 'never'],
 };
 const CXS = [-4.3, 0, 4.3];
 export function schedAct(s, mem, G) {
   const fire = (c, pop = false) => ({ touch: true, x: CXS[c], pop });
-  const full = s.feverT === 0 && s.mg[0] + s.mg[1] + s.mg[2] >= s.K.FEVER_FILL;
+  const full = s.feverT === 0 && s.mg[0] + s.mg[1] + s.mg[2] >= s.FILL;
   const here = Math.abs(s.cx - CXS[2]) < 1 ? 2 : Math.abs(s.cx - CXS[0]) < 1 ? 0 : 1;
   if (s.t < G.t1) return fire(1, full && G.pop !== 'never');
   if (s.plug[0] > 0) return fire(0);

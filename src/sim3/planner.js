@@ -13,7 +13,8 @@
 //            planner never reads the seed's future (opts.oracle = diagnostic only).
 //   choice: the best mean value; a challenger must beat the incumbent by `margin` (noise guard). Re-planned every
 //            D ticks and at once on an event (horn, squad, plug open, FEVER full, arches swing).
-// Restrictions (ablation rows): { ban: {c: true}, banPop: true, noDefend: true } apply to both depths.
+// Restrictions (ablation rows): { ban: {c: true}, banPop: true, noDefend: true, glow: ['ignore'] } apply to both depths.
+// D (decision slice) default 15 ticks; opts.D to trade strength for speed.
 
 import { step, cloneLight, resampleHidden, corridorOf, meterFull, redTotal, CX } from './sim.js';
 import { brainAct, newMem, cloneMem, DEFAULT } from './brain.js';
@@ -33,7 +34,7 @@ export function value(s) {
   return -1e4 + s.t * 20 - (2000 * redTotal(s)) / Math.max(1, s.st.R0 || 3000);
 }
 
-const restrictP = (P, R) => ({ ...P, ban: R.ban || P.ban || null, banPop: !!(R.banPop || P.banPop), noDefend: !!(R.noDefend || P.noDefend), defend: R.noDefend ? 'never' : P.defend });
+const restrictP = (P, R) => ({ ...P, ban: R.ban || P.ban || null, banPop: !!(R.banPop || P.banPop), noDefend: !!(R.noDefend || P.noDefend), defend: R.noDefend ? 'never' : P.defend, glow: R.glow && !R.glow.includes(P.glow) ? R.glow[0] : P.glow });
 
 // depth-2 plans at time t0
 export function variants(s, R, base = [], incumbent = null) {
@@ -48,23 +49,24 @@ export function variants(s, R, base = [], incumbent = null) {
   const routes = open2 ? ['open'] : no2 ? ['none'] : R.banPop ? ['s0', 'sF', ...q] : ['s0', 'sF', ...q, 'fever'];
   const defs = R.noDefend ? ['never'] : ['always', 'big', 'never'];
   const aims = R.banPop || (open2 && open0) ? ['here'] : ['plug', 'here'];
-  for (const d0 of dig0s) for (const rt of routes) for (const df of defs) for (const aim of aims) {
-    const key = `${d0}|${rt}|${df}|${aim}`;
+  const gls = s.p.glow ? (R.glow || ['follow', 'idle', 'greedy']) : ['ignore']; // golden gate: how the plan reads the glow
+  for (const d0 of dig0s) for (const rt of routes) for (const df of defs) for (const aim of aims) for (const gl of gls) {
+    const key = `${d0}|${rt}|${df}|${aim}|${gl}`;
     if (seen.has(key)) continue; seen.add(key);
     const P = {
       ...DEFAULT,
       digOrder: rt[0] === 's' ? [0, 2] : [0], digAt: { 0: t0 + d0, 2: t0 }, digMinF: 0, digQuiet: rt === 'sQ',
       x999: rt[0] === 's' ? 'stream' : rt === 'fever' ? 'fever' : 'never',
-      defend: df, defMinF: df === 'never' ? 0.2 : 0, popAim: aim,
+      defend: df, defMinF: df === 'never' ? 0.2 : 0, popAim: aim, glow: gl, glowLead: 1.1,
     };
     if (rt === 'sF') P.digMinF = 0.35;
-    P.tag = `x99${open0 ? '-' : '+' + d0}|${rt}|${df}|${aim}`;
+    P.tag = `x99${open0 ? '-' : '+' + d0}|${rt}|${df}|${aim}|${gl}`;
     v.push(restrictP(P, R));
   }
   // x999 first: dig the right plug now, then the left by stream or by the FEVER blast
-  if (!open2 && !no2 && !open0) for (const left of R.banPop ? ['stream'] : ['stream', 'fever']) for (const df of defs) {
-    const P = { ...DEFAULT, digOrder: left === 'stream' ? [2, 0] : [2], digAt: { 0: t0, 2: t0 }, x999: 'stream', defend: df, defMinF: df === 'never' ? 0.2 : 0, popAim: 'plug' };
-    P.tag = `x999first|${left}|${df}`;
+  if (!open2 && !no2 && !open0) for (const left of R.banPop ? ['stream'] : ['stream', 'fever']) for (const df of defs) for (const gl of gls) {
+    const P = { ...DEFAULT, digOrder: left === 'stream' ? [2, 0] : [2], digAt: { 0: t0, 2: t0 }, x999: 'stream', defend: df, defMinF: df === 'never' ? 0.2 : 0, popAim: 'plug', glow: gl, glowLead: 1.1 };
+    P.tag = `x999first|${left}|${df}|${gl}`;
     v.push(restrictP(P, R));
   }
   for (const B of base) v.push(restrictP({ ...DEFAULT, ...B, tag: 'base' }, R));
@@ -95,7 +97,7 @@ function macroInput(s, m, P, mem) {
 }
 
 // "something happened": re-plan at once
-const eventSig = (s) => `${s.annC}|${s.sq[0] > 0}${s.sq[1] > 0}${s.sq[2] > 0}|${s.plug[0] > 0}${s.plug[1] > 0}${s.plug[2] > 0}|${meterFull(s)}|${s.seized[0]}${s.seized[1]}${s.seized[2]}|${s.type[0]}`;
+const eventSig = (s) => `${s.annC}|${s.sq[0] > 0}${s.sq[1] > 0}${s.sq[2] > 0}|${s.plug[0] > 0}${s.plug[1] > 0}${s.plug[2] > 0}|${meterFull(s)}|${s.seized[0]}${s.seized[1]}${s.seized[2]}|${s.type[0]}|${s.glC}|${s.glFlk ? s.glNC : -1}`;
 
 export function planner(opts = {}) {
   const D = opts.D || 15;              // decision slice (ticks)

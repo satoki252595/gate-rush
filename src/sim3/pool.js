@@ -7,11 +7,12 @@ import { play } from './run.js';
 import { factory } from './registry.js';
 import { brain } from './brain.js';
 import { schedAct } from './scripts.js';
+import { atkFactory } from './attack.js';
 
 const compact = (r) => ({
   win: r.win, reason: r.reason, time: r.time, stars: r.stars, noSeize: r.starConds.noSeize, inPar: r.starConds.inPar,
   A: r.A, peakA: r.peakA, redLeft: r.redLeft, minF: r.minF, overrunT: r.overrunT, first: r.first, plugOpen: r.plugOpen, plugBlast: r.plugBlast,
-  gateShare: r.gateShare, kField: r.kField, kStream: r.kStream, kFever: r.kFever, kStomp: r.kStomp,
+  goldShare: r.goldShare, glows: r.glows, margin: r.margin, gateShare: r.gateShare, kField: r.kField, kStream: r.kStream, kFever: r.kFever, kStomp: r.kStomp,
   sorties: r.sorties, seized: r.seized, pops: r.pops, popT: r.popT, popAim: r.popAim, gateIn: r.gateIn, gateOut: r.gateOut,
   shots: r.shots, plinks: r.plinks, bounced: r.bounced, hash: r.hash, bot: r.bot,
 });
@@ -28,7 +29,7 @@ export function scanJob(job) {
   const out = [];
   for (const P of job.scripts) {
     const row = [];
-    const f = P.sched ? () => { const mem = {}; return { name: 'sched', act: (s) => schedAct(s, mem, P.sched) }; } : () => brain(P, 'script');
+    const f = P.atk ? atkFactory(P.atk) : P.sched ? () => { const mem = {}; return { name: 'sched', act: (s) => schedAct(s, mem, P.sched) }; } : () => brain(P, 'script');
     for (let k = job.k0; k < job.k1; k++) { const r = play(job.st, f, k, job.over || {}); row.push(r.win ? r.time : -r.time); }
     out.push(row);
   }
@@ -66,7 +67,7 @@ export function runScan(st, scripts, seeds, over = {}, k0 = 0, per = 40) {
 let workers = null;
 function getWorkers() {
   if (!workers) {
-    const n = Math.max(1, Math.min(Number(process.env.SIM3_WORKERS) || os.cpus().length - 2, 16));
+    const n = Math.max(1, Math.min(Number(process.env.SIM3_WORKERS) || 4, 16));
     workers = Array.from({ length: n }, () => new Worker(new URL(import.meta.url)));
   }
   return workers;
