@@ -19,7 +19,7 @@ export const PLAN: Record<string, unknown> = { ...BRAIN_DEFAULT, ...HUMAN_PLAN, 
 /** the newcomer (P1d): centre first, then the nearest plug, no glow; it learns the FEVER flick 4 s after the meter fills */
 export const NEWCOMER: Record<string, unknown> = { ...BRAIN_DEFAULT, ...NEWCOMER_PLAN };
 type BotKind = 'plan' | 'newcomer';
-type FfMode = 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer' | 'calm';
+type FfMode = 'plan' | 'hold' | 'left' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer' | 'calm';
 type Mode = 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result';
 
 export const STAGE_INFO: Record<number, { name: string; sub: string; ready: boolean }> = {
@@ -128,6 +128,8 @@ export class Game {
   private gpEls: HTMLElement[] = [];
   /** P2d: when (performance.now) the last missed flick was answered */
   private missAt = -1e9;
+  /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
+  private ffing = false;
   private gpCls = ['', '', ''];
   /** debug stage overrides of the current attempt (kept for retry / next) */
   params: Record<string, unknown> | undefined;
@@ -357,19 +359,24 @@ export class Game {
       else if (!this.save.seen.dug && s.t >= 10 && v.corridors[0].plug > 0) want = 0;
       if (want !== this.ghostC) { this.ghostC = want; this.ghostT = 0; }
     }
+    this.coach(s, v);
+    this.track(s, v);
+    // the beat before an x999 release: the music holds its breath (only after a quiet spell of the big gate)
+    this.hushX999(ses, v);
+  }
+
+  /** per tick (real time and fast-forward): the FEVER cap watch, the practice lessons, the real stages' stall tip */
+  private coach(s: Session3['s'], v: SimView): void {
     this.capWatch(s, v);
     if (this.capSince >= 0) this.tele.maxCapS = Math.max(this.tele.maxCapS, s.t - this.capSince);
     if (this.stageId === 0) this.teach(s, v);
     else if (!this.capTipRun && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S) {
-      // real stages: the same "another gate" line as a first-times tip, at most once a run and twice a save
+      // real stages: the same stall line as a first-times tip, at most once a run and twice a save
       this.capTipRun = true;
       const k = !this.save.seen.swTip1 ? 'swTip1' : !this.save.seen.swTip2 ? 'swTip2' : '';
       if (k) { this.save.seen[k] = true; store.writeSave3(this.save); this.tip(LINES.stall, 2.8); }
     }
     this.prevMg = s.mg.slice();
-    this.track(s, v);
-    // the beat before an x999 release: the music holds its breath (only after a quiet spell of the big gate)
-    this.hushX999(ses, v);
   }
 
   /** P2d: the meter is filled per gate type, each up to K.FEVER_GATE_CAP of FILL. Is the gate in use (the cannon's
@@ -393,8 +400,9 @@ export class Game {
     const sh = this.shown;
     if (this.chipUntil >= 0 && s.t >= this.chipUntil) { $('tipok').classList.remove('on'); this.chipUntil = -1; }
     // ---- what the player did since each line was first shown
-    if (sh.aim && !this.lessonDone.aim) this.aimTravel += Math.abs(this.input.targetX - this.lastTargetX);
-    this.lastTargetX = this.input.targetX;
+    const fingerX = this.ffing ? s.cx : this.input.targetX;
+    if (sh.aim && !this.lessonDone.aim) this.aimTravel += Math.abs(fingerX - this.lastTargetX);
+    this.lastTargetX = fingerX;
     // the glow: the player moved into the gate the line pointed at and a gold body went through there
     const glowTaught = this.glowInC >= 0 && s.st.goldArr > this.glowGold0;
     const glowing = (k: number) => cv[k].glow.state !== 'none' && cv[k].plug === 0 && (!cv[k].squad || cv[k].squad.state === 'announced');
@@ -458,7 +466,8 @@ export class Game {
     // ---- what the tip band says: a cue, or the line
     let text: string | null = show ? show.line : null;
     let ghost: Ghost = show && show === want ? show.ghost : null;
-    if (!this.input.down) { if (this.upSince < 0) this.upSince = s.t; } else this.upSince = -1;
+    // (a fast-forward plays a held thumb)
+    if (!this.input.down && !this.ffing) { if (this.upSince < 0) this.upSince = s.t; } else this.upSince = -1;
     if (this.upSince >= 0 && s.t - this.upSince > THUMB_UP_S) { text = CUE_THUMB; ghost = null; this.lineSince = s.t; }
     else if (show && s.t - this.lineSince >= NUDGE_AFTER_S) {
       // the same undone line for 8 s: say it another way for a moment, then the line again
@@ -892,13 +901,15 @@ export class Game {
     const P = { ...PLAN, ...(mode === 'nodefend' ? { noDefend: true, defend: 'never' } : mode === 'noglow' ? { glow: 'ignore' } : {}) };
     const n = Math.round(sec * HZ);
     for (let i = 0; i < n && !ses.over; i++) {
-      const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : mode === 'newcomer' || mode === 'calm' ? this.botAct('newcomer') : brainAct(ses.s, this.botMem, P);
+      const inp = mode === 'hold' || mode === 'left' ? { touch: true, x: CX[mode === 'left' ? 0 : 1], pop: false } : mode === 'newcomer' || mode === 'calm' ? this.botAct('newcomer') : brainAct(ses.s, this.botMem, P);
       if (mode === 'nopop' || mode === 'calm') inp.pop = false;
       this.ev.length = 0;
       ses.tick(inp, this.ev);
       const v = ses.view();
       this.track(ses.s, v);
-      if (this.stageId === 0) this.teach(ses.s, v);
+      this.ffing = true;
+      this.coach(ses.s, v);
+      this.ffing = false;
       for (const e of this.ev) { this.scene.onEvent(e, ses, v); if (e.type === 'win' || e.type === 'loss') this.direct(e, ses, v); }
       if (i % 3 === 2 || i === n - 1) this.scene.draw(ses, 1, 3 * DT, 3 * DT, { firing: true, started: true, danger: 0 });
     }
