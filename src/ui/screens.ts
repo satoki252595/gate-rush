@@ -10,6 +10,8 @@ import { TAP_GUARD_MS, addTask, anim, bindTap, btn, easeOutCubic, h, now } from 
 import { formatScore, formatTime, leftText, loseReason } from './format';
 import { ICON, PICK_ICON, hatIcon, stageThumb } from './icons';
 import type { SoundHub } from './sound';
+import { creditsSheetHtml, type CreditsManifest } from './credits';
+import creditsManifest from '../../public/audio/manifest.json';
 
 export type ScreenName = 'title' | 'select' | 'pause' | 'win' | 'lose' | 'resume';
 
@@ -231,6 +233,23 @@ export function createScreens(root: HTMLElement, hub: SoundHub): ScreensApi {
       if (close) closeCur(fadeMs);
       fn();
     }, { armedAt: () => o.armedAt });
+  }
+  /** Scrollable credits sheet over the pause screen (content: src/ui/credits.ts); 「とじる」 returns to the pause menu. */
+  function openCreditsSheet(parent: HTMLElement): void {
+    if (parent.querySelector('.gr-credits-sheet')) return;
+    const sheet = h('div', 'gr-credits-sheet',
+      '<div class="gr-cs-head"><h2>クレジット / Credits</h2></div><div class="gr-cs-body" data-scroll></div>');
+    sheet.setAttribute('data-ui', '');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-label', 'クレジット');
+    sheet.setAttribute('data-sheet', 'credits');
+    const body = sheet.querySelector('.gr-cs-body') as HTMLElement;
+    body.innerHTML = `<p class="gr-cs-game">ゆきのとりで (Gate Rush: Snow Line)</p>${creditsSheetHtml(creditsManifest as CreditsManifest)}<div class="gr-cs-end"></div>`;
+    const close = btn('gr-btn gr-btn--text gr-cs-close','<span>とじる</span>');
+    close.setAttribute('data-action', 'credits-close');
+    bindTap(close, () => sheet.remove());
+    sheet.querySelector('.gr-cs-head')?.appendChild(close);
+    parent.appendChild(sheet);
   }
   function soundBtn(): HTMLButtonElement {
     const b = btn('gr-ibtn gr-snd gr-scr-snd', '<span class="gr-snd-ico"></span><span class="gr-snd-ring"></span>', 'おと');
@@ -460,8 +479,12 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       // CC BY 4.0 attribution: title / author (licence) per line + a visible link to the full credits page
       // (sources, licence links, changes made); shown even if the audio manifest failed to load
       const cr = h('div', 'gr-credits');
-      cr.innerHTML = (o.credits ?? []).map((c) => `<div>♪ ${esc(c.title)} / ${esc(c.author)} (${esc(c.licence)})</div>`).join('')
-        + '<a class="gr-credits-link" href="./credits.html" target="_blank" rel="noopener" data-action="credits">クレジット・ライセンス</a>';
+      cr.innerHTML = (o.credits ?? []).map((c) => `<div>♪ ${esc(c.title)} / ${esc(c.author)} (${esc(c.licence)})</div>`).join('');
+      // the full credits open as a sheet INSIDE the pause screen (a new tab would come back as a second game instance)
+      const crLink = btn('gr-credits-link', 'クレジット・ライセンス');
+      crLink.setAttribute('data-action', 'credits');
+      bindTap(crLink, () => openCreditsSheet(s.el), { armedAt: () => s.armedAt });
+      cr.appendChild(crLink);
       s.el.appendChild(cr);
     },
 

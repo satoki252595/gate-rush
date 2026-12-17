@@ -628,6 +628,29 @@
 @media (max-height: 600px) {
   .gr-credits { font-size: 11px; line-height: 1.35; bottom: calc(var(--sab) + 8px); }
 }
+button.gr-credits-link { background: none; border: 0; font: inherit; font-weight: 700; min-height: 44px; box-sizing: border-box; }
+
+/* in-game credits sheet (inside the pause screen): its own scroll area, 「とじる」 top right */
+.gr-credits-sheet {
+  position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: #0b1a33; color: #eef3ff;
+  padding: var(--sat) var(--sar) var(--sab) var(--sal, 0px);
+}
+.gr-cs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px 8px 18px; flex: none; border-bottom: 1px solid rgba(255, 255, 255, .2); }
+.gr-cs-head h2 { margin: 0; font-size: 20px; }
+.gr-cs-close { min-width: 88px; }
+.gr-cs-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: 6px 18px 24px; font-size: 14px; line-height: 1.55; text-align: left; user-select: text; -webkit-user-select: text;
+}
+.gr-cs-body h3 { font-size: 17px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid rgba(255, 255, 255, .2); }
+.gr-cs-body h4 { font-size: 15px; margin: 16px 0 4px; }
+.gr-cs-body p { margin: 4px 0; }
+.gr-cs-game { margin-top: 8px !important; }
+.gr-cs-en { color: #b9c7e6; font-size: 13px; }
+.gr-cs-item { background: rgba(255, 255, 255, .06); border-radius: 12px; padding: 8px 12px; margin: 10px 0; }
+.gr-cs-item p { margin: 2px 0; }
+.gr-cs-body a { color: #ffd766; overflow-wrap: anywhere; }
+.gr-cs-end { height: 8px; }
 
 /* =================================================================== WIN */
 .gr-win-bg {

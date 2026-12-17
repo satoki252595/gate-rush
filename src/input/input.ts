@@ -131,7 +131,11 @@ export class InputController {
     for (const g of ['gesturestart', 'gesturechange', 'gestureend']) doc.addEventListener(g, (e) => e.preventDefault(), opt);
     doc.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
     doc.addEventListener('dblclick', (e) => e.preventDefault(), opt);
-    doc.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, opt);
+    // (a scrollable sheet, e.g. the credits, marks its scroller with data-scroll: its own touch scrolling must work)
+    doc.addEventListener('touchmove', (e) => {
+      const t = e.target as Element | null;
+      if (e.cancelable && !(t && t.closest && t.closest('[data-scroll]'))) e.preventDefault();
+    }, opt);
     win.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent, true));
     win.addEventListener('keyup', (e) => this.onKey(e as KeyboardEvent, false));
   }

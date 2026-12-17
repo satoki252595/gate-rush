@@ -89,7 +89,19 @@
   <h2>ソフトウェア / Software</h2>
   <p class="en">three.js (<a href="https://github.com/mrdoob/three.js/blob/dev/LICENSE">MIT License</a>), Copyright © 2010-2024 three.js authors.</p>
 
-  <a class="back" href="./">ゲームへ もどる / Back to the game</a>
+  <a class="back" id="back" href="./">ゲームへ もどる / Back to the game</a>
 </main>
+<script>
+  // Opened from a game page of this site (same tab / history): go BACK to it, so no second game instance starts.
+  // Opened directly (bookmark, shared link, new tab): the plain link starts the game.
+  document.getElementById('back').addEventListener('click', function (e) {
+    try {
+      if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) {
+        e.preventDefault();
+        history.back();
+      }
+    } catch (_) { /* plain link */ }
+  });
+</script>
 </body>
 </html>
