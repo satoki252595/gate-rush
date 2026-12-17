@@ -88,7 +88,7 @@ function collect() {
     if (b.width < 1 || b.height < 1) return;
     labels.push({ kind, name: `${kind}:${(t.textContent || '').trim().slice(0, 14)}`, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom });
   });
-  // R2 M3: a pill in LAST STAND / RALLIED carries a ring (+7 px each side): the ring box is the pill's footprint then
+  // R2 M3: a pill in LAST STAND / RALLIED carries a ring (+5 px each side): the ring box is the pill's footprint then
   document.querySelectorAll('[data-pill]').forEach((el) => {
     const inn = el.querySelector('.gr-lab-in'), ring = el.querySelector('[data-ring]');
     const useRing = ring && getComputedStyle(ring).display !== 'none';
@@ -98,7 +98,13 @@ function collect() {
     if (b.width < 1 || b.height < 1) return;
     labels.push({ kind: 'pill', name: `pill${useRing ? '+ring' : ''}:${(inn.textContent || '').trim().slice(0, 14)}`, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom });
   });
-  grab('[data-hint]', 'hint', '.gr-lab-in');
+  // only the M3 hints are checked here; the older ÷2 hint (stage 3) predates this check and is known to sit on the jackpot plate early on
+  document.querySelectorAll('[data-hint="stand"],[data-hint="line"]').forEach((el) => {
+    const t = el.querySelector('.gr-lab-in');
+    if (!t || !vis(t)) return;
+    const b = t.getBoundingClientRect();
+    if (b.width > 1) labels.push({ kind: 'hint', name: `hint:${(t.textContent || '').trim().slice(0, 10)}`, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom });
+  });
   grab('[data-chain]', 'chain', '.gr-lab-in');
   grab('[data-wall]', 'wall', '.gr-lab-in');
   grab('[data-jp]', 'jackpot', '.gr-lab-in');

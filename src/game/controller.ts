@@ -405,8 +405,9 @@ class Game {
   /** R1: hint bubbles take a free slot on the label board (never over gate/jackpot plates, pills or pops).
    *  The bubble hangs ~52 px above its anchor (40 px box). Hidden when no slot is free. */
   private placeHint(k: string, x: number, anchorY: number, text: string, icon: string | undefined, w: number): void {
-    const L = this.ui.labels, h = 40;
-    const q = L.board.place(x, anchorY - 26, w, h, { y0: 0.2 * this.H, y1: this.H - h / 2, pad: 4, xs: [x, x + w * 0.6, x - w * 0.6] }, 1);
+    const L = this.ui.labels, h = 52; // reserved box covers the 40 px bubble plus its tail gap
+    const cl = (v: number): number => Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, v)); // candidates already on screen: the board reserves what is drawn
+    const q = L.board.place(cl(x), anchorY - 26, w + 4, h, { y0: 0.2 * this.H, y1: this.H - h / 2, pad: 10, xs: [cl(x), cl(x + w * 0.6), cl(x - w * 0.6)] }, 1);
     if (!q) { L.hint(k, { x: 0, y: 0, visible: false }); return; }
     L.hint(k, { x: Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, q.x)), y: q.y + 26, text, icon, visible: true });
   }
@@ -646,7 +647,7 @@ class Game {
       const value = Math.ceil(lv.m);
       const sz = L.measure('pill', formatNum(value));
       const q = this.r.project(laneCentre(i), 0, fzc - 0.35);
-      const at = B.place(q.x, q.y + 17, sz.w, sz.h, { ...band(sz.h), prev: prev.get(key), pad: lv.regen || (lv.ls && lv.canRally) ? 8 : 4 })
+      const at = B.place(q.x, q.y + 17, sz.w, sz.h, { ...band(sz.h), prev: prev.get(key), pad: lv.regen || (lv.ls && lv.canRally) ? 9 : 4 })
         ?? { x: q.x, y: q.y + 17 };
       keep(key, at);
       L.lanePill(i, { x: at.x, y: at.y, value, visible: true, flash: now < this.flash[i], regen: lv.regen, ls: lv.ls && lv.canRally, rally: lv.rally, rallied: lv.rallied });
@@ -702,9 +703,9 @@ class Game {
         this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, cx)), Math.min(this.H, fortTop + 62), text, tap ? 'hand' : 'down', w);
       }
       else if (k === 'dig') { const q = this.r.project(laneCentre(2), 3.2, 7.6); this.placeHint(k, q.x, q.y, h.text, h.icon, this.hintWidth(k, h.text, 170)); }
-      else if (k === 'stand') { const q = this.r.project(laneCentre(this.standLane), 0, Math.min(this.r.drawnFront(this.standLane), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, h.icon, this.hintWidth(k, h.text, 150)); }
+      else if (k === 'stand') { const q = this.r.project(laneCentre(this.standLane), 0, Math.min(this.r.drawnFront(this.standLane), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, h.icon, this.hintWidth(k, h.text, 172)); }
       else if (k === 'line') {
-        const w = this.hintWidth(k, h.text, 190);
+        const w = this.hintWidth(k, h.text, 215);
         this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, this.W / 2)), Math.min(this.H, fortTop + 62 + (this.hintTimers.flick != null ? 50 : 0)), h.text, 'none', w);
       }
       else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, 'regen', this.hintWidth(k, h.text, 150)); }
