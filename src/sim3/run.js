@@ -10,11 +10,12 @@ export const seedOf = (st, k) => (Math.imul(st * 1000003 + 7919 * (k + 1), 26544
 export function stageParams(st, over = {}) {
   const p = { ...STAGES[st], ...(over.params || {}) };
   if (over.mass && over.mass !== 1) { p.R0 = Math.round(p.R0 * over.mass); p.rho = p.rho * over.mass; p.guard = Math.round((p.guard || 0) * over.mass); }
+  if (over.fr && over.fr !== 1) p.Fr = (p.Fr ?? 180) * over.fr; // red frontage sweep
   return p;
 }
 
 export function play(st, botFactory, k, over = {}, trace = null) {
-  const s = createStage(st, seedOf(st, k), { params: stageParams(st, over), K: over.K });
+  const s = createStage(st, seedOf(st, k), { params: stageParams(st, over), K: over.K, events: false });
   const bot = botFactory(k, st);
   while (!s.over) {
     const inp = bot.act(s);

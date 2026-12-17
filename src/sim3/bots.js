@@ -2,12 +2,12 @@
 // it fires all the time, pops FEVER as soon as it is full (aimed where its rule would aim), and never wastes a body
 // on a full queue when its rule allows a better use. Rules are stated in REPORT.md and in each comment.
 
-import { CX, GT, corridorOf, meterFull, isOpen } from './sim.js';
-import { brain, inFlight, corrOfType } from './brain.js';
+import { CX, corridorOf, meterFull, isOpen } from './sim.js';
+import { brain, inFlight, corrOfType, capOf } from './brain.js';
 
 const fire = (c, pop = false) => ({ touch: true, x: CX[c], pop });
 const here = (s) => { const c = corridorOf(s.cx); return c >= 0 ? c : 1; };
-const fullQ = (s, c) => s.q[c] + inFlight(s, c) >= GT[s.type[c]].cap;
+const fullQ = (s, c) => s.q[c] + inFlight(s, c) >= capOf(s, c);
 
 // pop FEVER when full; if `aimPlug`, first walk to the x999 plug (else the x99 plug) so the blast opens it
 function popStep(s, aimPlug) {
@@ -65,7 +65,7 @@ export const reactiveRings = () => ({
     let best = -1, bv = 2;
     for (let c = 0; c < 3; c++) {
       if (!isOpen(s, c)) continue;
-      const v = (s.q[c] + inFlight(s, c)) / GT[s.type[c]].cap;
+      const v = (s.q[c] + inFlight(s, c)) / capOf(s, c);
       if (v < bv) { bv = v; best = c; }
     }
     return fire(best >= 0 ? best : 1);
@@ -94,7 +94,7 @@ export const x20FeverX999 = () => ({
   act: (s) => {
     const p = popStep(s, true); if (p) return p;
     const r = corrOfType(s, 2);
-    if (isOpen(s, r) && s.q[r] + inFlight(s, r) <= 4 && s.sq[r] === 0) return fire(r);
+    if (isOpen(s, r) && s.q[r] + inFlight(s, r) <= 4 * s.sc && s.sq[r] === 0) return fire(r);
     return fire(corrOfType(s, 1));
   },
 });
@@ -103,9 +103,24 @@ export const x20FeverX999 = () => ({
  *  at the x999 plug, then top up all three. Answers every squad. (An open-loop script with the rings as its only read.) */
 export const x20x99FeverX999 = () => brain({ digOrder: [0], digAt: { 0: 6 }, x999: 'fever', defend: 'always', pop: 'full', popAim: 'plug' }, 'x20-x99-fever-x999');
 
+/** glow chaser (golden gate, a single idea): always shoots the burning corridor (the flickering one once it is near),
+ *  else x20; answers nothing, digs nothing on purpose (gold shots dig the plug they land on); pops FEVER when full */
+export const glowChaser = () => ({
+  name: 'glow-chaser',
+  act: (s) => {
+    const p = popStep(s, false); if (p) return p;
+    const tick = s.tick;
+    if (s.p.glow) {
+      if (s.glC >= 0 && s.glEnd - tick > s.K.FLIGHT) return fire(s.glC);
+      if (s.glNC >= 0 && s.glNT - tick <= 33 && s.glNT - tick <= Math.round(s.p.glow.tele * 30)) return fire(s.glNC);
+    }
+    return fire(corrOfType(s, 1));
+  },
+});
+
 export const LAZY = {
   nothing, 'hold-x20': holdX20, 'hold-biggest': holdBiggest, 'dig-first': digFirst,
   'sweep-1': () => sweep(1), 'sweep-2': () => sweep(2), 'sweep-4': () => sweep(4),
   reactive, 'reactive-rings': reactiveRings, 'biggest-open': biggestOpen,
-  'x20-fever-x999': x20FeverX999, 'x20-x99-fever-x999': x20x99FeverX999,
+  'x20-fever-x999': x20FeverX999, 'x20-x99-fever-x999': x20x99FeverX999, 'glow-chaser': glowChaser,
 };
