@@ -489,10 +489,15 @@ export function createLabels(root: HTMLElement): LabelsApi {
       const sc = big ? 1.3 : 1.18; // peak scale of the entry punch
       const w = sz.w * sc, hh = sz.h * sc;
       // swept box of the whole animation, relative to the anchor: [y - rise - hh/2, y + hh/2]
+      // R2.1: every candidate keeps the whole (punched) pop on the page: the slot board could pick x + 0.6 w for a lane-4
+      // pop and push it off the right edge (seen on a device with 「とっぱ! ♥-1」)
+      const lw = layer.clientWidth || window.innerWidth;
+      const cx = (v: number): number => Math.max(w / 2 + 4, Math.min(lw - w / 2 - 4, v));
+      x = cx(x);
       let ax = x, ay = y;
       if (fr) {
         const sh = rise + hh;
-        const q = board.place(x, y - rise / 2, w, sh, { y0: fr.top + sh / 2, y1: Math.max(fr.top + sh / 2, fr.bottom - sh / 2), pad: 4, maxShift: 80, xs: [x, x + w * 0.6, x - w * 0.6] }, 2);
+        const q = board.place(x, y - rise / 2, w, sh, { y0: fr.top + sh / 2, y1: Math.max(fr.top + sh / 2, fr.bottom - sh / 2), pad: 4, maxShift: 80, xs: [x, cx(x + w * 0.6), cx(x - w * 0.6)] }, 2);
         if (!q) return; // no room: a dropped pop is better than one that merges with other text
         ax = q.x; ay = q.y + rise / 2;
       }
