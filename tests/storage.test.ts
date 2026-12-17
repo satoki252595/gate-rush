@@ -21,17 +21,30 @@ class BrokenStorage implements StorageLike {
 }
 
 describe('storage: starBits (R2 stars)', () => {
-  it('old saves without starBits load, and a cleared stage reads as bit0 only', () => {
+  it('old saves without starBits load; a cleared stage has UNKNOWN bits (null: no next-star goal) until replayed (R2.1)', () => {
     const d = sanitizeSave({ v: 3, stars: [2, 0, 0, 0, 0] });
     expect(d.starBits).toBeUndefined();
-    expect(bestStarBits(d, 1)).toBe(1);
+    expect(bestStarBits(d, 1)).toBeNull();
     expect(bestStarBits(d, 2)).toBe(0);
+    expect(d.stars).toEqual([2, 0, 0, 0, 0]); // stars never change
   });
-  it('sanitises: 5 ints 0..7, never contradicts the stars, garbage -> 0', () => {
+  it('a live (pre-R2) save: replaying one stage keeps the others unknown and the stars never go down (R2.1)', () => {
+    const d = sanitizeSave({ v: 3, stars: [3, 2, 1, 0, 0], bestTime: [50, 60, 70, null, null] });
+    recordStageResult(d, 3, { win: true, stars: 1, time: 75, score: 1200, bits: 1 });
+    const again = sanitizeSave(JSON.parse(JSON.stringify(d)));
+    expect(again.stars).toEqual([3, 2, 1, 0, 0]);
+    expect(bestStarBits(again, 2)).toBeNull(); // old 2 stars: other meanings, no goal shown
+    expect(bestStarBits(again, 3)).toBe(1); // replayed in R2: clear only -> next goal ノーダメージ
+    recordStageResult(again, 2, { win: true, stars: 1, time: 65, score: 900, bits: 1 });
+    expect(again.stars[1]).toBe(2); // a 1-star replay never lowers the old 2 stars
+    expect(bestStarBits(again, 2)).toBe(1); // but the stage now has known bits from that replay
+  });
+  it('sanitises: 5 ints 0..7, never contradicts the stars, garbage -> 0 (unknown)', () => {
     const d = sanitizeSave({ v: 3, stars: [3, 1, 0, 0, 0], starBits: [7, 99, 5, 'x', null, 7, 7] });
     expect(d.starBits).toEqual([7, 7, 0, 0, 0]);
     expect(sanitizeSave({ stars: [1, 0, 0, 0, 0], starBits: 'no' }).starBits).toBeUndefined();
-    expect(sanitizeSave({ stars: [1, 1, 1, 1, 1], starBits: [-3, 2.4, 0, 1, 4] }).starBits).toEqual([1, 3, 1, 1, 5]);
+    // a cleared stage whose bits lack bit0 is unknown (0); every R2 record stores bit0
+    expect(sanitizeSave({ stars: [1, 1, 1, 1, 1], starBits: [-3, 2.4, 0, 1, 5] }).starBits).toEqual([0, 0, 0, 1, 5]);
   });
   it('starBitsOf maps sim starConds to bit0 clear / bit1 noDamage / bit2 inPar', () => {
     expect(starBitsOf({ clear: true, noDamage: false, inPar: true })).toBe(5);

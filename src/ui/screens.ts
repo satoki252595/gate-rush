@@ -9,6 +9,8 @@ import {
 } from '../game/storage';
 import { HAT_INFO, PICK_INFO, STAGE_INFO, stageInfo, type PickId, type SoundState, type StageId } from './data';
 import { TAP_GUARD_MS, addTask, anim, bindTap, btn, easeOutCubic, h, now } from './dom';
+/** R2.1: the lose card's "tap anywhere retries" waits for the card's entrance (fade 220 ms, bar 250 + 700 ms) */
+export const CARD_RETRY_ARM_MS = 700;
 import { formatScore, formatTime, leftText, loseReason } from './format';
 import { ICON, PICK_ICON, hatIcon, stageThumb } from './icons';
 import type { SoundHub } from './sound';
@@ -430,7 +432,9 @@ ${streak > 0 ? `<div class="gr-streak">${ICON.flame}<span>${streak}にち れん
         const st = save.stars[id - 1];
         const bt = save.bestTime[id - 1];
         // R2 A3: the next star to earn, from the best run's condition bits (par from the stage table)
-        const nx = locked || st >= 3 ? null : nextStarText(bestStarBits(save, id), info.par);
+        // R2.1: no goal for a stage whose stars come from a pre-R2 save (bits unknown) until it is replayed
+        const bits = bestStarBits(save, id);
+        const nx = locked || st >= 3 || bits === null ? null : nextStarText(bits, info.par);
         const card = btn(`gr-card gr-stage${locked ? ' is-locked' : ''}${id === firstOpen ? ' is-next' : ''}`,
           `<span class="gr-stage-art">${stageThumb(id)}</span>
 <span class="gr-stage-num">${id}</span>
@@ -679,9 +683,13 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       act(s, sel, o.onSelect);
       col.append(retry, sel);
       s.el.append(col, soundBtn());
-      // one tap anywhere on the card retries (R2 B6); the stage-select button and the speaker stop propagation
+      // one tap anywhere on the card retries (R2 B6); the stage-select button and the speaker stop propagation.
+      // R2.1: armed only after the card's entrance (CARD_RETRY_ARM_MS), so a player still tapping when it appears reads
+      // it first; the もういちど button itself keeps the normal 150 ms guard
       s.el.setAttribute('data-card-retry', '');
-      bindTap(s.el, () => { if (s.closing || cur !== s) return; closeCur(200); o.onRetry(); }, { armedAt: () => s.armedAt });
+      const cardArmedAt = s.armedAt - TAP_GUARD_MS + CARD_RETRY_ARM_MS;
+      s.el.setAttribute('data-card-armed-at', String(Math.round(cardArmedAt)));
+      bindTap(s.el, () => { if (s.closing || cur !== s) return; closeCur(200); o.onRetry(); }, { armedAt: () => cardArmedAt });
     },
 
     // ------------------------------------------------------------ tap to resume

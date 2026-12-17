@@ -48,6 +48,8 @@ export function bindTap(el: HTMLElement, fn: () => void, o: TapOptions = {}): vo
   el.addEventListener('pointerdown', (e) => {
     if (stop) e.stopPropagation();
     if (e.button > 0) return;
+    // R2.1: a press that STARTED before the target was armed never counts (a player still tapping when a card appears)
+    if (o.armedAt && now() < o.armedAt()) { downId = -1; return; }
     downId = e.pointerId; x0 = e.clientX; y0 = e.clientY;
     el.classList.add('is-down');
   });

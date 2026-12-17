@@ -75,8 +75,9 @@ export function sanitizeSave(raw: unknown): SaveData {
   if (Array.isArray(raw.starBits)) {
     const sb = raw.starBits;
     d.starBits = [0, 1, 2, 3, 4].map((i) => Math.round(num(sb[i], 0, 7, 0)));
-    // bits never contradict the stars: a stage with no star has no bits, a cleared stage always has bit0
-    for (let i = 0; i < STAGES; i++) d.starBits[i] = d.stars[i] > 0 ? d.starBits[i] | 1 : 0;
+    // bits never contradict the stars: a stage with no star has no bits. R2.1: a cleared stage WITHOUT bit0 keeps 0 =
+    // "unknown" (stars from an old save, or garbage): every run recorded since R2 stores bit0, so only those lack it
+    for (let i = 0; i < STAGES; i++) d.starBits[i] = d.stars[i] > 0 && d.starBits[i] & 1 ? d.starBits[i] : 0;
   }
   d.mute = raw.mute === true;
   if (isObj(raw.seenHints)) {
@@ -216,9 +217,13 @@ export const STAR_CLEAR = 1, STAR_NODAMAGE = 2, STAR_INPAR = 4;
 export function starBitsOf(c: { clear?: boolean; noDamage?: boolean; inPar?: boolean } | null | undefined): number {
   return c ? (c.clear ? STAR_CLEAR : 0) | (c.noDamage ? STAR_NODAMAGE : 0) | (c.inPar ? STAR_INPAR : 0) : 0;
 }
-/** condition bits of a stage's best run (old saves: bit0 from the stars, the rest unknown = 0) */
-export const bestStarBits = (d: SaveData, stageId: number): number =>
-  (d.stars[stageId - 1] ?? 0) > 0 ? ((d.starBits?.[stageId - 1] ?? 0) | STAR_CLEAR) : 0;
+/** condition bits of a stage's best run; null = unknown: the stage's stars come from a save made before R2 (other
+ *  star meanings, no bits), so no "next star" goal can be named until the stage is replayed (R2.1). Stars stay as they are. */
+export const bestStarBits = (d: SaveData, stageId: number): number | null => {
+  if ((d.stars[stageId - 1] ?? 0) <= 0) return 0;
+  const b = d.starBits?.[stageId - 1] ?? 0;
+  return b & STAR_CLEAR ? b : null;
+};
 
 /** Fold a finished stage run into the save (mutates `d`). Losses change nothing. */
 export function recordStageResult(
