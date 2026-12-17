@@ -5,7 +5,8 @@
 import { chromium } from 'playwright';
 
 const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
-const WIN = JSON.parse(process.env.WIN_PARAMS || '{"R0":14000,"Fr":378}');
+const WIN0 = JSON.parse(process.env.WIN_PARAMS || '{}');
+const WIN = Object.keys(WIN0).length ? WIN0 : undefined;
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 402, height: 714 } })).newPage();
 const errs = [];
@@ -30,12 +31,12 @@ await page.click('#pause');
 await page.waitForTimeout(400);
 out.paused = await A();
 await page.click('#b-resume');
-// a loss on the real numbers: the lose cadence
+// a loss (a novice holding the centre gate): pinch when the red line is low, then the lose cadence
 await page.evaluate(() => window.__dbg.startStage(1, 2202, false));
-await page.evaluate(() => window.__dbg.ff(25));
+for (let i = 0; i < 120; i++) { const s = await page.evaluate(() => window.__dbg.ff(0.5, 'hold')); if (s.over || s.sim.front.f < 0.2) break; }
 await page.waitForTimeout(800);
 out.nearLoss = await A();
-await page.evaluate(() => window.__dbg.ff(40));
+await page.evaluate(() => window.__dbg.ff(80, 'hold'));
 await page.waitForTimeout(1200);
 out.afterLoss = await A();
 out.errors = errs;

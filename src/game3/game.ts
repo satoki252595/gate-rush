@@ -488,8 +488,8 @@ export class Game {
     return { x: a.x, pop: a.pop, touch: a.touch, corridor: CX.indexOf(a.x) };
   }
   /** fast-forward the attempt by `sec` s (no audio, no particles), for screenshots: mode 'plan' = the human plan,
-   *  'hold' = a novice who holds the centre gate and never steers or pops */
-  ff(sec: number, mode: 'plan' | 'hold' = 'plan'): void {
+   *  'hold' = a novice who holds the centre gate and never steers or pops, 'nopop' = the plan without the FEVER pop */
+  ff(sec: number, mode: 'plan' | 'hold' | 'nopop' = 'plan'): void {
     const ses = this.ses;
     if (!ses || ses.over) return;
     if (this.holding) this.startPlay();
@@ -498,6 +498,7 @@ export class Game {
     const n = Math.round(sec * HZ);
     for (let i = 0; i < n && !ses.over; i++) {
       const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : brainAct(ses.s, this.botMem, P);
+      if (mode === 'nopop') inp.pop = false;
       this.ev.length = 0;
       ses.tick(inp, this.ev);
       const v = ses.view();
@@ -555,7 +556,7 @@ export function installDebug(g: Game): void {
     telemetry: () => store.readTelemetry(),
     save: () => store.loadSave3(),
     bot: () => g.bot(),
-    ff: (sec: number, mode?: 'plan' | 'hold') => { g.ff(sec, mode); return g.dbgState(); },
+    ff: (sec: number, mode?: 'plan' | 'hold' | 'nopop') => { g.ff(sec, mode); return g.dbgState(); },
     freeze: (on = true) => { g.frozen = !!on; },
     rects: (o?: { cartX?: number; shake?: [number, number] }) => g.scene.rects(o),
     peakRects: () => g.scene.peakRects(),

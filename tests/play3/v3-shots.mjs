@@ -28,9 +28,9 @@ for (const size of sizes) {
   await page.waitForTimeout(500);
   const shot = async (name) => { await page.screenshot({ path: `${out}/${br}-${W}x${H}-${name}.png` }); };
   const st = () => page.evaluate(() => window.__dbg.state());
-  const ffUntil = async (pred, maxS, stepS = 0.2) => {
+  const ffUntil = async (pred, maxS, stepS = 0.2, mode = 'plan') => {
     for (let t = 0; t < maxS; t += stepS) {
-      const s = await page.evaluate((x) => window.__dbg.ff(x), stepS);
+      const s = await page.evaluate(([x, m]) => window.__dbg.ff(x, m), [stepS, mode]);
       if (s.over) return { ok: false, s };
       if (await page.evaluate(pred)) return { ok: true, s };
     }
@@ -54,7 +54,8 @@ for (const size of sizes) {
   await settle(150); await shot('06-glow'); log.push([size, 'glow', r.ok]);
   r = await ffUntil(() => { const v = window.__dbg.state().sim; return v.corridors.some((c) => c.glow.state === 'flicker' && c.glow.toBurnS < 1.2); }, 20, 0.1);
   await settle(80); await shot('07-glow-flicker'); log.push([size, 'flicker', r.ok]);
-  r = await ffUntil(() => window.__dbg.state().sim.fever.ready, 60, 0.2);
+  // the plan pops the moment the meter fills: hold the pop back to show the ready state and the aim mark
+  r = await ffUntil(() => { const v = window.__dbg.state().sim; return v.fever.ready && v.cannon.corridor === 2 && v.corridors[2].plug > 0 || (v.fever.ready && v.corridors[2].plug === 0); }, 60, 0.2, 'nopop');
   await settle(300); await shot('08-fever-ready'); log.push([size, 'ready', r.ok]);
   r = await ffUntil(() => window.__dbg.state().sim.fever.active, 10, 0.1);
   await settle(250); await shot('09-fever'); log.push([size, 'fever', r.ok]);
