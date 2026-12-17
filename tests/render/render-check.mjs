@@ -7,7 +7,7 @@ import fs from 'node:fs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4173/');
-const OUT = arg('out', '/tmp/gamebot-qa/v2/render');
+const OUT = arg('out', (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/render'); // evidence root: GR_QA_DIR
 fs.mkdirSync(OUT, { recursive: true });
 const SIZES = [[375, 549, 0], [375, 667, 0], [402, 714, 0], [402, 714, 59], [440, 796, 0]];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
