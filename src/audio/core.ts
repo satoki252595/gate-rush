@@ -295,6 +295,16 @@ export class AudioCore {
     this.duckUntil = until;
   }
 
+  /** v3: a short near-silence of the music (the beat before an x999 release): down in 30 ms, held, back in 80 ms */
+  hush(seconds = 0.22, at = this.now): void {
+    const t = Math.max(this.now, at), lo = 0.04, d = Math.max(0.05, seconds);
+    this.duckEnv.hold(t);
+    this.duckEnv.lin(lo, t + 0.03);
+    this.duckEnv.set(lo, t + 0.03 + d);
+    this.duckEnv.lin(1, t + 0.03 + d + 0.08);
+    this.duckUntil = Math.max(this.duckUntil, t + d);
+  }
+
   /** music low-pass dip: open -> 6 kHz -> 400 Hz -> 6 kHz -> open over `seconds` */
   lowpassDip(seconds = 0.5, at = this.now): void {
     const t = Math.max(this.now, at), d = Math.max(0.25, seconds);

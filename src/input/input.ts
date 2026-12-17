@@ -20,6 +20,8 @@ export interface InputConfig {
   ready: () => boolean;
   pageH: () => number;
   pageW: () => number;
+  /** steering range |targetX| <= xMax (default the v2 sim K.X_MAX); the v3 game passes its own (5.2) */
+  xMax?: number;
 }
 
 export interface InputFrame { touch: boolean; x: number; flick: boolean }
@@ -232,7 +234,7 @@ export class InputController {
     this.lastX = x;
     this.lastY = y;
     this.lastTouchY = y;
-    if (this.steer && dx !== 0) this.targetX = clamp(this.targetX + dx / cfg.travelPerU, -K.X_MAX, K.X_MAX);
+    if (this.steer && dx !== 0) { const xm = cfg.xMax ?? K.X_MAX; this.targetX = clamp(this.targetX + dx / cfg.travelPerU, -xm, xm); }
     // motion steps (rest detection for the assist)
     const step = x - this.anchorX;
     if (Math.abs(step) >= STEER.MOVE_PX) {
@@ -318,7 +320,7 @@ export class InputController {
     // keyboard (desktop testing): arrows / A-D steer at 9 u/s, space fires
     const kl = this.keys.has('arrowleft') || this.keys.has('a');
     const kr = this.keys.has('arrowright') || this.keys.has('d');
-    if (kl || kr) this.targetX = clamp(this.targetX + (kr ? 1 : -1) * 9 * dt, -K.X_MAX, K.X_MAX);
+    if (kl || kr) { const xm = cfg?.xMax ?? K.X_MAX; this.targetX = clamp(this.targetX + (kr ? 1 : -1) * 9 * dt, -xm, xm); }
     const keyTouch = this.keyFire || kl || kr;
     // lane assist: only while a finger that has really moved rests, and only along its last direction
     if (cfg && this.down && this.steer && cfg.stageId !== 4 && this.tapMoved && this.moveDir !== 0 && this.now() - this.lastMoveT >= this.restWindow()) {

@@ -262,8 +262,14 @@ export class Cart {
     for (const w of this.wheels) w.rotation.x -= vx * dt / (0.46 * CART_S);
     this.body.rotation.z = THREE.MathUtils.clamp(-vx * 0.01, -0.12, 0.12);
     // squash & stretch: a damped spring kicked by every shot
-    this.sqV += (-this.sqX * 260 - this.sqV * 16) * dt;
-    this.sqX += this.sqV * dt;
+    // (sub-stepped: explicit Euler on this stiff spring blows up above ~1/30 s, e.g. under the debug fast-forward)
+    this.sqV = THREE.MathUtils.clamp(this.sqV, -12, 12);
+    for (let left = Math.min(dt, 0.5); left > 1e-6; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      this.sqV += (-this.sqX * 260 - this.sqV * 16) * h;
+      this.sqX += this.sqV * h;
+    }
+    if (!Number.isFinite(this.sqX) || !Number.isFinite(this.sqV)) { this.sqX = 0; this.sqV = 0; }
     const s = THREE.MathUtils.clamp(this.sqX, -0.22, 0.22);
     this.squash.scale.set(1 - s * 0.55, 1 + s, 1 - s * 0.55);
     this.recoil = Math.max(0, this.recoil - dt);

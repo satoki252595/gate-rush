@@ -34,10 +34,14 @@ describe('front line mapping', () => {
 });
 
 describe('counts drawn', () => {
-  it('red band depth: none at 0, at least 0.6 u while any red is left, full for a big horde', () => {
-    expect(redDepth(0)).toBe(0);
-    expect(redDepth(1)).toBe(0.6);
-    expect(redDepth(28000)).toBeGreaterThan(20);
+  it('red band depth: none at 0, at least 0.6 u while any red is left, all the way to the castle at the start count', () => {
+    const av = 9;
+    expect(redDepth(0, 84000, av)).toBe(0);
+    expect(redDepth(1, 84000, av)).toBe(0.6);
+    expect(redDepth(84000, 84000, av)).toBeCloseTo(av, 6);
+    expect(redDepth(90000, 84000, av)).toBeCloseTo(av, 6);
+    expect(redDepth(42000, 84000, av)).toBeLessThan(redDepth(84000, 84000, av));
+    expect(redDepth(42000, 84000, av)).toBeGreaterThan(redDepth(8400, 84000, av));
   });
   it('blue: 1:1 up to 320, monotone, capped', () => {
     expect(blueDrawn(0)).toBe(0);

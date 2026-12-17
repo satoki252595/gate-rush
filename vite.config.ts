@@ -50,7 +50,8 @@ export default defineConfig({
   build: {
     outDir: 'dist', sourcemap: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
     // v3 P0: the throwaway diorama prototype is a second page; the game entry is unchanged
-    rollupOptions: { input: { main: 'index.html', proto: 'proto.html' } },
+    // v3 P2: the real v3 game is a third page (v3.html); index.html (the live v2 game) and its service worker are unchanged
+    rollupOptions: { input: { main: 'index.html', proto: 'proto.html', v3: 'v3.html' } },
   },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

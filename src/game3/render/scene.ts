@@ -1,0 +1,890 @@
+// Gate Rush v3: the picture of the real game. Everything on the field is drawn from the sim state of the current tick
+// (src/sim3 via Session3) interpolated toward the next one; the per-tick events only start effects (fans, debris,
+// flashes, banners). Built from the P0b diorama (camera solver, castle, gates, plugs, cart, crowds).
+import * as THREE from 'three';
+import { shared } from '../../render/materials';
+import { Particles, PK, type Trails } from '../../render/particles';
+import { Crowd } from '../../render/crowd';
+import { buildSoldier } from '../../render/models/soldier';
+import { PAL } from '../../render/palette';
+import { disposeTree, keep } from '../../render/dispose';
+import { FONT } from '../../render/textures';
+import * as L from './layout';
+import { solve, evaluate, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, BOARD_W, BOARD_H, BOARD_Y, BOARD_TILT, INNER_HALF, SHAKE_MAX, DIV_X, CORR_NEAR, POST_H, GAUGE_H, FLAG_TOP_C, FLAG_TOP_S, SIDE_TOWER_X, CASTLE_TOP, type Solution } from './layout';
+import { buildFloor, buildSkyCard, buildScenery, buildWalls, buildCastle, buildFort, setTheme, THEME, LANTERNS, WALL_H_CORR, type Castle } from './art';
+import { buildGates, boardTextures, Plugs, GATE_COL, type Gates } from './gates';
+import { Cart } from './cart';
+import { RedHorde, BlueArmy, BLUE_SCALE, STREAM_SCALE, RED_SCALE, type Extra, type SquadView } from './crowds';
+import { Ribbon, streamTrails } from './fx';
+import { frontZ, fortZ, redDepth, danger, glowPhase, goldOnArrival, queueRing, streamPos, fmt } from '../view';
+import type { Session3, Ev } from '../session';
+import { HZ, type SimView } from '../sim3-bridge.js';
+
+THREE.ColorManagement.enabled = false;
+
+interface Env { amp: number; dur: number; t: number }
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+function envK(e: Env): number {
+  if (e.t >= e.dur) return 0;
+  const u = e.t / e.dur;
+  return u < 0.2 ? Math.sin((u / 0.2) * Math.PI * 0.5) : 1 - ease((u - 0.2) / 0.8);
+}
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const R = Math.random;
+
+interface World {
+  e: number; pitch: number; theme: number;
+  root: THREE.Group; castle: Castle; gates: Gates; plugs: Plugs; cart: Cart;
+  red: RedHorde; blue: BlueArmy; parts: Particles; trails: Trails; ribbon: Ribbon; fort: THREE.Group; crew: Crowd;
+  chips: THREE.InstancedMesh; giant: Crowd; reticle: THREE.Mesh; lanternGlow: THREE.InstancedMesh | null;
+}
+
+interface Loose { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; kind: 'plink' | 'bounce'; hit: boolean; gold: boolean }
+
+/** what the game tells the picture about this frame, besides the session */
+export interface DrawOpts { firing: boolean; started: boolean; danger: number }
+
+export class Scene3 {
+  readonly gl: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(34, 0.68, 1, 220);
+  readonly time = shared.uTime;
+  w!: World;
+  sol!: Solution;
+  pageW = 0;
+  pageH = 0;
+  stageId = 1;
+  readonly textFrac = Math.min(...boardTextures().map((b) => b.textFrac));
+  // camera rig
+  private basePos = new THREE.Vector3();
+  private baseTgt = new THREE.Vector3();
+  private baseFov = 34;
+  private shakes: Env[] = [];
+  private punch: Env = { amp: 0, dur: 1, t: 1 };
+  private dollyE: Env = { amp: 0, dur: 1, t: 1 };
+  private rigT = 0;
+  shakeNow: [number, number] = [0, 0];
+  // effects state
+  /** real-time seconds the sim is frozen for (only the 2-3 biggest beats) */
+  hitstop = 0;
+  private castleShake = 0;
+  private towerRock = 0;
+  private glowK = 0;
+  private flagFall = 0;
+  private doorT = -1;
+  speedK = 0;
+  private impacts: { t: number; power: number }[] = [];
+  private clock = 0;
+  private typeX: number[] = [CORR_X[0], CORR_X[1], CORR_X[2]];
+  private typeFrom: number[] = [CORR_X[0], CORR_X[1], CORR_X[2]];
+  private typeTo: number[] = [CORR_X[0], CORR_X[1], CORR_X[2]];
+  private swingT = 1;
+  private swingFlash = 0;
+  private sqAt = [-99, -99, -99];
+  private hornAt = [-99, -99, -99];
+  private emitAt = [-99, -99, -99];
+  private giantT = -1;
+  private loose: Loose[] = [];
+  private flickWas = [false, false, false];
+  private overT = -1;
+  private winT = -1;
+  /** chime requests for the director (telegraph flicker edges): corridor + progress 0..1 */
+  readonly teleChimes: number[] = [];
+  private readonly chipM = new THREE.Matrix4();
+  private readonly crewModel = buildSoldier('blue');
+  private readonly giantModel = buildSoldier('blue');
+  // DOM labels
+  private popAcc = [0, 0, 0];
+  private popGold = [false, false, false];
+  private popNext = [0, 0, 0];
+  private mouthEl: (HTMLElement | null)[] = [null, null, null];
+  private seizedEl: (HTMLElement | null)[] = [null, null, null];
+  quiet = false;
+
+  constructor(readonly canvas: HTMLCanvasElement, readonly labels: HTMLElement, readonly hudEl: HTMLElement, readonly stageEl: HTMLElement) {
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    this.gl.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.gl.setClearColor('#87BFE8');
+    shared.uFogNear.value = 3;
+    shared.uFogFar.value = 17;
+  }
+
+  // ------------------------------------------------------------------ world
+  private buildWorld(e: number, pitch: number): World {
+    const th = setTheme(this.stageId);
+    this.gl.setClearColor(th.clear);
+    shared.uFogColor.value.set(th.fog);
+    shared.uFogMax.value = th.fogMax;
+    shared.uDirColor.value.set(th.light);
+    const root = new THREE.Group();
+    root.add(buildSkyCard(pitch), buildFloor(), buildScenery(), buildWalls());
+    const castle = buildCastle(pitch);
+    root.add(castle.group);
+    const gates = buildGates(this.time, pitch);
+    root.add(gates.group);
+    const plugs = new Plugs(root);
+    const cart = new Cart(this.time, pitch);
+    cart.group.position.set(0, 0, CANNON_Z);
+    root.add(cart.group);
+    const red = new RedHorde(this.gl, pitch, root, fortZ());
+    const blue = new BlueArmy(this.gl, pitch, root, fortZ());
+    const parts = new Particles(900);
+    const trails = streamTrails();
+    const ribbon = new Ribbon(this.time);
+    const fort = buildFort();
+    const crew = new Crowd(this.crewModel, 8, { outlineColor: PAL.navy, outlineWidth: 0.07, bob: { freq: 9, amp: 0.18, tilt: 0.14 }, shadow: false, tint: '#FFC93C' });
+    const giant = new Crowd(this.giantModel, 1, { outlineColor: '#8A4B00', outlineWidth: 0.05, bob: { freq: 4, amp: 0.1, tilt: 0.05 }, shadow: { alpha: 0.35 }, tint: '#FFC93C' });
+    const chips = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.36), new THREE.MeshBasicMaterial({ map: chipTexture(), transparent: true, depthWrite: false, depthTest: false }), 64);
+    chips.count = 0; chips.frustumCulled = false; chips.renderOrder = 20;
+    const reticle = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({
+      vertexShader: RET_VS, fragmentShader: RET_FS, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: this.time, uOn: { value: 0 } },
+    }));
+    reticle.rotation.x = -Math.PI / 2;
+    reticle.renderOrder = 19;
+    reticle.frustumCulled = false;
+    let lanternGlow: THREE.InstancedMesh | null = null;
+    if (th.lanterns && LANTERNS.length) {
+      lanternGlow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.ShaderMaterial({
+        vertexShader: RET_VS, fragmentShader: LANTERN_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: this.time },
+      }), LANTERNS.length);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(pitch * Math.PI) / 180, 0, 0)); // facing the camera
+      LANTERNS.forEach((p, i) => lanternGlow!.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p[0], p[1], p[2]), q, new THREE.Vector3(1, 1, 1))));
+      lanternGlow.renderOrder = 9;
+      root.add(lanternGlow);
+    }
+    root.add(parts.mesh, trails.mesh, ribbon.mesh, fort, crew.group, giant.group, chips, reticle);
+    return { e, pitch, theme: this.stageId, root, castle, gates, plugs, cart, red, blue, parts, trails, ribbon, fort, crew, chips, giant, reticle, lanternGlow };
+  }
+
+  /** (re)build the world for a stage attempt: fresh plugs, door, flags; effects cleared */
+  setStage(stageId: number): void {
+    this.stageId = stageId;
+    if (this.w) { this.scene.remove(this.w.root); disposeTree(this.w.root); }
+    this.w = this.buildWorld(this.sol.e, this.sol.pitch);
+    this.scene.add(this.w.root);
+    this.placeFort();
+    this.resetFx();
+  }
+
+  resetFx(): void {
+    this.hitstop = 0; this.castleShake = 0; this.towerRock = 0; this.glowK = 0; this.flagFall = 0; this.doorT = -1; this.speedK = 0;
+    this.impacts.length = 0; this.loose.length = 0; this.giantT = -1; this.overT = -1; this.winT = -1;
+    this.shakes = []; this.punch.t = this.punch.dur; this.dollyE.t = this.dollyE.dur;
+    this.typeX = [CORR_X[0], CORR_X[1], CORR_X[2]]; this.typeFrom = this.typeX.slice(); this.typeTo = this.typeX.slice(); this.swingT = 1; this.swingFlash = 0;
+    this.sqAt.fill(-99); this.hornAt.fill(-99); this.emitAt.fill(-99); this.popAcc.fill(0); this.popNext.fill(0);
+    this.flickWas.fill(false);
+    for (const el of Array.from(this.labels.children)) el.remove();
+    this.mouthEl.fill(null); this.seizedEl.fill(null);
+    this.w.blue.reset();
+  }
+
+  // ------------------------------------------------------------------ page size + camera solve
+  readViewport(): [number, number] {
+    const vv = window.visualViewport;
+    return [Math.round(vv ? vv.width : window.innerWidth), Math.round(vv ? vv.height : window.innerHeight)];
+  }
+  /** returns true when the world was rebuilt (depth / pitch changed) */
+  layout(app: HTMLElement, force = false, onRebuild?: () => void): boolean {
+    const [vw, vh] = this.readViewport();
+    app.style.width = vw + 'px';
+    app.style.height = vh + 'px';
+    const W = Math.min(vw, 480), H = vh;
+    if (!force && W === this.pageW && H === this.pageH) return false;
+    this.pageW = W; this.pageH = H;
+    this.sol = solve(W, H, this.textFrac);
+    let rebuilt = false;
+    if (!this.w || this.w.e !== this.sol.e || this.w.pitch !== this.sol.pitch) {
+      if (this.w) { this.scene.remove(this.w.root); disposeTree(this.w.root); }
+      this.w = this.buildWorld(this.sol.e, this.sol.pitch);
+      this.scene.add(this.w.root);
+      rebuilt = true;
+    }
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.gl.setSize(W, H, false);
+    this.canvas.style.width = W + 'px';
+    this.canvas.style.height = H + 'px';
+    this.camera.aspect = W / H;
+    this.baseFov = this.sol.fov;
+    const p = (this.sol.pitch * Math.PI) / 180;
+    this.basePos.set(0, this.sol.D * Math.sin(p), this.sol.tz + this.sol.D * Math.cos(p));
+    this.baseTgt.set(0, 0, this.sol.tz);
+    this.applyRig(0);
+    this.placeFort();
+    if (rebuilt) { this.resetFx(); onRebuild?.(); }
+    return rebuilt;
+  }
+  travelPerU(): number { return this.sol.sCannon; }
+
+  /** the parapet sits in the thumb band: its top edge just above the FEVER gauge band */
+  private placeFort(): void {
+    const want = this.pageH - GAUGE_H + 2;
+    let best = CANNON_Z + 2.5, bd = 1e9;
+    for (let z = CANNON_Z + 1.8; z < 16; z += 0.05) {
+      const y = this.projectPx(new THREE.Vector3(0, 0.62, z)).y;
+      const d = Math.abs(y - want);
+      if (d < bd) { bd = d; best = z; }
+    }
+    this.w.fort.position.z = best;
+  }
+
+  // ------------------------------------------------------------------ camera rig (additive shake / FOV punch / dolly)
+  /** finish every camera envelope at once (after a debug fast-forward) */
+  settleRig(): void { this.shakes = []; this.punch.t = this.punch.dur; this.dollyE.t = this.dollyE.dur; this.applyRig(0); }
+  shake(amp: number, dur: number): void { this.shakes.push({ amp: Math.min(amp, SHAKE_MAX), dur, t: 0 }); if (this.shakes.length > 5) this.shakes.shift(); }
+  fovPunch(deg: number, dur: number): void { this.punch = { amp: Math.max(0, deg), dur, t: 0 }; }
+  dolly(frac: number, dur: number): void { this.dollyE = { amp: Math.max(0, frac), dur, t: 0 }; }
+  applyRig(dt: number): void {
+    const cam = this.camera;
+    this.rigT += dt;
+    for (const s of this.shakes) s.t += dt;
+    this.shakes = this.shakes.filter((s) => s.t < s.dur);
+    this.punch.t += dt; this.dollyE.t += dt;
+    const pos = this.basePos.clone(), tgt = this.baseTgt.clone();
+    const dl = this.dollyE.amp * envK(this.dollyE);
+    if (dl) pos.addScaledVector(pos.clone().sub(tgt), dl);
+    let sx = 0, sy = 0;
+    for (const s of this.shakes) {
+      const a = s.amp * (1 - s.t / s.dur);
+      const ph = this.rigT * 47 + s.dur * 13;
+      sx += a * Math.sin(ph); sy += a * 0.75 * Math.sin(ph * 1.37 + 1.1);
+    }
+    sx = THREE.MathUtils.clamp(sx, -SHAKE_MAX, SHAKE_MAX);
+    sy = THREE.MathUtils.clamp(sy, -SHAKE_MAX * 0.75, SHAKE_MAX * 0.75);
+    this.shakeNow = [sx, sy];
+    pos.x += sx; tgt.x += sx; pos.y += sy; tgt.y += sy;
+    cam.position.copy(pos);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(tgt);
+    cam.fov = this.baseFov + this.punch.amp * envK(this.punch);
+    cam.aspect = this.pageW / this.pageH;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+  }
+
+  private tmpV = new THREE.Vector3();
+  projectPx(v: THREE.Vector3, cam: THREE.Camera = this.camera): { x: number; y: number } {
+    this.tmpV.copy(v).project(cam);
+    return { x: ((this.tmpV.x + 1) / 2) * this.pageW, y: ((1 - this.tmpV.y) / 2) * this.pageH };
+  }
+  cannonPx(): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(this.w ? this.w.cart.x : 0, 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
+
+  // ------------------------------------------------------------------ DOM labels
+  /** a gate pop with the real number (emissions of one gate inside 0.25 s are summed into one label) */
+  private pop(c: number, n: number, gold: boolean, big: boolean): void {
+    this.popAcc[c] += n;
+    this.popGold[c] = this.popGold[c] || gold;
+    if (big) this.popNext[c] = 0;
+  }
+  private flushPops(now: number): void {
+    for (let c = 0; c < 3; c++) {
+      if (this.popAcc[c] <= 0 || now < this.popNext[c]) continue;
+      const n = this.popAcc[c], gold = this.popGold[c];
+      this.popAcc[c] = 0; this.popGold[c] = false;
+      const big = n >= 999;
+      this.popNext[c] = now + (big ? 0.6 : 0.28);
+      if (this.quiet) continue;
+      const el = document.createElement('div');
+      el.className = 'pop ' + (gold ? 'gold' : big ? 'big' : 'g' + c);
+      el.textContent = '+' + fmt(n);
+      this.labels.appendChild(el);
+      const g = this.typeOfCorridorX(c);
+      const p = this.projectPx(new THREE.Vector3(g + (R() - 0.5) * 0.6, POST_H + 2.5, L.GATE_Z - 0.3));
+      const wd = el.offsetWidth || 40;
+      const x0 = Math.max(4, Math.min(this.pageW - wd - 4, p.x - wd / 2));
+      const y0 = Math.max(56, p.y - el.offsetHeight);
+      const s = big ? 1.1 : 1, dur = big ? 900 : 560;
+      el.animate([
+        { transform: `translate(${x0}px, ${y0 + 6}px) scale(${0.5 * s})`, opacity: 0 },
+        { transform: `translate(${x0}px, ${y0 - 4}px) scale(${1.25 * s})`, opacity: 1, offset: 0.16 },
+        { transform: `translate(${x0}px, ${y0 - 14}px) scale(${s})`, opacity: 1, offset: 0.7 },
+        { transform: `translate(${x0}px, ${y0 - 22}px) scale(${s})`, opacity: 0 },
+      ], { duration: dur, easing: 'ease-out' }).onfinish = () => el.remove();
+    }
+  }
+  private typeOfCorridorX(c: number): number { return CORR_X[c]; }
+
+  /** horn: a banner over the mouth the sortie will hit, with a bar that runs out when it strikes */
+  private mouthBanner(c: number, inS: number): void {
+    this.mouthEl[c]?.remove();
+    const el = document.createElement('div');
+    el.className = 'mouth';
+    el.innerHTML = '<span>てきが くる!</span><i><b></b></i>';
+    this.labels.appendChild(el);
+    this.mouthEl[c] = el;
+    const bar = el.querySelector('b') as HTMLElement;
+    bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: inS * 1000, easing: 'linear', fill: 'forwards' });
+    this.placeLabel(el, c, 1.5);
+  }
+  /** a label centred on the corridor floor `dz` u in front of the arch (the mouth, where a squad will stand) */
+  private placeLabel(el: HTMLElement, c: number, dz: number): void {
+    const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.2, L.GATE_Z + dz));
+    const wd = el.offsetWidth || 120, ht = el.offsetHeight || 30;
+    const x0 = Math.max(4, Math.min(this.pageW - wd - 4, p.x - wd / 2));
+    el.style.transform = `translate(${x0.toFixed(0)}px, ${Math.max(56, p.y - ht / 2).toFixed(0)}px)`;
+  }
+  private seizedTag(c: number, on: boolean): void {
+    if (on && !this.seizedEl[c]) {
+      const el = document.createElement('div');
+      el.className = 'seized';
+      el.innerHTML = '<span>とられた!</span>';
+      this.labels.appendChild(el);
+      this.seizedEl[c] = el;
+      this.placeLabel(el, c, 2.5);
+    } else if (!on && this.seizedEl[c]) { this.seizedEl[c]!.remove(); this.seizedEl[c] = null; }
+  }
+
+  // ------------------------------------------------------------------ events -> effects
+  onEvent(e: Ev, ses: Session3, v: SimView): void {
+    const { w } = this;
+    const now = this.clock;
+    switch (e.type) {
+      case 'shot':
+        w.cart.shot();
+        if (e.c < 0) {
+          // over a wall band: the body flies to the wall top and plinks off it
+          this.loose.push({ x: e.x, y: 1.4, z: CANNON_Z - 0.6, vx: 0, vy: 3.2, vz: -11, t: 0, kind: 'plink', hit: false, gold: false });
+        } else if (!this.quiet) {
+          const m = w.cart.muzzle;
+          const sx = w.cart.x + m.x, sy = m.y, sz = CANNON_Z + m.z;
+          if (R() < 0.5) w.parts.spawn({ x: sx, y: sy + 0.1, z: sz - 0.2, vx: 0, vy: 1.2, vz: -2, g: 0, drag: 2, life: 0.3, size: 0.6, grow: 1.8, color: '#FFFFFF', alpha: 0.85, kind: PK.Puff });
+          w.parts.spawn({ x: sx, y: sy + 0.1, z: sz - 0.2, vx: (R() - 0.5) * 3, vy: 1 + R() * 2, vz: -2 - R() * 2, g: 3, life: 0.28, size: 0.28, color: '#FFE58A', kind: PK.Spark });
+        }
+        break;
+      case 'arrive': {
+        if (e.c < 0) break;
+        const gx = CORR_X[e.c];
+        if (e.did === 'dug') {
+          const i = e.c === 0 ? 0 : 1;
+          const c = w.plugs.hitAt(i, gx + (R() - 0.5) * 1.6);
+          if (!this.quiet) {
+            if (c) this.chunks(c.x, c.y + c.sy, c.z + c.sz / 2, e.gold ? 4 : 2, e.gold);
+            const fz = w.plugs.face(i);
+            for (let k = 0; k < 3; k++) w.parts.spawn({ x: gx + (R() - 0.5) * 1.2, y: 0.8, z: (fz ?? L.PLUG_Z0) + 0.1, vx: (R() - 0.5) * 3, vy: 2 + R() * 2, vz: 1 + R(), g: 9, drag: 1, life: 0.42, size: 0.34, grow: 1.4, color: e.gold ? '#FFE9A8' : '#FFFFFF', kind: PK.Puff });
+          }
+        } else if (e.did === 'traded') {
+          if (!this.quiet) for (let k = 0; k < 3; k++) w.parts.spawn({ x: gx + (R() - 0.5) * 2, y: 0.7, z: L.GATE_Z + 1.1, vx: (R() - 0.5) * 3, vy: 2.4, vz: 0, g: 8, life: 0.4, size: 0.36, color: k ? '#FFFFFF' : e.gold ? '#FFD84A' : '#FF8A7A', kind: PK.Spark });
+        } else if (e.did === 'bounced') {
+          // the queue ring is full: the body bounces back off it toward the cannon
+          this.loose.push({ x: gx + (R() - 0.5) * 1.4, y: 0.5, z: L.GATE_Z + 1.7, vx: (R() - 0.5) * 2.5, vy: 4.2, vz: 4.5, t: 0, kind: 'bounce', hit: true, gold: e.gold });
+          w.gates.pulse[ses.s.type[e.c]] = Math.max(w.gates.pulse[ses.s.type[e.c]], 0.25);
+        }
+        break;
+      }
+      case 'emit': {
+        const g = ses.s.type[e.c];
+        w.gates.pulse[g] = 1;
+        this.emitAt[e.c] = now;
+        const target = Math.round(blueTarget(v.blue));
+        const k = e.gate === 'x999' ? 0 : e.gate === 'x99' ? 9 : 4;
+        if (e.gate === 'x999') {
+          const first = now - this.lastBig > 2.5;
+          this.lastBig = now;
+          const n = first ? 220 : 70;
+          const dur = w.blue.wave(e.gold ? Math.round(n * 1.3) : n, [e.c, e.c, e.c, 1], first ? 0.95 : 0.8, e.gold);
+          this.impacts.push({ t: now + dur, power: first ? 1.2 : 0.55 });
+          if (first) { this.shake(0.08, 0.3); this.speedK = Math.max(this.speedK, 0.5); }
+        } else w.blue.fan(e.c, e.gold ? k * 2 : k, target, e.gold);
+        this.pop(e.c, e.n, e.gold, e.gate === 'x999');
+        if (!this.quiet) {
+          const col = GATE_COL[g];
+          for (let i = 0; i < (e.gate === 'x20' ? 2 : 5); i++) w.parts.spawn({ x: CORR_X[e.c] + (R() - 0.5) * 2.4, y: 1 + R() * 2.2, z: L.GATE_Z - 0.3, vx: (R() - 0.5) * 2, vy: 2 + R() * 2, vz: -1 - R() * 2, g: 3, life: 0.5, size: 0.32, color: e.gold ? '#FFD84A' : i % 2 ? col.glow : '#FFFFFF', kind: PK.Spark });
+          if (e.gold) for (let i = 0; i < 10; i++) w.parts.spawn({ x: CORR_X[e.c] + (R() - 0.5) * 2.2, y: 0.3, z: L.GATE_Z + 0.6 + (R() - 0.5) * 1.2, vx: (R() - 0.5) * 3, vy: 3 + R() * 3, vz: (R() - 0.5) * 2, g: 6, life: 0.6, size: 0.36, color: i % 3 ? '#FFD84A' : '#FFFFFF', kind: PK.Spark });
+        }
+        break;
+      }
+      case 'crack': this.shake(0.05, 0.2); break;
+      case 'plugBreak': this.breakPlug(e.c, e.by === 'fever'); break;
+      case 'horn':
+        this.hornAt[e.c] = now;
+        this.mouthBanner(e.c, e.inS);
+        break;
+      case 'squadStand':
+        this.sqAt[e.c] = now;
+        this.mouthEl[e.c]?.remove(); this.mouthEl[e.c] = null;
+        this.shake(0.06, 0.25);
+        break;
+      case 'seized':
+        this.seizedTag(e.c, true);
+        this.shake(0.08, 0.3);
+        break;
+      case 'squadClear':
+        this.seizedTag(e.c, false);
+        this.sqAt[e.c] = -99;
+        if (!this.quiet) for (let k = 0; k < 16; k++) w.parts.spawn({ x: CORR_X[e.c] + (R() - 0.5) * 2.6, y: 0.5 + R(), z: L.GATE_Z + 0.8 + R() * 1.4, vx: (R() - 0.5) * 3, vy: 2.5 + R() * 2, vz: (R() - 0.5) * 2, g: 6, drag: 1, life: 0.5, size: 0.42, grow: 1.5, color: k % 2 ? '#FFE4E0' : '#FFFFFF', alpha: 0.9, kind: PK.Puff });
+        break;
+      case 'feverPop':
+        this.fovPunch(2.6, 0.9); this.shake(0.08, 0.4);
+        this.sparkle(w.cart.x, 2.4, CANNON_Z, 30);
+        this.speedK = 1;
+        if (e.blast >= 0) this.hitstop = Math.max(this.hitstop, 0.16);
+        break;
+      case 'stomp':
+        this.giantT = 0;
+        break;
+      case 'swingWarn': this.swingFlash = 2; break;
+      case 'swing':
+        this.typeFrom = this.typeX.slice();
+        for (let c = 0; c < 3; c++) this.typeTo[ses.s.type[c]] = CORR_X[c];
+        this.swingT = 0;
+        this.shake(0.07, 0.3);
+        break;
+      case 'overrun':
+        if (e.on) { this.overT = now; this.shake(0.1, 0.4); }
+        break;
+      case 'win':
+        this.winT = now;
+        this.hitstop = Math.max(this.hitstop, 0.22);
+        this.shake(0.12, 0.8); this.flagFall = 0.0001; this.towerRock = 1; this.glowK = 1;
+        this.confetti();
+        break;
+      case 'loss':
+        this.shake(0.14, 0.7);
+        break;
+      default: break;
+    }
+  }
+  private lastBig = -99;
+
+  private impact(power: number): void {
+    const { w } = this;
+    w.red.knock = 1.1 * power;
+    w.red.fling(Math.round(26 * power), power);
+    this.shake(0.13 * power, 0.5);
+    this.castleShake = Math.max(this.castleShake, 0.5 * power);
+    this.towerRock = Math.max(this.towerRock, 0.35 * power);
+    this.glowK = Math.max(this.glowK, 0.9 * power);
+    if (this.quiet) return;
+    for (let i = 0; i < 18 * power; i++) {
+      const x = -INNER_HALF + 0.3 + R() * (INNER_HALF * 2 - 0.6);
+      const z = w.red.frontAt(x) + 0.2;
+      w.parts.spawn({ x, y: 0.4 + R() * 0.6, z, vx: (R() - 0.5) * 3, vy: 2.5 + R() * 3, vz: (R() - 0.5) * 2, g: 5, drag: 1.2, life: 0.6, size: 0.5, grow: 1.6, color: R() < 0.7 ? '#FFFFFF' : '#CFE6FF', alpha: 0.9, kind: PK.Puff });
+    }
+  }
+
+  private breakPlug(c: number, fever: boolean): void {
+    const { w } = this;
+    const i = c === 0 ? 0 : 1;
+    const big = c === 2;
+    const flying = w.plugs.blast(i, big || fever ? 1.35 : 1);
+    if (big && !fever) this.hitstop = Math.max(this.hitstop, 0.2);
+    this.shake(big ? SHAKE_MAX : 0.14, big ? 0.7 : 0.5);
+    this.fovPunch(big ? 2.4 : 1.2, 0.6);
+    w.gates.pulse[c] = 1;
+    if (this.quiet) return;
+    for (const k of flying) this.chunks(k.x, k.y + k.sy / 2, k.z, 4, false);
+    for (let k = 0; k < (big ? 70 : 40); k++) {
+      w.parts.spawn({ x: CORR_X[c] + (R() - 0.5) * 3.4, y: 0.4 + R() * 1.4, z: L.PLUG_Z1 + R() * (L.PLUG_Z0 - L.PLUG_Z1), vx: (R() - 0.5) * 7, vy: 3 + R() * 6, vz: (R() - 0.3) * 5, g: 14, drag: 0.6, life: 0.9 + R() * 0.5, size: 0.22 + R() * 0.25, color: k % 4 ? '#FFFFFF' : '#CFE0F7', kind: PK.Chunk, rot: R() * 6, spin: (R() - 0.5) * 10 });
+    }
+    this.powder(CORR_X[c], (L.PLUG_Z0 + L.PLUG_Z1) / 2, 26);
+    this.sparkle(CORR_X[c], 2.2, L.GATE_Z, 26);
+  }
+  private chunks(x: number, y: number, z: number, n: number, gold: boolean): void {
+    for (let k = 0; k < n; k++) this.w.parts.spawn({ x: x + (R() - 0.5) * 0.6, y, z, vx: (R() - 0.5) * 4, vy: 3 + R() * 3, vz: 1 + R() * 2, g: 14, drag: 0.5, life: 0.8, size: 0.2 + R() * 0.2, color: gold && k % 2 ? '#FFE08A' : k % 3 ? '#FFFFFF' : '#D3E2F7', kind: PK.Chunk, rot: R() * 6, spin: (R() - 0.5) * 12 });
+  }
+  private powder(x: number, z: number, n: number): void {
+    for (let i = 0; i < n; i++) this.w.parts.spawn({ x: x + (R() - 0.5) * 3, y: 0.8 + R(), z: z + (R() - 0.5) * 2, vx: (R() - 0.5) * 3, vy: 2 + R() * 2, vz: (R() - 0.5) * 2, g: 6, drag: 1.5, life: 0.75, size: 0.55, grow: 1.7, color: '#FFFFFF', alpha: 0.9, kind: PK.Puff });
+  }
+  private sparkle(x: number, y: number, z: number, n: number): void {
+    if (this.quiet) return;
+    for (let i = 0; i < n; i++) this.w.parts.spawn({ x: x + (R() - 0.5) * 2.4, y: y + R() * 1.5, z: z + (R() - 0.5) * 2, vx: (R() - 0.5) * 3, vy: 2 + R() * 3, vz: (R() - 0.5) * 3, g: 4, life: 0.9, size: 0.38, color: '#FFD84A', kind: PK.Spark });
+  }
+  private confetti(): void {
+    if (this.quiet) return;
+    const cols = ['#FFD84A', '#38BDF8', '#A78BFA', '#FFFFFF', '#2563EB', '#FB7185'];
+    for (let i = 0; i < 150; i++) this.w.parts.spawn({ x: (R() - 0.5) * 12, y: 4 + R() * 4, z: L.CASTLE_Z + 2 + R() * 7, vx: (R() - 0.5) * 2, vy: R() * 2, vz: (R() - 0.5) * 2, g: 3, drag: 1.2, life: 2.6 + R(), size: 0.22, color: cols[i % cols.length], kind: PK.Confetti, rot: R() * 6, spin: (R() - 0.5) * 8, sway: 1.2 });
+  }
+  private burstDoor(): void {
+    const { w } = this;
+    this.doorT = 0;
+    w.blue.conquer = true;
+    this.shake(0.15, 0.6);
+    this.castleShake = 1;
+    if (this.quiet) return;
+    const z = w.castle.doorZ + 0.3;
+    for (let i = 0; i < 26; i++) w.parts.spawn({ x: (R() - 0.5) * 1.8, y: 0.3 + R() * 1.4, z, vx: (R() - 0.5) * 6, vy: 3 + R() * 5, vz: 2 + R() * 4, g: 12, drag: 0.4, life: 1.1, size: 0.28, color: i % 3 ? '#B45309' : '#7C3A0A', kind: PK.Chunk, rot: R() * 6, spin: (R() - 0.5) * 12 });
+  }
+
+  // ------------------------------------------------------------------ per frame
+  /** where a stream body bound for corridor c ends: the plug face, the squad, or the queue ring */
+  private targetZ(c: number, v: SimView): number {
+    const cv = v.corridors[c];
+    if (cv.plug > 0 && c !== 1) { const f = this.w.plugs.face(c === 0 ? 0 : 1); if (f !== null) return f + 0.2; }
+    if (cv.squad && (cv.squad.state === 'standing' || cv.squad.state === 'seized')) return L.GATE_Z + 1.5;
+    return L.GATE_Z + 0.9;
+  }
+
+  /** draw the session at sub-tick alpha. dt = sim-time seconds this frame (0 while frozen), dtR = real seconds */
+  draw(ses: Session3 | null, alpha: number, dt: number, dtR: number, o: DrawOpts): void {
+    const { w } = this;
+    this.clock += dt;
+    this.time.value += dtR;
+    const now = this.clock;
+    for (let i = this.impacts.length - 1; i >= 0; i--) if (this.impacts[i].t <= now) { this.impact(this.impacts[i].power); this.impacts.splice(i, 1); }
+    if (!ses) { this.drawIdle(dtR); return; }
+    const s = ses.s, v = ses.view();
+    const K = s.K;
+    const glow = s.p.glow;
+    // ---- cart
+    const cx = lerp(ses.prevCx, s.cx, alpha);
+    w.cart.x = cx;
+    const ready = v.fever.ready;
+    w.cart.update(dt || dtR * 0.2, { firing: o.firing && !s.over, meter: v.fever.meter, ready, fever: v.fever.active, feverK: v.fever.leftS / (K.FEVER_T / HZ), cheer: s.over && s.win, gold: v.fever.active ? 1 : 0 });
+    // ---- the stream: every body in flight, from where it was fired to where it will land
+    const extras: Extra[] = [];
+    const tickF = s.tick + alpha;
+    const m = w.cart.muzzle;
+    const z0 = CANNON_Z + m.z;
+    const len = glow ? glow.len : 3, tele = glow ? glow.tele : 3;
+    let nChip = 0;
+    w.trails.begin();
+    const camQ = this.camera.quaternion;
+    for (let i = 0; i < s.flT.length; i++) {
+      const c = s.flC[i];
+      const left = s.flT[i] - tickF;
+      const u = 1 - left / K.FLIGHT;
+      const p = streamPos(u, ses.flX[i] + m.x, CORR_X[c], z0, this.targetZ(c, v));
+      const gold = !!glow && goldOnArrival(left / HZ, v.corridors[c].glow, len) && u > 0.25;
+      extras.push({ x: p.x, y: p.y + m.y * Math.max(0, 1 - u * 4), z: p.z, s: STREAM_SCALE, tint: gold ? 0.9 : 0, rate: 2.2 });
+      w.trails.add(p.x, 0.08, p.z, Math.min(2.4, u * 8 + 0.4), 0.6);
+      if (gold && nChip < 64) {
+        this.chipM.compose(new THREE.Vector3(p.x + 0.32, p.y + 1.25, p.z), camQ, new THREE.Vector3(1, 1, 1));
+        w.chips.setMatrixAt(nChip++, this.chipM);
+      }
+    }
+    w.chips.count = nChip;
+    w.chips.instanceMatrix.needsUpdate = true;
+    // loose bodies: plinks off the wall tops, bounces off full rings
+    let wl = 0;
+    for (const b of this.loose) {
+      b.t += dt;
+      b.vy -= 16 * dt;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      if (b.kind === 'plink' && !b.hit && b.z < CORR_NEAR - 0.9) {
+        b.hit = true; b.y = Math.max(b.y, WALL_H_CORR + 0.2); b.vz = 3.5; b.vy = 3.5; b.vx = (b.x > 0 ? 1 : -1) * (Math.abs(b.x) < DIV_X ? -1 : 1) * (1.5 + R() * 2);
+        if (!this.quiet) for (let k = 0; k < 4; k++) w.parts.spawn({ x: b.x, y: b.y + 0.3, z: b.z, vx: (R() - 0.5) * 4, vy: 2 + R() * 2, vz: 1, g: 8, life: 0.3, size: 0.3, color: k % 2 ? '#FFFFFF' : '#9FB6E8', kind: PK.Spark });
+      }
+      if (b.y < 0 && b.vy < 0) {
+        if (!this.quiet) w.parts.spawn({ x: b.x, y: 0.3, z: b.z, vx: 0, vy: 1.5, vz: 0, g: 2, drag: 1, life: 0.35, size: 0.45, grow: 1.5, color: '#FFFFFF', alpha: 0.85, kind: PK.Puff });
+        continue;
+      }
+      this.loose[wl++] = b;
+      extras.push({ x: b.x, y: Math.max(0, b.y), z: b.z, s: STREAM_SCALE * 0.95, tint: b.gold ? 0.9 : -0.25, rate: 3 });
+      w.trails.add(b.x, 0.08, b.z, 0.6, 0.4);
+    }
+    this.loose.length = wl;
+    // queued bodies: a ring of bodies in front of each arch (exact count; gold ones gold)
+    for (let c = 0; c < 3; c++) {
+      const q = s.q[c];
+      if (q <= 0) continue;
+      const gx = CORR_X[c];
+      const pts = queueRing(q, s.gt[s.type[c]].cap, gx, L.GATE_Z + 0.35);
+      const qg = s.qg[c];
+      for (let k = 0; k < pts.length; k++) extras.push({ x: pts[k].x, y: 0, z: pts[k].z, s: BLUE_SCALE * 1.05, tint: qg[k] ? 0.9 : 0, rate: 1.6 });
+    }
+    // ---- red horde
+    const f = lerp(ses.prevF, s.f, alpha);
+    const Rc = s.Rn + s.Rg;
+    const squads: SquadView[] = [];
+    for (let c = 0; c < 3; c++) {
+      const sq = v.corridors[c].squad;
+      if (sq && sq.state !== 'announced' && sq.n) squads.push({ c, n: sq.n, seized: sq.state === 'seized', t: now - this.sqAt[c] });
+    }
+    const dentK = Math.min(1, v.blue / 900) * Math.max(0, Math.min(1, (60000 - v.blue) / 30000));
+    const dents = [0, 1, 2].map((c) => (now - this.emitAt[c] < 1.2 && Rc > 0 ? dentK : 0));
+    const fZ = frontZ(f, K.OVERRUN);
+    const clip = [0, 1, 2].map((c) => (v.corridors[c].plug > 0 ? L.PLUG_Z1 - 0.15 : 99));
+    w.red.update({ R: Rc, Rg: s.Rg, frontZ: fZ, depth: redDepth(Rc, v.red.start, fZ - L.CASTLE_Z), time: this.rigT, dt, contact: v.blue > 0, dents, squads, reinforce: v.reinforcements.active ? 5 : 0, clip });
+    if (!this.quiet) for (const p of w.red.poofs.slice(0, 4)) {
+      w.parts.spawn({ x: p.x, y: 0.4, z: p.z, vx: (R() - 0.5) * 1.5, vy: 2.2, vz: -0.5, g: 5, drag: 1, life: 0.45, size: 0.42, grow: 1.5, color: '#FFE4E0', alpha: 0.85, kind: PK.Puff });
+    }
+    // ---- blue army (the persistent crowd A; in the corridors in front of the red line when overrun)
+    w.blue.overrun = v.front.overrun;
+    for (let c = 0; c < 3; c++) w.blue.plugged[c] = v.corridors[c].plug > 0;
+    w.blue.flood = v.fever.active || (s.over && s.win);
+    if (v.fever.active && R() < dt * 7) w.blue.wallRun(1);
+    w.blue.source = [0, 1, 2].map((c) => (v.corridors[c].plug === 0 ? (c === 2 ? 3 : 1) : 0));
+    w.blue.update(dt, v.blue, (x) => w.red.frontAt(x), Rc > 0 && v.blue > 0 ? 14 : 0, this.rigT, Rc > 0 || v.red.squads > 0, extras);
+    if (!this.quiet) {
+      for (const l of w.blue.losses.slice(0, 3)) w.parts.spawn({ x: l.x, y: l.y + 0.5, z: l.z - 0.2, vx: (R() - 0.5) * 2, vy: 2, vz: -0.4, g: 6, life: 0.35, size: 0.34, color: R() < 0.5 ? '#FFFFFF' : '#BFE3FF', kind: PK.Spark });
+      for (const c of w.blue.crest.slice(0, 5)) w.parts.spawn({ x: c.x, y: c.y + 0.4, z: c.z - 0.3, vx: (R() - 0.5) * 1.5, vy: 1.5 + R() * 2, vz: -1.5, g: 4, drag: 1.4, life: 0.4, size: 0.45, grow: 1.5, color: '#FFFFFF', alpha: 0.7, kind: PK.Puff });
+      if (Rc > 0 && v.blue > 0 && R() < dt * 12) {
+        const x = (R() - 0.5) * 11;
+        w.parts.spawn({ x, y: 0.6 + R() * 0.4, z: w.red.frontAt(x) + 0.2, vx: (R() - 0.5) * 2, vy: 2.5, vz: 0, g: 8, life: 0.4, size: 0.45, color: '#FFFFFF', kind: PK.Spark });
+      }
+    }
+    // ---- plugs chip with HP (blocks standing = HP share)
+    for (const i of [0, 1]) {
+      const c = i === 0 ? 0 : 2;
+      if (s.plug0[c] > 0 && s.plug[c] > 0) {
+        const broke = w.plugs.setHp(i, s.plug[c] / s.plug0[c]);
+        if (!this.quiet) for (const k of broke) { this.chunks(k.x, k.y + k.sy * 0.6, k.z, 5, false); this.powder(k.x, k.z, 2); }
+      }
+    }
+    w.plugs.update(dt || 0, this.rigT);
+    // ---- FEVER aim: the plug the pop will blast (corridor under the cannon), while the meter is full
+    const aimC = v.cannon.corridor;
+    const aimOn = ready && aimC >= 0 && aimC !== 1 && v.corridors[aimC].plug > 0;
+    (w.reticle.material as THREE.ShaderMaterial).uniforms.uOn.value = aimOn ? 1 : 0;
+    if (aimOn) { const fz = w.plugs.face(aimC === 0 ? 0 : 1) ?? L.PLUG_Z0; w.reticle.position.set(CORR_X[aimC], 1.35, fz - 1.1); }
+    // ---- gates: types slide (stage 2 swing), live halo, halted / seized, the golden glow
+    if (this.swingT < 1) {
+      this.swingT = Math.min(1, this.swingT + dtR / 0.5);
+      const e = ease(this.swingT);
+      for (let g = 0; g < 3; g++) this.typeX[g] = lerp(this.typeFrom[g], this.typeTo[g], e);
+    }
+    this.swingFlash = Math.max(0, this.swingFlash - dtR);
+    for (let g = 0; g < 3; g++) {
+      const lift = this.swingT < 1 && this.typeFrom[g] !== this.typeTo[g] ? Math.sin(this.swingT * Math.PI) * 0.8 : 0;
+      for (const o2 of w.gates.movers[g]) { o2.position.x = this.typeX[g]; }
+      w.gates.arches[g].position.y = lift;
+    }
+    const gp = [0, 1, 2].map((c) => glowPhase(v.corridors[c].glow, tele, len));
+    for (let c = 0; c < 3; c++) {
+      const g = s.type[c];
+      const cv = v.corridors[c];
+      w.gates.pulse[g] = Math.max(0, w.gates.pulse[g] - dtR * 3.2);
+      const open = cv.plug === 0;
+      const halted = !!cv.squad && cv.squad.state !== 'announced';
+      const live = open && !halted && (cv.queue > 0 || cv.emittedRecently);
+      const pu = w.gates.pulse[g];
+      w.gates.portals[g].uniforms.uOn.value = open && !halted ? 1 : 0;
+      w.gates.portals[g].uniforms.uPulse.value = pu;
+      w.gates.halos[g].uniforms.uOn.value = live ? 1 : 0;
+      w.gates.halos[g].uniforms.uPulse.value = pu;
+      w.gates.rings[g].uniforms.uOn.value = live || cv.queue > 0 ? 1 : 0;
+      const ann = cv.squad && cv.squad.state === 'announced';
+      w.gates.rings[g].uniforms.uWarn.value = ann ? 0.6 + 0.4 * Math.sin(this.rigT * 12) : halted ? 0.85 : 0;
+      const flash = this.swingFlash > 0 && g !== 2 ? (Math.sin(this.swingFlash * 18) > 0 ? 0.6 : 0) : 0;
+      const dim = open ? 0 : 0.3;
+      const seized = cv.squad && cv.squad.state === 'seized';
+      const tintA = seized ? 0.55 : Math.max(dim, pu * 0.45, flash);
+      (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.75 : pu > dim || flash ? 1 : 0.6, seized ? 0.2 : pu > dim || flash ? 1 : 0.65, seized ? 0.2 : pu > dim || flash ? 1 : 0.8, tintA);
+      w.gates.arches[g].scale.setScalar(1 + pu * 0.1);
+      const b = w.gates.boards[g];
+      b.scale.setScalar(1 + pu * 0.08 + flash * 0.1);
+      (b.material as THREE.MeshBasicMaterial).color.setScalar(1 + pu * 0.35);
+      w.gates.bars[c].uniforms.uOn.value = seized ? 1 : 0;
+      // golden gate (RULES-v2 5): white-gold halo + sparkles falling on the arch; the flicker speeds up toward the burn
+      const p = gp[c];
+      w.gates.gold[c].uniforms.uK.value = p.burnK;
+      w.gates.gold[c].uniforms.uFlick.value = p.tele ? p.flicker * (0.35 + 0.65 * p.teleK) : 0;
+      const on = p.tele && p.flicker > 0.5;
+      if (on && !this.flickWas[c]) this.teleChimes.push(c + p.teleK); // integer part = corridor, fraction = progress
+      this.flickWas[c] = on;
+      if (!this.quiet) {
+        const rate = p.burn ? 40 * p.burnK : on ? 10 : 0;
+        if (rate > 0 && R() < dtR * rate) for (let k = 0; k < Math.ceil(dtR * rate); k++) {
+          w.parts.spawn({ x: CORR_X[c] + (R() - 0.5) * 3.6, y: POST_H + 1.9 + R() * 1.2, z: L.GATE_Z + (R() - 0.5) * 0.6, vx: (R() - 0.5) * 0.6, vy: -0.6 - R(), vz: 0.2, g: 1.2, drag: 0.6, life: 1.1, size: 0.3 + R() * 0.15, color: R() < 0.5 ? '#FFF6C8' : '#FFD84A', kind: PK.Spark, sway: 0.4 });
+        }
+      }
+      // horn banner / seized tag follow the arch
+      if (this.mouthEl[c] && !ann) { this.mouthEl[c]!.remove(); this.mouthEl[c] = null; }
+      if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 1.5);
+      if (this.seizedEl[c]) this.placeLabel(this.seizedEl[c]!, c, 2.5);
+      if (!seized && this.seizedEl[c]) this.seizedTag(c, false);
+    }
+    this.flushPops(now);
+    // ---- castle: cracks as the horde falls, windows glow when hit, flags whip, the door bursts at the win
+    const share = v.red.start > 0 ? v.red.total / v.red.start : 1;
+    const crackN = share < 0.08 ? 8 : share < 0.2 ? 6 : share < 0.4 ? 4 : share < 0.65 ? 2 : 0;
+    for (let k = 0; k < crackN; k++) w.castle.cracks.setMatrixAt(k, w.castle.crackSlots[k]);
+    w.castle.cracks.count = crackN;
+    w.castle.cracks.instanceMatrix.needsUpdate = true;
+    this.glowK = Math.max(s.over && s.win ? 0.7 : 0, this.glowK - dtR * 1.4);
+    w.castle.glow.value = this.glowK;
+    this.castleShake = Math.max(0, this.castleShake - dtR * 1.6);
+    w.castle.group.position.x = Math.sin(this.rigT * 50) * 0.05 * this.castleShake;
+    if (this.winT >= 0 && this.doorT < 0 && this.clock - this.winT > 0.35) this.burstDoor();
+    if (this.flagFall > 0) this.flagFall = Math.min(1, this.flagFall + dtR * 1.2);
+    this.towerRock = Math.max(0, this.towerRock - dtR * 0.6);
+    w.castle.flags.forEach((fl, i) => {
+      const u = this.flagFall;
+      fl.rotation.z = (i % 2 ? -1 : 1) * Math.min(1, u * 1.4) * 1.45;
+      fl.position.y = (fl.userData.y0 ??= fl.position.y) - Math.max(0, u - 0.5) * 2 * 1.2;
+      fl.visible = u < 0.98;
+    });
+    w.castle.towers.forEach((tw, i) => { tw.rotation.z = Math.sin(this.rigT * 14 + i) * 0.05 * this.towerRock; });
+    for (const mt of w.castle.flagMats) mt.uniforms.uFlapFreq.value = 7 + (1 - share) * 9;
+    if (this.doorT >= 0) {
+      this.doorT += dtR;
+      const u = this.doorT;
+      for (const [leaf, sx] of [[w.castle.doorL, -1], [w.castle.doorR, 1]] as const) {
+        leaf.position.set(sx * (0.86 + u * 2.2), Math.max(-0.3, 4.2 * u - 9 * u * u), w.castle.doorZ + 0.08 + u * 4);
+        leaf.rotation.set(-u * 3, 0, sx * u * 4);
+        leaf.visible = u < 1.4;
+      }
+      w.castle.portcullis.position.y = Math.min(1.6, u * 3);
+    }
+    // ---- the golden giant (last FEVER second): drops into the courtyard, stomps, the red line flies
+    if (this.giantT >= 0) {
+      this.giantT += dtR;
+      const t = this.giantT;
+      const gz = Math.min(L.GATE_Z - 1.6, w.red.front - 0.6);
+      const y = t < 0.28 ? 7 * (1 - t / 0.28) * (1 - t / 0.28) : 0;
+      const sc = BLUE_SCALE * 4.2 * (t > 1.1 ? Math.max(0, 1 - (t - 1.1) / 0.3) : 1);
+      if (t >= 0.28 && t - dtR < 0.28) {
+        this.shake(SHAKE_MAX, 0.6); this.fovPunch(1.8, 0.5);
+        w.red.knock = 1.4; w.red.fling(40, 1.3);
+        if (!this.quiet) for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; w.parts.spawn({ x: Math.cos(a) * 1.2, y: 0.3, z: gz + Math.sin(a) * 0.8, vx: Math.cos(a) * 7, vy: 1.5, vz: Math.sin(a) * 4, g: 4, drag: 1.5, life: 0.6, size: 0.5, grow: 1.6, color: k % 2 ? '#FFF6C8' : '#FFFFFF', alpha: 0.9, kind: PK.Puff }); }
+      }
+      if (sc > 0.01) { w.giant.set(0, 0, y, gz, sc, this.rigT * 3, 0, 0.9, t > 0.28 && t < 0.4 ? 0.8 : 1, 0.6); w.giant.commit(1); } else { w.giant.commit(0); this.giantT = -1; }
+    } else w.giant.commit(0);
+    // ---- fort crew: cheer while firing, panic when the red line is close
+    const fz = w.fort.position.z - 0.55;
+    const crewX = [-5.6, -3.7, -1.9, 1.9, 3.7, 5.6];
+    const dn = o.danger;
+    crewX.forEach((x, i) => w.crew.set(i, x + (dn > 0.5 ? Math.sin(this.rigT * 20 + i) * 0.05 : 0), 0, fz, 0.78, i * 1.3, 0, v.fever.active ? 0.4 : dn > 0.5 ? -0.5 * dn : 0, 1, o.firing ? 1.4 : dn > 0.3 ? 2.6 : 0.6));
+    w.crew.commit(crewX.length);
+    // ---- the ribbon under the stream and streaks behind the fan
+    for (const fb of w.blue.flying) if (fb.v > 0.9) w.trails.add(fb.x, 0.06, fb.z, 1.1, 0.34);
+    w.trails.end();
+    const cc = v.cannon.corridor;
+    const inBand = cc < 0;
+    const zEnd = inBand ? CORR_NEAR + 0.3 : this.targetZ(cc, v);
+    w.ribbon.set(inBand ? cx : THREE.MathUtils.clamp(cx, CORR_X[cc] - 1.3, CORR_X[cc] + 1.3), CANNON_Z - 0.9, zEnd, 1.4, o.firing && !s.over ? (inBand ? 0.45 : 1) : 0);
+    this.speedK = Math.max(v.fever.active ? 0.55 : 0, this.speedK - dtR * 1.5);
+    w.parts.update(dtR);
+  }
+
+  /** title / select / hold-to-start: the field at rest (stage start state is drawn by draw() with a fresh session) */
+  private drawIdle(dtR: number): void {
+    const { w } = this;
+    w.cart.update(dtR, { firing: false, meter: 0, ready: false, fever: false, feverK: 0, cheer: false, gold: 0 });
+    w.red.update({ R: 1000, Rg: 0, frontZ: frontZ(0.5), depth: 99, time: this.rigT, dt: dtR, contact: false, dents: [0, 0, 0], squads: [], reinforce: 0, clip: [99, 99, 99] });
+    w.blue.update(dtR, 0, (x) => w.red.frontAt(x), 0, this.rigT, true, []);
+    w.plugs.update(dtR, this.rigT);
+    const fz = w.fort.position.z - 0.55;
+    [-5.6, -3.7, -1.9, 1.9, 3.7, 5.6].forEach((x, i) => w.crew.set(i, x, 0, fz, 0.78, i * 1.3, 0, 0, 1, 0.5));
+    w.crew.commit(6);
+    w.trails.begin(); w.trails.end();
+    w.chips.count = 0;
+    w.ribbon.set(0, CANNON_Z, CANNON_Z - 1, 1, 0);
+    w.parts.update(dtR);
+  }
+
+  render(dtR: number, paused: boolean): void {
+    this.applyRig(paused ? 0 : dtR);
+    this.gl.render(this.scene, this.camera);
+  }
+
+  // ------------------------------------------------------------------ debug: projected rects (CSS px)
+  private rect(pts: THREE.Vector3[], cam: THREE.Camera) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const p3 of pts) { const p = this.projectPx(p3, cam); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    const r = (n: number) => Math.round(n * 10) / 10;
+    return { x: r(x0), y: r(y0), w: r(x1 - x0), h: r(y1 - y0), right: r(x1), bottom: r(y1) };
+  }
+  private boardPt(gx: number, u: number, vv: number): THREE.Vector3 {
+    const a = BOARD_TILT;
+    return new THREE.Vector3(gx + u, BOARD_Y + vv * Math.cos(a), L.BOARD_Z - vv * Math.sin(a));
+  }
+  rects(opts: { cartX?: number; shake?: [number, number]; f?: number } = {}) {
+    const cam = this.camera.clone();
+    if (opts.shake) {
+      const pos = this.basePos.clone(), tgt = this.baseTgt.clone();
+      pos.x += opts.shake[0]; tgt.x += opts.shake[0]; pos.y += opts.shake[1]; tgt.y += opts.shake[1];
+      cam.position.copy(pos); cam.lookAt(tgt); cam.fov = this.baseFov; cam.aspect = this.pageW / this.pageH; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    }
+    const cx = opts.cartX ?? this.w.cart.x;
+    const box: THREE.Vector3[] = [];
+    for (const dx of [-CART_HW, CART_HW]) for (const y of [0, CART_H]) for (const dz of [-CART_HD, CART_HD]) box.push(new THREE.Vector3(cx + dx, y, CANNON_Z + dz));
+    const ring: THREE.Vector3[] = [];
+    for (let k = 0; k < 48; k++) { const a = (k / 48) * Math.PI * 2; ring.push(new THREE.Vector3(cx + Math.cos(a) * RING_R, 0.03, CANNON_Z + Math.sin(a) * RING_R)); }
+    const boards = [0, 1, 2].map((g) => {
+      const gx = this.typeX[g];
+      const r = this.rect([this.boardPt(gx, -BOARD_W / 2, BOARD_H / 2), this.boardPt(gx, BOARD_W / 2, BOARD_H / 2), this.boardPt(gx, -BOARD_W / 2, -BOARD_H / 2), this.boardPt(gx, BOARD_W / 2, -BOARD_H / 2)], cam);
+      const tx = this.w.gates.text[g];
+      const top = this.projectPx(this.boardPt(gx, 0, BOARD_H / 2 - tx.top * BOARD_H), cam), bot = this.projectPx(this.boardPt(gx, 0, BOARD_H / 2 - tx.bot * BOARD_H), cam);
+      return { gate: ['x99', 'x20', 'x999'][g], ...r, textPx: Math.round((bot.y - top.y) * 10) / 10 };
+    });
+    const gates = CORR_X.map((gx) => this.rect([new THREE.Vector3(gx - 1.9, 0, L.GATE_Z), new THREE.Vector3(gx + 1.9, 0, L.GATE_Z), new THREE.Vector3(gx - 1.9, POST_H + 1.9, L.GATE_Z), new THREE.Vector3(gx + 1.9, POST_H + 1.9, L.GATE_Z)], cam));
+    const plugs = [0, 2].map((c) => this.rect([new THREE.Vector3(CORR_X[c] - 1.8, 0, L.PLUG_Z0), new THREE.Vector3(CORR_X[c] + 1.8, 0, L.PLUG_Z0), new THREE.Vector3(CORR_X[c] - 1.8, 1.4, L.PLUG_Z1), new THREE.Vector3(CORR_X[c] + 1.8, 1.4, L.PLUG_Z1)], cam));
+    const castleTop = [new THREE.Vector3(0, CASTLE_TOP, L.CASTLE_Z - 1.3), new THREE.Vector3(0, FLAG_TOP_C, L.CASTLE_Z - 1.3), new THREE.Vector3(-SIDE_TOWER_X, FLAG_TOP_S, L.CASTLE_Z - 0.75), new THREE.Vector3(SIDE_TOWER_X, FLAG_TOP_S, L.CASTLE_Z - 0.75)];
+    const castleR = this.rect([...castleTop, new THREE.Vector3(-7.9, 0, L.CASTLE_Z), new THREE.Vector3(7.9, 0, L.CASTLE_Z)], cam);
+    const fzz = opts.f != null ? frontZ(opts.f) : this.w.red.front;
+    const frontY = Math.round(this.projectPx(new THREE.Vector3(0, 0, fzz), cam).y * 10) / 10;
+    const stageR = this.stageEl.getBoundingClientRect();
+    return {
+      page: { W: this.pageW, H: this.pageH, pitch: this.sol.pitch, fov: this.sol.fov, depthE: this.sol.e, fallback: this.sol.fallback, dpr: this.gl.getPixelRatio() },
+      cannon: { cartX: cx, ...this.rect(box, cam) },
+      ring: this.rect(ring, cam),
+      boards, gates, plugs,
+      castle: castleR,
+      front: { z: +fzz.toFixed(2), y: frontY },
+      fort: { y: Math.round(this.projectPx(new THREE.Vector3(0, 0.62, this.w.fort.position.z), cam).y * 10) / 10 },
+      hudBottom: Math.round((this.hudEl.getBoundingClientRect().bottom - stageR.top) * 10) / 10,
+      shake: opts.shake ?? this.shakeNow,
+    };
+  }
+  peakRects() {
+    const out = [];
+    for (const cx of [-CANNON_TRAVEL, CANNON_TRAVEL]) for (const sx of [-1, 1]) for (const sy of [-1, 1]) out.push(this.rects({ cartX: cx, shake: [sx * SHAKE_MAX, sy * SHAKE_MAX * 0.75] }));
+    return out;
+  }
+  solver() { return { textFrac: this.textFrac, sol: this.sol, ev: evaluate(this.sol.pitch, this.sol.fov, this.sol.D, this.sol.tz, this.pageW, this.pageH, this.textFrac) }; }
+  bodies() {
+    const { red, blue, parts } = this.w;
+    return {
+      red: { hero: red.heroDrawn, impostor: red.impDrawn, densityField: 1 },
+      blue: { hero: blue.heroDrawn, mid: blue.midDrawn, impostor: blue.impDrawn, army: blue.armyDrawn },
+      particles: parts.live,
+      trisPerBody: { redHero: red.hero.model.tris + red.hero.model.hullTris, blueHero: blue.hero.model.tris + blue.hero.model.hullTris, blueMid: blue.mid.model.tris, impostor: 2 },
+    };
+  }
+}
+
+/** drawn army target for A (the same mapping BlueArmy uses) */
+function blueTarget(A: number): number { return A <= 0 ? 0 : A <= 320 ? A : Math.min(3600, 320 + Math.sqrt(A - 320) * 18); }
+
+const RET_VS = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrixOr(vec4(position, 1.0)); }`
+  .replace('instanceMatrixOr(vec4(position, 1.0))', '\n#ifdef USE_INSTANCING\ninstanceMatrix * vec4(position, 1.0)\n#else\nvec4(position, 1.0)\n#endif\n');
+// FEVER aim: a pulsing gold-red reticle on the plug the pop will blast
+const RET_FS = /* glsl */ `
+uniform float uTime; uniform float uOn;
+varying vec2 vUv;
+void main(){
+  if (uOn < 0.01) discard;
+  vec2 q = vUv * 2.0 - 1.0;
+  float r = length(q);
+  float pulse = 0.5 + 0.5 * sin(uTime * 9.0);
+  float ring = smoothstep(0.66, 0.72, r) * (1.0 - smoothstep(0.84, 0.9, r));
+  float inner = smoothstep(0.24, 0.28, r) * (1.0 - smoothstep(0.36, 0.4, r));
+  float ang = atan(q.y, q.x) + uTime * 1.5;
+  float ticks = step(0.75, fract(ang / 6.2831853 * 4.0)) * smoothstep(0.86, 0.9, r) * (1.0 - smoothstep(0.98, 1.0, r));
+  float cross = (1.0 - smoothstep(0.03, 0.06, abs(q.x))) * step(0.42, abs(q.y)) * step(abs(q.y), 0.64) + (1.0 - smoothstep(0.03, 0.06, abs(q.y))) * step(0.42, abs(q.x)) * step(abs(q.x), 0.64);
+  float a = max(max(ring, inner), max(ticks, cross));
+  if (a < 0.01) discard;
+  vec3 c = mix(vec3(1.0, 0.85, 0.25), vec3(1.0, 0.3, 0.2), pulse * 0.6);
+  gl_FragColor = vec4(c, a * (0.75 + 0.25 * pulse) * uOn);
+}`;
+const LANTERN_FS = /* glsl */ `
+uniform float uTime;
+varying vec2 vUv;
+void main(){
+  vec2 q = vUv * 2.0 - 1.0;
+  float a = (1.0 - smoothstep(0.0, 1.0, length(q))) * (0.42 + 0.06 * sin(uTime * 3.0 + vUv.x * 3.0));
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(1.0, 0.72, 0.36, a);
+}`;
+
+let chipTex: THREE.Texture | null = null;
+/** the small x3 chip a gold body carries in flight */
+function chipTexture(): THREE.Texture {
+  if (chipTex) return chipTex;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 74;
+  const x = c.getContext('2d');
+  if (x) {
+    x.fillStyle = '#14234B';
+    x.beginPath(); x.roundRect(4, 6, 120, 62, 26); x.fill();
+    x.fillStyle = '#FFD84A';
+    x.beginPath(); x.roundRect(10, 12, 108, 50, 20); x.fill();
+    x.font = `900 46px ${FONT}`;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineWidth = 8; x.strokeStyle = '#8A4B00'; x.strokeText('×3', 64, 39);
+    x.fillStyle = '#FFFFFF'; x.fillText('×3', 64, 39);
+  }
+  chipTex = keep(new THREE.CanvasTexture(c));
+  return chipTex;
+}
+void RED_SCALE; void danger; void fmt;

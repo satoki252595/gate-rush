@@ -25,7 +25,45 @@ export const COL = {
   navy: '#14234B',
   red: '#DC2626', blue: '#2563EB',
   cyan: '#38BDF8', gold: '#FBBF24', violet: '#C4B5FD',
-} as const;
+};
+type ColT = { -readonly [k in keyof typeof COL]: string };
+const COL0: ColT = { ...COL };
+
+/** per-stage scenery (P2 brief 8): same layout, different light. 1 noon snow, 2 sunset with lanterns, 3 blue ice */
+export interface Theme {
+  id: number;
+  skyStops: [string, string, string, string]; hills: [string, string, string]; clouds: string;
+  floor: [string, string, string]; court: string; cobble: [number, number, number]; corr: string; flag: [number, number, number]; path: string;
+  fog: string; fogMax: number; light: string; clear: string; page: string;
+  lanterns: boolean; ice: boolean;
+}
+const THEMES: Record<number, Theme> = {
+  1: {
+    id: 1, skyStops: ['#5BA3DE', '#87BFE8', '#A9D3F2', '#CFE6F8'], hills: ['#B4C8EA', '#98B2DE', '#E4EEFA'], clouds: 'rgba(255,255,255,0.8)',
+    floor: ['#E2ECF8', '#EEF4FC', '#F5F9FE'], court: '#C9D1E0', cobble: [214, 221, 234], corr: '#C3CCDD', flag: [218, 225, 238], path: '#D6EBFA',
+    fog: '#D7EAF8', fogMax: 0.14, light: '#FFF6E0', clear: '#87BFE8', page: '#79B6E6', lanterns: false, ice: false,
+  },
+  2: {
+    id: 2, skyStops: ['#5B4B9A', '#E9867A', '#F7B98A', '#FBD9A8'], hills: ['#B98CA8', '#9A7398', '#F1D6CF'], clouds: 'rgba(255,214,190,0.85)',
+    floor: ['#EED9DA', '#F4E4E0', '#F8ECE6'], court: '#D2C2CF', cobble: [222, 208, 214], corr: '#CDBFCB', flag: [228, 216, 222], path: '#F6DFC9',
+    fog: '#F3C9B0', fogMax: 0.18, light: '#FFD9A8', clear: '#C98AA0', page: '#B5708C', lanterns: true, ice: false,
+  },
+  3: {
+    id: 3, skyStops: ['#2F6DB8', '#6FB2E8', '#A6DDF7', '#D4F1FF'], hills: ['#8FC3E8', '#6EA6D8', '#DDF3FF'], clouds: 'rgba(225,245,255,0.8)',
+    floor: ['#D3E9F8', '#E2F2FC', '#EEF8FE'], court: '#B5CCE4', cobble: [196, 220, 240], corr: '#B3CBE3', flag: [205, 226, 244], path: '#C4EEFF',
+    fog: '#C9E9FA', fogMax: 0.16, light: '#E8F6FF', clear: '#6FB2E8', page: '#5C9FD8', lanterns: false, ice: true,
+  },
+};
+export let THEME: Theme = THEMES[1];
+/** set the stage theme BEFORE building the world (the builders read COL / THEME) */
+export function setTheme(id: number): Theme {
+  THEME = THEMES[id] || THEMES[1];
+  const c = COL as ColT;
+  Object.assign(c, COL0);
+  if (THEME.id === 2) Object.assign(c, { sky: '#E9867A', snow: '#FBF1EE', snowSh: '#D3B2C0', wallA: '#8A7FA8', wallB: '#796E99', wallC: '#998EB5', wallSh: '#4A3F6A', stoneA: '#B3A6C4', stoneB: '#9E90B5', stoneC: '#C2B6D2', stoneSh: '#5E5080', pine: '#2D6A55', pineSh: '#173D33', pine2: '#357A62' });
+  if (THEME.id === 3) Object.assign(c, { sky: '#6FB2E8', snow: '#EEF9FF', snowSh: '#A3CBEA', snowHi: '#FFFFFF', wallA: '#6F9BC9', wallB: '#5E89BA', wallC: '#80ABD6', wallSh: '#2F5584', stoneA: '#9CC2E4', stoneB: '#86AFD7', stoneC: '#B2D3EE', stoneSh: '#45699A', pine: '#1F6E78', pineSh: '#0E3F48', pine2: '#2A8590' });
+  return THEME;
+}
 
 let seed = 7;
 export function rnd(): number { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -52,7 +90,7 @@ export function buildFloor(): THREE.Mesh {
   const [c, x] = canvas(W, H);
   const X = (wx: number) => (wx - FX0) * PPU, Z = (wz: number) => (wz - FZ0) * PPU;
   const g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#E2ECF8'); g.addColorStop(0.5, '#EEF4FC'); g.addColorStop(1, '#F5F9FE');
+  g.addColorStop(0, THEME.floor[0]); g.addColorStop(0.5, THEME.floor[1]); g.addColorStop(1, THEME.floor[2]);
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   reseed(11);
   for (let i = 0; i < 2600; i++) {
@@ -62,26 +100,26 @@ export function buildFloor(): THREE.Mesh {
   }
   // courtyard cobbles
   const cx0 = X(-INNER_HALF), cx1 = X(INNER_HALF), cz0 = Z(CASTLE_Z), cz1 = Z(COURT_NEAR + 0.2);
-  x.fillStyle = '#C9D1E0'; x.fillRect(cx0, cz0, cx1 - cx0, cz1 - cz0);
+  x.fillStyle = THEME.court; x.fillRect(cx0, cz0, cx1 - cx0, cz1 - cz0);
   const tile = 0.72 * PPU;
   for (let row = 0; row * tile * 0.8 < cz1 - cz0; row++) {
     const ty = cz0 + row * tile * 0.8;
     for (let col = -1; col * tile < cx1 - cx0 + tile; col++) {
       const tx = cx0 + col * tile + (row % 2 ? tile / 2 : 0);
       const sh = 0.9 + rnd() * 0.1;
-      x.fillStyle = `rgb(${Math.round(214 * sh)},${Math.round(221 * sh)},${Math.round(234 * sh)})`;
+      x.fillStyle = `rgb(${Math.round(THEME.cobble[0] * sh)},${Math.round(THEME.cobble[1] * sh)},${Math.round(THEME.cobble[2] * sh)})`;
       rr(x, tx + 2, ty + 2, tile - 4, tile * 0.8 - 4, 6); x.fill();
     }
   }
   // corridors: pale stone flags (the white plugs and the slate walls separate from them)
   const corr = (a: number, b: number) => {
-    x.fillStyle = '#C3CCDD'; x.fillRect(X(a), Z(GATE_Z - 0.3), X(b) - X(a), Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
+    x.fillStyle = THEME.corr; x.fillRect(X(a), Z(GATE_Z - 0.3), X(b) - X(a), Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
     const tw = 0.95 * PPU, th = 0.8 * PPU;
     let row = 0;
     for (let ty = Z(GATE_Z - 0.3); ty < Z(CORR_NEAR + 0.4); ty += th, row++) {
       for (let tx = X(a) - (row % 2 ? tw / 2 : 0); tx < X(b); tx += tw) {
         const sh = 0.93 + rnd() * 0.07;
-        x.fillStyle = `rgb(${Math.round(218 * sh)},${Math.round(225 * sh)},${Math.round(238 * sh)})`;
+        x.fillStyle = `rgb(${Math.round(THEME.flag[0] * sh)},${Math.round(THEME.flag[1] * sh)},${Math.round(THEME.flag[2] * sh)})`;
         rr(x, Math.max(X(a), tx) + 1.5, ty + 1.5, Math.min(tw, X(b) - Math.max(X(a), tx)) - 3, th - 3, 4); x.fill();
       }
     }
@@ -90,7 +128,7 @@ export function buildFloor(): THREE.Mesh {
   corr(DIV_X + DIV_T / 2, INNER_HALF);
   // centre corridor: the pale ice path with up-field chevrons (kept)
   const pc0 = X(-1.82), pc1 = X(1.82);
-  x.fillStyle = '#D6EBFA'; x.fillRect(pc0, Z(GATE_Z - 0.3), pc1 - pc0, Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
+  x.fillStyle = THEME.path; x.fillRect(pc0, Z(GATE_Z - 0.3), pc1 - pc0, Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
   x.strokeStyle = 'rgba(56,189,248,0.4)'; x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round';
   for (let wz = CORR_NEAR - 0.4; wz > GATE_Z + 0.6; wz -= 1.05) {
     x.beginPath(); x.moveTo(X(-0.7), Z(wz + 0.35)); x.lineTo(X(0), Z(wz)); x.lineTo(X(0.7), Z(wz + 0.35)); x.stroke();
@@ -129,12 +167,12 @@ export function buildSkyCard(pitchDeg: number): THREE.Mesh {
   const CW = 512, CH = 256;
   const [c, x] = canvas(CW, CH);
   const g = x.createLinearGradient(0, 0, 0, CH);
-  g.addColorStop(0, '#5BA3DE'); g.addColorStop(0.55, COL.sky); g.addColorStop(0.86, '#A9D3F2'); g.addColorStop(1, '#CFE6F8');
+  g.addColorStop(0, THEME.skyStops[0]); g.addColorStop(0.55, THEME.skyStops[1]); g.addColorStop(0.86, THEME.skyStops[2]); g.addColorStop(1, THEME.skyStops[3]);
   x.fillStyle = g; x.fillRect(0, 0, CW, CH);
   reseed(3);
   for (let k = 0; k < 8; k++) {
     const cx = rnd() * CW, cy = 110 + rnd() * 80, s = 10 + rnd() * 12;
-    x.fillStyle = 'rgba(255,255,255,0.8)';
+    x.fillStyle = THEME.clouds;
     for (let b = 0; b < 5; b++) { x.beginPath(); x.ellipse(cx + (b - 2) * s * 0.8, cy + Math.abs(b - 2) * s * 0.18, s, s * 0.6, 0, 0, Math.PI * 2); x.fill(); }
   }
   const hill = (base: number, amp: number, colr: string, snowK: number) => {
@@ -142,9 +180,9 @@ export function buildSkyCard(pitchDeg: number): THREE.Mesh {
     for (let px = 0; px <= CW; px += 6) x.lineTo(px, base - amp * (0.55 + 0.45 * Math.sin(px * 0.027 + snowK) * Math.sin(px * 0.009 + 1.3)));
     x.lineTo(CW, CH); x.closePath(); x.fill();
   };
-  hill(238, 26, '#B4C8EA', 0.4);
-  hill(247, 16, '#98B2DE', 2.1);
-  hill(253, 8, '#E4EEFA', 4.0);
+  hill(238, 26, THEME.hills[0], 0.4);
+  hill(247, 16, THEME.hills[1], 2.1);
+  hill(253, 8, THEME.hills[2], 4.0);
   const t = new THREE.CanvasTexture(c);
   const geo = new THREE.PlaneGeometry(40, 8);
   geo.translate(0, 4, 0);
@@ -271,11 +309,29 @@ export function buildWalls(): THREE.Group {
     snowPillar(parts, shell, sx * OUT_X, CORR_NEAR + 0.05, 1.35, OUT_T + 0.2);
     snowPillar(parts, shell, sx * OUT_X, COURT_NEAR, 1.75, OUT_T + 0.3);
   }
+  LANTERNS.length = 0;
+  if (THEME.lanterns) {
+    // stage 2: paper lanterns on poles along the outer walls and on the corridor wall heads (lit at sunset)
+    const spots: [number, number, number][] = [];
+    for (const sx of [-1, 1]) {
+      for (let z = CORR_NEAR - 0.6; z > CASTLE_Z + 0.8; z -= 2.3) spots.push([sx * OUT_X, (z < COURT_NEAR ? WALL_H_COURT : WALL_H_CORR) + 0.1, z]);
+      spots.push([sx * DIV_X, WALL_H_CORR + 0.1, GATE_Z + 0.9]);
+    }
+    for (const [x0, y0, z0] of spots) {
+      parts.push(paint(xf(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 5), { p: [x0, y0 + 0.35, z0] }), '#5A3A1E', '#2E1A0E'));
+      const lan = xf(new THREE.SphereGeometry(0.2, 9, 7), { s: [1, 1.25, 1], p: [x0, y0 + 0.82, z0] });
+      paintBy(lan, (q) => (Math.abs(q.y - (y0 + 0.82)) < 0.04 ? ['#C2410C', '#7C2D12'] : ['#FFB347', '#F08A24', 0.9]));
+      parts.push(lan); shell.push(lan);
+      LANTERNS.push([x0, y0 + 0.82, z0]);
+    }
+  }
   const tm = toonMesh(merge(parts), hull(shell), { outlineColor: COL.navy, outlineWidth: 0.04, hi: 0.82 });
   const grp = new THREE.Group();
   grp.add(tm.group);
   return grp;
 }
+/** lantern centres of the last buildWalls (stage 2), for their glow sprites */
+export const LANTERNS: [number, number, number][] = [];
 
 // ------------------------------------------------------------------------------------------------
 // The fort's parapet in the thumb band: snow-brick wall with blue trim and pennants (crew are a Crowd in main).

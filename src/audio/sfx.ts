@@ -16,6 +16,7 @@ export const MIN_INTERVAL: Partial<Record<SfxName, number>> = {
   sprint_warn: 0.1, ui_tap: 0.03, fever_ready: 0.8, siren: 0.5, boss_regen: 1.0, heart_lost: 0.3, breach: 0.3,
   star_pop: 0.05, gate_div: 0.06, upgrade_pick: 0.1, surge_horn: 0.5, rage_horn: 0.3,
   tempo_horn: 1.5, tempo_go: 1.0, ls_warn: 0.4, rally: 0.5, line_break: 0.5,
+  glow_tele: 0.07, glow_burn: 1.0, glow_pay: 0.12,
 };
 
 /** per-cue output trim (dB), calibrated with tools/audio/render-proof.mjs: typical in-play cues peak -10..-12 dBFS
@@ -25,10 +26,11 @@ export const TRIM_DB: Partial<Record<SfxName, number>> = {
   heart_lost: -1, breach: -3, game_start: -3, jackpot_x20: -3, jackpot_x99: -4, jackpot_x999: -6, snow_break: -6,
   fever_start: -3, giant_stomp: -6, boss_roar: -2, lane_clear: -4, win_sting: -4, lose_sting: -5, star_pop: -1,
   tempo_horn: -3, tempo_go: -4, ls_warn: -3, rally: -2, line_break: -4,
+  glow_tele: -4, glow_burn: -5, glow_pay: -3,
 };
 
 const LOW: ReadonlySet<SfxName> = new Set<SfxName>(['shot', 'gate', 'gate_div', 'red_pop', 'countup_tick', 'snow_hit', 'snow_crack',
-  'front_push', 'sprint_warn', 'ui_tap', 'fever_ready', 'siren', 'boss_regen']);
+  'front_push', 'sprint_warn', 'ui_tap', 'fever_ready', 'siren', 'boss_regen', 'glow_tele', 'glow_pay']);
 
 export interface SfxHooks {
   duck(seconds: number, at: number): void;
@@ -427,6 +429,24 @@ export class SfxSynth {
       case 'upgrade_pick':
         [60, 64, 67].forEach((m) => this.pluck(v, m + ks, t, 0.12, 0.25));
         this.noise(v, t, 0.012, 0.14, 'highpass', 4000, { attack: 0.001 });
+        break;
+      case 'glow_tele': { // golden gate telegraph: one short bright chime per flicker; pitch (0..12) rises toward the burn
+        const m = 84 + Math.round(o.pitch ?? 0) + this.keyShift;
+        this.osc(v, 'sine', hz(m), t, 0.09, 0.2, { attack: 0.002 });
+        this.osc(v, 'triangle', hz(m + 12), t, 0.05, 0.05, { attack: 0.001 });
+        break;
+      }
+      case 'glow_burn': { // the gate burns white-gold: a held shimmer (len s) of random high bells over an air pad
+        const len = Math.max(0.5, Math.min(4, o.frac ?? 3));
+        const n = Math.round(len * 9);
+        for (let i = 0; i < n; i++) this.bell(v, 88 + PENTA[Math.floor(r() * 5)] + 12 * Math.floor(r() * 2) + ks, t + (i / n) * len, 0.05, 0.3);
+        this.noise(v, t, len, 0.05, 'highpass', 7500, { attack: 0.25, shape: 'lin' });
+        for (const m of [79, 84, 88]) this.osc(v, 'sine', hz(m + ks), t, len, 0.035, { attack: 0.3, shape: 'lin' });
+        break;
+      }
+      case 'glow_pay': // stored gold bodies pay out at the arch: a quick gold tinkle (3 notes up)
+        [84, 88, 91].forEach((m, i) => this.bell(v, m + ks, t + i * 0.04, 0.12, 0.25));
+        this.noise(v, t, 0.12, 0.04, 'highpass', 9000);
         break;
       case 'countup_tick':
         this.osc(v, 'triangle', 1200, t, 0.015, 0.1, { attack: 0.001 });

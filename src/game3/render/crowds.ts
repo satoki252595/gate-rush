@@ -171,7 +171,7 @@ export function bakeSprite(gl: THREE.WebGLRenderer, model: InstModel, pitchDeg: 
 const DENS_VS = /* glsl */ `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const DENS_FS = /* glsl */ `
 uniform float uFront; uniform float uDepth; uniform float uTime; uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; uniform float uFogMax;
-uniform vec3 uDent; uniform vec3 uGX; uniform float uDentMax; uniform float uShift; uniform float uGateZ; uniform float uCastleZ;
+uniform vec3 uDent; uniform vec3 uGX; uniform float uDentMax; uniform float uShift; uniform float uGateZ; uniform float uCastleZ; uniform vec3 uClip;
 varying vec3 vW;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main(){
@@ -183,6 +183,8 @@ void main(){
   if (vW.z > uGateZ + 0.2) {
     float ax = abs(vW.x);
     if (ax > 6.15 || (ax > 1.85 && ax < 2.45)) discard;
+    float clip = vW.x < -2.15 ? uClip.x : vW.x > 2.15 ? uClip.z : uClip.y;
+    if (vW.z > clip) discard; // a corridor still plugged: the red stops behind the snow
   }
   vec2 g = vec2(vW.x / 0.38, vW.z / 0.3);
   vec2 cell = floor(g);
@@ -217,6 +219,8 @@ export interface RedUpdate {
   squads: SquadView[];
   /** reinforcements: walkers per second out of the castle door (0 = none) */
   reinforce: number;
+  /** per corridor: the red may not stand below this z (the back of a plug still standing; 99 = open) */
+  clip: number[];
 }
 
 export class RedHorde {
@@ -271,7 +275,7 @@ export class RedHorde {
       uniforms: {
         uFront: { value: RED_FRONT0 }, uDepth: { value: 99 }, uTime: shared.uTime, uFogColor: shared.uFogColor, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uFogMax: shared.uFogMax,
         uDent: { value: new THREE.Vector3() }, uGX: { value: new THREE.Vector3(CORR_X[0], CORR_X[1], CORR_X[2]) }, uDentMax: { value: DENT_MAX }, uShift: { value: 0 },
-        uGateZ: { value: GATE_Z }, uCastleZ: { value: CASTLE_Z + 0.1 },
+        uGateZ: { value: GATE_Z }, uCastleZ: { value: CASTLE_Z + 0.1 }, uClip: { value: new THREE.Vector3(99, 99, 99) },
       },
     });
     this.density = new THREE.Mesh(dg, dm);
@@ -308,15 +312,33 @@ export class RedHorde {
     um.uDepth.value = Math.max(0, this.depth - 0.1);
     um.uShift.value = -this.knock;
     (um.uDent.value as THREE.Vector3).set(this.dent[0], this.dent[1], this.dent[2]);
+    (um.uClip.value as THREE.Vector3).set(o.clip[0], o.clip[1], o.clip[2]);
     let nh = 0, ni = 0, nb = 0;
     const heroDepth = heroRows * 0.3;
     // armoured guard: the rearmost share Rg / R of the band
     const armourFrom = o.R > 0 ? this.depth * (1 - o.Rg / o.R) : 1e9;
     this.poofs.length = 0;
+    // squads standing in gate mouths (drawn FIRST: they must never lose their instances to the horde) (march in from the front over 0.8 s; seized = dark, hunched)
+    for (const q of o.squads) {
+      if (q.n <= 0) continue;
+      const gx = CORR_X[q.c];
+      const F = Math.min(this.frontAt(gx), GATE_Z - 0.3);
+      const show = Math.min(q.n, 36);
+      for (let k = 0; k < show && nh < this.hero.capacity; k++) {
+        const c = k % 6, r = Math.floor(k / 6);
+        const tx = gx + (c - 2.5) * 0.48 + (r % 2) * 0.2, tz = GATE_Z + 0.45 + r * 0.4;
+        const sx = gx + (c - 2.5) * 0.5, sz = F + 0.1;
+        const u = Math.min(1, q.t / 0.8);
+        const e = u * u * (3 - 2 * u);
+        const flash = Math.sin(o.time * 8 + k) > 0.92 ? -0.6 : 0;
+        this.hero.set(nh++, sx + (tx - sx) * e, 0, sz + (tz - sz) * e, RED_SCALE * (q.seized ? 1.2 : 1.1), k * 1.7, 0, q.seized ? -2.6 : flash, q.seized ? 0.9 : 1, q.seized ? 0.6 : 1.6);
+      }
+    }
     for (let i = 0; i < this.slots.length; i++) {
       const s = this.slots[i];
       const Fx = this.frontAt(s.x);
       const depth = Fx - s.z;
+      if (s.z > GATE_Z + 0.2 && s.z > o.clip[s.x < -2.15 ? 0 : s.x > 2.15 ? 2 : 1]) { s.vis = false; continue; }
       const vis = o.R > 0 && depth + s.j * 0.22 > 0 && depth < this.depth;
       if (!vis) { if (s.vis && depth + s.j * 0.22 <= 0) this.poofs.push({ x: s.x, z: s.z }); s.vis = false; continue; }
       s.vis = true;
@@ -367,22 +389,6 @@ export class RedHorde {
       if (nh < this.hero.capacity) this.hero.set(nh++, f.x, f.y, f.z, RED_SCALE * 1.05, f.t * 20, f.yaw, -0.3, 0.85, 3);
     }
     this.flung.length = w;
-    // squads standing in gate mouths (march in from the front over 0.8 s; seized = dark, hunched)
-    for (const q of o.squads) {
-      if (q.n <= 0) continue;
-      const gx = CORR_X[q.c];
-      const F = Math.min(this.frontAt(gx), GATE_Z - 0.3);
-      const show = Math.min(q.n, 36);
-      for (let k = 0; k < show && nh < this.hero.capacity; k++) {
-        const c = k % 6, r = Math.floor(k / 6);
-        const tx = gx + (c - 2.5) * 0.48 + (r % 2) * 0.2, tz = GATE_Z + 0.45 + r * 0.4;
-        const sx = gx + (c - 2.5) * 0.5, sz = F + 0.1;
-        const u = Math.min(1, q.t / 0.8);
-        const e = u * u * (3 - 2 * u);
-        const flash = Math.sin(o.time * 8 + k) > 0.92 ? -0.6 : 0;
-        this.hero.set(nh++, sx + (tx - sx) * e, 0, sz + (tz - sz) * e, RED_SCALE * (q.seized ? 1.2 : 1.1), k * 1.7, 0, q.seized ? -2.6 : flash, q.seized ? 0.9 : 1, q.seized ? 0.6 : 1.6);
-      }
-    }
     this.hero.commit(nh);
     this.imp.commit(ni);
     this.banners.commit(nb);
@@ -425,6 +431,8 @@ export class BlueArmy {
   conquer = false;
   /** the red line is below the gate row: the army stands in the corridors in front of it */
   overrun = false;
+  /** corridors still plugged (no blue stands in them) */
+  plugged = [false, false, false];
   /** where background top-ups pour from (recent output per corridor) */
   source = [0, 1, 0];
   losses: { x: number; y: number; z: number }[] = [];
@@ -489,7 +497,7 @@ export class BlueArmy {
     if (s.layer >= layers) return false;
     const d = s.z - this.frontOf(s.x);
     if (d < BLUE_GAP) return false;
-    if (s.corr) return this.overrun;
+    if (s.corr) return this.overrun && !this.plugged[s.gate];
     if (s.layer === 0) return true;
     if (s.layer === 4) return this.flood;
     if (s.z > GATE_Z - 1.6) return false;

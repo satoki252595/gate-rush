@@ -128,7 +128,40 @@ export interface Gates {
   text: { frac: number; top: number; bot: number }[];
   /** 0..1 per gate, set on every pass, decays in main */
   pulse: number[];
+  /** per gate TYPE (0 x99, 1 x20, 2 x999): everything that slides when stage 2 swings the arches */
+  movers: THREE.Object3D[][];
+  /** golden gate: white-gold halo + rim per CORRIDOR (uK burn 0..1, uFlick telegraph 0..1) */
+  gold: THREE.ShaderMaterial[];
+  goldMeshes: THREE.Mesh[];
+  /** seized gate: red bars across the mouth per CORRIDOR (uOn 0..1) */
+  bars: THREE.ShaderMaterial[];
+  barMeshes: THREE.Mesh[];
 }
+
+const GOLD_FS = /* glsl */ `
+uniform float uTime; uniform float uK; uniform float uFlick;
+varying vec2 vUv;
+void main(){
+  vec2 q = vUv * 2.0 - 1.0;
+  float r = length(q * vec2(0.9, 1.0));
+  float k = max(uK, uFlick * 0.75);
+  float core = (1.0 - smoothstep(0.1, 1.0, r)) * (0.55 + 0.12 * sin(uTime * 9.0));
+  float rays = pow(max(0.0, sin(atan(q.y, q.x) * 9.0 + uTime * 1.5)), 6.0) * (1.0 - smoothstep(0.3, 1.0, r)) * 0.45;
+  float a = (core + rays) * k;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(mix(vec3(1.0, 0.86, 0.42), vec3(1.0, 1.0, 0.94), 1.0 - smoothstep(0.0, 0.7, r)), min(1.0, a));
+}`;
+const BARS_FS = /* glsl */ `
+uniform float uOn; uniform float uTime;
+varying vec2 vUv;
+void main(){
+  if (uOn < 0.01) discard;
+  float d = fract((vUv.x + vUv.y * 0.6) * 5.0);
+  float bar = step(0.62, d);
+  vec3 c = mix(vec3(0.45, 0.04, 0.06), vec3(0.95, 0.2, 0.18), bar);
+  float edge = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x);
+  gl_FragColor = vec4(c, (0.55 + 0.35 * bar) * uOn * edge);
+}`;
 
 export function buildGates(time: THREE.IUniform, pitchDeg: number): Gates {
   const group = new THREE.Group();
@@ -139,6 +172,9 @@ export function buildGates(time: THREE.IUniform, pitchDeg: number): Gates {
   const halos: THREE.ShaderMaterial[] = [];
   const rings: THREE.ShaderMaterial[] = [];
   const text: { frac: number; top: number; bot: number }[] = [];
+  const movers: THREE.Object3D[][] = [];
+  const gold: THREE.ShaderMaterial[] = [], goldMeshes: THREE.Mesh[] = [];
+  const bars: THREE.ShaderMaterial[] = [], barMeshes: THREE.Mesh[] = [];
   const bts = boardTextures();
   for (let i = 0; i < 3; i++) {
     const k = GATE_COL[i];
@@ -228,8 +264,31 @@ export function buildGates(time: THREE.IUniform, pitchDeg: number): Gates {
     board.renderOrder = 30;
     group.add(board);
     boards.push(board);
+    movers.push([ag, halo, portal, ring, board]);
+
+    // golden gate halo: in front of the type halo, behind the arch (per corridor: the glow belongs to the corridor)
+    const gm = new THREE.ShaderMaterial({
+      vertexShader: PORTAL_VS, fragmentShader: GOLD_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: time, uK: { value: 0 }, uFlick: { value: 0 } },
+    });
+    const gmesh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.0), gm);
+    gmesh.rotation.x = halo.rotation.x;
+    gmesh.position.set(gx, 2.5, GATE_Z - 0.3);
+    gmesh.renderOrder = 7;
+    group.add(gmesh);
+    gold.push(gm); goldMeshes.push(gmesh);
+    // seized: red bars across the mouth
+    const bm = new THREE.ShaderMaterial({
+      vertexShader: PORTAL_VS, fragmentShader: BARS_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uOn: { value: 0 }, uTime: time },
+    });
+    const bmesh = new THREE.Mesh(new THREE.PlaneGeometry(span * 2 - 0.2, POST_H + 0.2), bm);
+    bmesh.position.set(gx, 0.3 + (POST_H + 0.2) / 2, GATE_Z + 0.05);
+    bmesh.renderOrder = 8;
+    group.add(bmesh);
+    bars.push(bm); barMeshes.push(bmesh);
   }
-  return { group, arches, archMats, boards, portals, halos, rings, text, pulse: [0, 0, 0] };
+  return { group, arches, archMats, boards, portals, halos, rings, text, pulse: [0, 0, 0], movers, gold, goldMeshes, bars, barMeshes };
 }
 
 // ------------------------------------------------------------------------------------------------

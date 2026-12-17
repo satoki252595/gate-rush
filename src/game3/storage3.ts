@@ -1,0 +1,100 @@
+// v3 saves (the live pattern of src/game/storage.ts: one versioned JSON key, every access in try/catch, an in-memory
+// fallback when storage is unavailable). NEW key so the live v2 save (`grs3`) is never read or written.
+// Telemetry of the last runs is kept under its own key (capped), never anything personal.
+
+export const SAVE_KEY_V3 = 'gr-v3-save';
+export const TELEMETRY_KEY_V3 = 'gr-v3-telemetry';
+const STAGES = 5;
+
+export interface Save3 {
+  v: 1;
+  /** best stars per stage (index 0 = stage 1) */
+  stars: number[];
+  /** best clear time per stage (s), null = never cleared */
+  bestTime: (number | null)[];
+  mute: boolean;
+  /** one-time hints already shown */
+  seen: Record<string, boolean>;
+}
+
+export function defaultSave3(): Save3 {
+  return { v: 1, stars: new Array(STAGES).fill(0), bestTime: new Array(STAGES).fill(null), mute: false, seen: {} };
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+export function parseSave3(raw: string | null): Save3 {
+  const d = defaultSave3();
+  if (!raw) return d;
+  try {
+    const o = JSON.parse(raw) as unknown;
+    if (!isObj(o) || o.v !== 1) return d;
+    if (Array.isArray(o.stars)) for (let i = 0; i < STAGES; i++) { const s = o.stars[i]; d.stars[i] = typeof s === 'number' && s >= 0 && s <= 3 ? Math.floor(s) : 0; }
+    if (Array.isArray(o.bestTime)) for (let i = 0; i < STAGES; i++) { const t = o.bestTime[i]; d.bestTime[i] = typeof t === 'number' && t > 0 && t < 1e4 ? t : null; }
+    d.mute = o.mute === true;
+    if (isObj(o.seen)) for (const [k, v] of Object.entries(o.seen)) if (v === true && k.length < 40) d.seen[k] = true;
+  } catch { /* corrupt save: defaults */ }
+  return d;
+}
+
+let mem: Record<string, string> = {};
+function store(): Pick<Storage, 'getItem' | 'setItem'> {
+  try {
+    const ls = window.localStorage;
+    const k = '__gr3_probe';
+    ls.setItem(k, '1'); ls.removeItem(k);
+    return ls;
+  } catch {
+    return { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; } };
+  }
+}
+
+export function loadSave3(): Save3 {
+  try { return parseSave3(store().getItem(SAVE_KEY_V3)); } catch { return defaultSave3(); }
+}
+export function writeSave3(d: Save3): void {
+  try { store().setItem(SAVE_KEY_V3, JSON.stringify(d)); } catch { /* quota / private mode: keep playing */ }
+}
+/** a stage is open when the one before it has been cleared (stage 1 always) */
+export function unlocked(d: Save3, stageId: number): boolean { return stageId <= 1 || d.stars[stageId - 2] > 0; }
+
+/** record a finished attempt; returns the updated save */
+export function recordResult(d: Save3, stageId: number, win: boolean, stars: number, time: number): Save3 {
+  const i = stageId - 1;
+  if (win) {
+    d.stars[i] = Math.max(d.stars[i], stars);
+    d.bestTime[i] = d.bestTime[i] == null ? time : Math.min(d.bestTime[i] as number, time);
+  }
+  writeSave3(d);
+  return d;
+}
+
+export interface RunTelemetry {
+  stage: number; seed: number; at: string;
+  result: 'win' | 'loss' | 'quit'; reason: string | null; duration: number; stars: number; margin: number;
+  goldShare: number;
+  /** seconds the stream was fired into a wall band (plinks) */
+  wallBandS: number;
+  /** seconds the stream was fired into a corridor whose ring was full (bounces) */
+  fullQueueS: number;
+  corridorSwitches: number;
+  /** per horn: corridor, time, seconds to the first body fired into that corridor (null = never answered) */
+  horns: { c: number; t: number; answerS: number | null }[];
+  pops: { t: number; aim: number; blasted: number }[];
+  sorties: number; seized: number; peakA: number; glows: number;
+}
+
+export function pushTelemetry(r: RunTelemetry): void {
+  try {
+    const st = store();
+    let list: RunTelemetry[] = [];
+    try { const o = JSON.parse(st.getItem(TELEMETRY_KEY_V3) || '[]'); if (Array.isArray(o)) list = o as RunTelemetry[]; } catch { list = []; }
+    list.push(r);
+    while (list.length > 40) list.shift();
+    st.setItem(TELEMETRY_KEY_V3, JSON.stringify(list));
+  } catch { /* ignore */ }
+}
+export function readTelemetry(): RunTelemetry[] {
+  try { const o = JSON.parse(store().getItem(TELEMETRY_KEY_V3) || '[]'); return Array.isArray(o) ? (o as RunTelemetry[]) : []; } catch { return []; }
+}
+export function _resetMem(): void { mem = {}; }

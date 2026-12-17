@@ -308,6 +308,10 @@ class Engine implements AudioEngine {
     try { this.core?.duck(seconds); } catch (e) { this.err('duck', e); }
   }
 
+  hush(seconds = 0.22): void {
+    try { this.core?.hush(seconds); } catch (e) { this.err('hush', e); }
+  }
+
   lowpassDip(seconds = 0.5): void {
     try { this.core?.lowpassDip(seconds); } catch (e) { this.err('lowpassDip', e); }
   }

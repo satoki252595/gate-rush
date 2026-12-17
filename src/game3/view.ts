@@ -13,15 +13,16 @@ export function fortZ(): number { return L.CANNON_Z - L.RING_R - 0.15; }
 export function frontZ(f: number, ovr = 0.3): number {
   const g = L.GATE_Z, castle = L.CASTLE_Z + 0.55, fort = fortZ();
   const ff = Math.max(0, Math.min(1, f));
-  if (ff >= ovr) return g - ((ff - ovr) / (1 - ovr)) * (g - castle);
+  // eased (^0.75): the first stretch beyond the arches opens faster, so the blue army has room to stand
+  if (ff >= ovr) return g - Math.pow((ff - ovr) / (1 - ovr), 0.75) * (g - castle);
   return fort - (ff / ovr) * (fort - g);
 }
 
-/** depth (u) of the red band behind the front: the horde stands from the front back toward the castle; a small
- *  horde is a thin band at the front (160 reds per unit of depth), never thinner than 0.6 u while any red is left */
-export function redDepth(R: number): number {
+/** depth (u) of the red band behind the front: everything from the edge back to the castle wall (`avail`) at the start
+ *  count R0, thinning with (R / R0)^0.7, never thinner than 0.6 u while any red is left */
+export function redDepth(R: number, R0: number, avail: number): number {
   if (R <= 0) return 0;
-  return Math.max(0.6, R / 160);
+  return Math.max(0.6, Math.max(0, avail) * Math.pow(Math.min(1, R / Math.max(1, R0)), 0.7));
 }
 
 /** drawn blue bodies for a counted army A (1:1 up to 320, then one drawn body stands for more) */
@@ -89,12 +90,16 @@ export function streamPos(u: number, x0: number, cx: number, z0: number, z1: num
   return { x, y: hop, z: z0 + (z1 - z0) * k };
 }
 
-/** ring of queued bodies in front of a gate: n positions around the floor ring (centre gx, z), cap = ring size */
-export function queueRing(n: number, cap: number, gx: number, z: number, r = 1.05): { x: number; z: number }[] {
+/** queued bodies in front of a gate: n positions on half rings around the floor ring (centre gx, z), 12 per ring, the
+ *  next ring 0.36 u further out; the ring of a gate with cap > 12 is drawn as rows (x20: 36 = 3 rows) */
+export function queueRing(n: number, _cap: number, gx: number, z: number, r = 0.85): { x: number; z: number }[] {
   const out: { x: number; z: number }[] = [];
+  const per = 12;
   for (let i = 0; i < n; i++) {
-    const a = Math.PI * (0.05 + 0.9 * ((i + 0.5) / Math.max(cap, 1))) ;
-    out.push({ x: gx + Math.cos(a) * r * 1.25, z: z + Math.sin(a) * r * 0.75 });
+    const row = Math.floor(i / per), k = i % per;
+    const rr = r + row * 0.36;
+    const a = Math.PI * (0.08 + 0.84 * ((k + 0.5) / per)); // stable slots: a body keeps its spot as the queue grows
+    out.push({ x: gx + Math.cos(a) * rr * 1.45, z: z + Math.sin(a) * rr * 0.8 });
   }
   return out;
 }
