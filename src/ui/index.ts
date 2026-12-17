@@ -39,6 +39,12 @@ export function createUI(root: UIRoots): UI {
   const labels = createLabels(root.labels);
   const hud = createHud(root.hud, hub);
   const screens = createScreens(root.screens, hub);
+  // R2 B6: the result cards own the whole page, so the HUD (horde counter, hearts, buttons) is hidden behind them: the
+  // lose emblem used to sit on the horde counter. begin() shows the HUD again when the next attempt starts.
+  for (const k of ['win', 'lose'] as const) {
+    const orig = screens[k].bind(screens) as (o: never) => void;
+    (screens as unknown as Record<string, (o: never) => void>)[k] = (o) => { hud.show(false); orig(o); };
+  }
   const all = [root.labels, root.hud, root.screens];
   const visibleRect = (el: Element): DOMRect | null => {
     const r = el.getBoundingClientRect();

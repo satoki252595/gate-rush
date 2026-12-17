@@ -242,6 +242,7 @@ class Game {
     const save = store.load();
     const today = daily.todayConfig();
     this.ui.screens.stageSelect({
+      save, // R2 A3: the whole save (star condition bits -> 「つぎの★」 on the stage cards)
       stars: save.stars, bestTime: save.bestTime, hats: save.hats, hat: save.hat ?? -1,
       daily: { stage: today.stage, pick: today.pick, best: daily.bestToday(save), streak: daily.streakToday(save), unlocked: save.stars[0] > 0 },
       onStage: (id: number) => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.audio.startMusic(); this.prepare({ stageId: id, picks: [] }); this.begin(); },
@@ -557,6 +558,26 @@ class Game {
     L.frame({ top, bottom, bannerTop: top + 2, bannerBottom: platesTop - 4 });
     const band = (hh: number, y0 = top, y1 = bottom): { y0: number; y1: number } => ({ y0: y0 + hh / 2, y1: Math.max(y0 + hh / 2, y1 - hh / 2) });
 
+    // 0) jackpot counter (0 -> total) and then a small SOLD OUT stamp, just below the jackpot plate. R2 B7: placed FIRST
+    //    (right after the plates): the lane pills used to take that spot as the fronts were slammed back, which pushed
+    //    the +999 over a pill and made the stamp hop sideways 0.8 lane widths; now the pills slide around it.
+    for (let i = 0; i < 4; i++) {
+      const lv = v.lanes[i];
+      if (!lv.jp) continue;
+      const c = this.jpCount[i], key = `j${i}`;
+      const counting = now < c.until;
+      const sold = !counting && c.sold > 0 && now >= c.sold && now < c.sold + 1.6;
+      if (!counting && !sold) { L.jackpot(i, { x: 0, y: 0, text: '', visible: false }); keep(key, null); continue; }
+      const text = sold ? 'SOLD OUT' : `+${Math.max(0, Math.round(c.v))}`;
+      const sz = L.measure(sold ? 'sold' : 'jp', text);
+      const lc = this.r.project(laneCentre(i), 0, lv.jp.z);
+      const lw = Math.abs(this.r.project(laneCentre(i) + 3, 0, lv.jp.z).x - lc.x);
+      const y = (jr && i === plates.jpLane ? jr[3] : lc.y) + sz.h / 2 + 4;
+      const at = B.place(lc.x, y, sz.w, sz.h, { ...band(sz.h, top, gateTop), xs: [lc.x, lc.x + 0.8 * lw, lc.x - 0.8 * lw], prev: prev.get(key), pad: 4, maxShift: 140 });
+      keep(key, at);
+      L.jackpot(i, { x: at ? at.x : 0, y: at ? at.y : 0, text, visible: !!at, sold });
+    }
+
     // 1) wall HP: one pill per lane (the wall being dug; double walls show the next one after the first breaks),
     //    on the wall's face, slid below the jackpot plate when they would touch
     for (let i = 0; i < 4; i++) {
@@ -590,24 +611,6 @@ class Game {
         ?? { x: q.x, y: q.y + 17 };
       keep(key, at);
       L.lanePill(i, { x: at.x, y: at.y, value, visible: true, flash: now < this.flash[i], regen: lv.regen });
-    }
-
-    // 3) jackpot counter (0 -> total) and then a small SOLD OUT stamp, just below the jackpot plate
-    for (let i = 0; i < 4; i++) {
-      const lv = v.lanes[i];
-      if (!lv.jp) continue;
-      const c = this.jpCount[i], key = `j${i}`;
-      const counting = now < c.until;
-      const sold = !counting && c.sold > 0 && now >= c.sold && now < c.sold + 1.6;
-      if (!counting && !sold) { L.jackpot(i, { x: 0, y: 0, text: '', visible: false }); keep(key, null); continue; }
-      const text = sold ? 'SOLD OUT' : `+${Math.max(0, Math.round(c.v))}`;
-      const sz = L.measure(sold ? 'sold' : 'jp', text);
-      const lc = this.r.project(laneCentre(i), 0, lv.jp.z);
-      const lw = Math.abs(this.r.project(laneCentre(i) + 3, 0, lv.jp.z).x - lc.x);
-      const y = (jr && i === plates.jpLane ? jr[3] : lc.y) + sz.h / 2 + 4;
-      const at = B.place(lc.x, y, sz.w, sz.h, { ...band(sz.h, top, gateTop), xs: [lc.x, lc.x + 0.8 * lw, lc.x - 0.8 * lw], prev: prev.get(key), pad: 4, maxShift: 140 });
-      keep(key, at);
-      L.jackpot(i, { x: at ? at.x : 0, y: at ? at.y : 0, text, visible: !!at, sold });
     }
 
     // 4) chain label of the fed lane: beside the stream (next to the cannon, between the gate row and the cannon),
@@ -688,12 +691,13 @@ class Game {
     this.input.enabled = false;
     this.input.release();
     this.clearOnboarding();
+    this.ui.hud.show(false); // R2: the result card owns the page (the lose emblem sat on the horde counter)
     const id = this.opts.stageId;
     const idx = id - 1;
     let newHat = false, newBest = false;
     store.update((d) => {
       if (res.win && !this.opts.daily) {
-        const rec = store.recordStageResult(d, id, { win: true, stars: res.stars, time: +res.time.toFixed(1), score: Math.round(res.score) });
+        const rec = store.recordStageResult(d, id, { win: true, stars: res.stars, time: +res.time.toFixed(1), score: Math.round(res.score), bits: store.starBitsOf(res.starConds) });
         newBest = rec.newBestTime;
         newHat = rec.hatUnlocked >= 0;
       }
@@ -702,7 +706,7 @@ class Game {
     if (res.win) {
       const hasNext = !this.opts.daily && id < 5;
       this.ui.screens.win({
-        stageId: id, stars: res.stars, score: Math.round(res.score), time: res.time, newBest, newHat, hatIndex: idx,
+        stageId: id, stars: res.stars, starConds: res.starConds, score: Math.round(res.score), time: res.time, newBest, newHat, hatIndex: idx,
         teaser: id === 3 || id === 4, next: hasNext, daily: this.opts.daily ?? null,
         onStar: (n: 1 | 2 | 3) => this.audio.sfx('star_pop', { star: n }),
         onTick: () => this.audio.sfx('countup_tick'),
@@ -710,6 +714,7 @@ class Game {
           this.audio.unlock(); this.audio.sfx('upgrade_pick');
           if (hasNext) { this.prepare({ stageId: id + 1, picks: pick ? [pick] : [] }); this.begin(); } else this.showSelect();
         },
+        onRetry: () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.prepare(this.opts); this.begin(); },
         onSelect: () => { this.audio.unlock(); this.showSelect(); },
         onShare: this.opts.daily ? () => daily.share(this.opts.daily!, id, res.stars, Math.round(res.score)) : undefined,
       });

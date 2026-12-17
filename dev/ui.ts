@@ -178,8 +178,13 @@ switch (s) {
     const daily = q.get('daily') === '1';
     const stars = num('stars', 3);
     const cfg = dailyConfig();
+    // ?cond=1,0,1 = clear / noDamage / inPar of this run (default: the first N), par from the stage table
+    const cb = (q.get('cond') ?? '').split(',');
+    const time = num('time', 49.6);
+    const starConds = q.get('cond') ? { clear: cb[0] === '1', noDamage: cb[1] === '1', inPar: cb[2] === '1', par: stageInfo(st).par, time } : undefined;
+    if (q.get('hud') === '1') hudState();
     ui.screens.win({
-      stage: st, stars, score: num('score', 5234), time: num('time', 49.6),
+      stage: st, stars: starConds ? cb.filter((x) => x === '1').length : stars, starConds, score: num('score', 5234), time: num('time', 49.6),
       bestTime: num('bestTime', 47.5), newBest: q.get('best') === '1', newHat: num('hat', -1),
       picks: q.get('next') === '1' && !daily ? (['rapid', 'thick', 'frost'] as PickId[]) : null,
       daily, share: daily ? shareText(cfg, stars, num('score', 5234)) : null,
@@ -190,6 +195,7 @@ switch (s) {
   }
   case 'lose': {
     const lane = num('lane', 2);
+    if (q.get('hud') === '1') hudState(); // the controller hides the HUD on result screens; this shows what would sit behind
     ui.screens.lose({
       stage: stageId, leftPct: num('left', 12), breached: lane < 0 ? [0, 1, 2, 3] : [lane],
       onRetry: () => rec('retry'), onSelect: () => rec('select'),
