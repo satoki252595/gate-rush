@@ -103,8 +103,9 @@ for (const size of sizes) {
     if (k === 'pop+0.4' || k === 'pop+1.6' || k === 'pop+2.5') await shot(`B-fever-${k.replace('+', '')}`);
   }
   // three gates paying at once (in FEVER every open gate pays): sample more frames
-  for (let i = 0; i < 8; i++) {
-    await sleep(180);
+  // (sample the whole FEVER until a frame with all three gates paying is seen: 30 frames, 150 ms apart)
+  for (let i = 0; i < 30; i++) {
+    await sleep(150);
     const o = await page.evaluate(TEXTBOXES);
     const pops = o.boxes.filter((t) => t.startsWith('+')).length;
     rec.overlap.push({ at: `fever-sample-${i}`, n: o.n, pops, hits: o.hits });

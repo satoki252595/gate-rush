@@ -122,6 +122,17 @@
   .st .t{flex:1;font-size:19px;font-weight:900;line-height:1.2}
   .st .t small{display:block;font-size:16px;font-weight:700;color:#4A5A86}
   .st .s{flex:none;font-size:20px;letter-spacing:1px;color:#C9D2E6}
+  /* short pages (375x549): six cards (practice + 5 stages) and the back button must fit; text stays >= 16 px */
+  @media (max-height: 620px){
+    #scr-select{gap:8px;padding:10px 16px}
+    #scr-select h2{font-size:22px !important}
+    .stages{gap:6px}
+    .st{padding:4px 12px;gap:10px;box-shadow:0 3px 0 #14234B}
+    .st .n{width:36px;height:36px;font-size:20px}
+    .st .t{font-size:17px;line-height:1.1}
+    .st .t small{font-size:16px}
+    #b-back{min-height:44px}
+  }
   .st .s .on{color:#F5B400;-webkit-text-stroke:1px #8A4B00}
   .st.lock{opacity:.5;cursor:default}
   .st.practice .n{background:#F5B400;font-size:21px}
