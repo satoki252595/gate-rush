@@ -788,9 +788,11 @@ class Game {
         const s = g.ses?.s;
         if (!s) return null;
         return {
-          t: s.t, p: s.p, fr: s.fr, vr: s.vr, digMul: s.digMul, meter: s.meter, meterCap: s.meterCap, hearts: s.hearts,
+          t: s.t, stageId: s.stageId, p: s.p, fr: s.fr, vr: s.vr, digMul: s.digMul, meter: s.meter, meterCap: s.meterCap, hearts: s.hearts, hearts0: s.hearts0,
+          // R2 M3: the lane tempo the lane clock shows (tbOf reads tmShow) and the actual one
+          tmShow: [...s.tmShow], tmAct: [...s.tmAct], tmNext: s.tmNext,
           fever: { active: s.fever.active, t: s.fever.t }, cannon: { ...s.cannon }, over: s.over, win: s.win,
-          lanes: s.lanes.map((L) => ({ m: L.m, m0: L.m0, f: L.f, cleared: L.cleared, walls: L.walls.map((w) => ({ ...w })), jp: L.jp ? { ...L.jp } : null })),
+          lanes: s.lanes.map((L) => ({ m: L.m, m0: L.m0, f: L.f, cleared: L.cleared, rally: L.rally ?? 0, walls: L.walls.map((w) => ({ ...w })), jp: L.jp ? { ...L.jp } : null })),
           target: g.input.targetX, travel: travelPerU(g.sol), mode: g.mode,
         };
       },
