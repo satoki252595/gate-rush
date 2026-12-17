@@ -99,8 +99,8 @@ describe('sim3 rules', () => {
   });
   it('overrun (front below the gate row) doubles every gate time', () => {
     const mk = (f) => { const s = createStage(1, 21, quiet(1)); s.f = f; s.q[1] = 36; s.qg[1] = new Array(36).fill(0); return s; };
-    const a = mk(0.6), b = mk(0.25);
-    for (let i = 0; i < 30; i++) { step(a, { touch: false, x: 0 }); b.f = 0.25; step(b, { touch: false, x: 0 }); }
+    const a = mk(0.6), b = mk(0.2);
+    for (let i = 0; i < 30; i++) { a.f = 0.6; step(a, { touch: false, x: 0 }); b.f = 0.2; step(b, { touch: false, x: 0 }); }
     expect(36 - a.q[1]).toBe(15); // 1 s at 15 per s (5/s x3)
     expect(36 - b.q[1]).toBe(7); // doubled tau (7.5 per s)
   });

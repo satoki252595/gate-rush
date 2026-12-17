@@ -20,13 +20,21 @@ function mulberry(a) {
   };
 }
 
-export const HUMAN = { react: 0.35, lag: 0.2, slip: 0.25, slipDur: 0.5, lift: 0, dec: [0.4, 0.6] };
+export const HUMAN = { react: 0.35, lag: 0.2, slip: 0.25, slipDur: 0.5, lift: 0, dec: [0.4, 0.6], popDelay: 0 };
 
 // The plan a player learns (fixed rules, the same on every stage unless a run passes another plan): dig x99 at once;
 // from 20 s dig x999 while the red line is above 0.35; answer every horn; go to the golden gate when it burns or is
 // about to (after horns); pop FEVER when full at the x999 plug (else the x99 plug, else where you are); otherwise keep
 // the x999 and x99 rings topped and put the rest into x20.
 export const HUMAN_PLAN = { ...DEFAULT, feeder: 'topup', digOrder: [0, 2], digAt: { 0: 0, 2: 20 }, digMinF: 0.35, x999: 'stream', defend: 'always', defDelay: 0, pop: 'full', popAim: 'plug', digGuard: 2, glow: 'idle', glowLead: 1.7 };
+
+// The newcomer (P1d): fires into the centre for the first 12 s, then digs the nearest plug (the left one: it is the one
+// it tries, and it never sets out to dig the long right plug by hand), keeps the gates it has open fed, answers a squad
+// standing in a gate, never reads the glow, and discovers the FEVER flick only once the meter has been full for 4 s
+// (then pops where it is, so x999 opens only if that pop happens to land in its corridor). 25% slips, 0.8 s reaction.
+export const NEWCOMER_PLAN = { ...DEFAULT, feeder: 'topup', digOrder: [0], digAt: { 0: 12 }, digMinF: 0, x999: 'never', defend: 'always', defDelay: 0, pop: 'full', popAim: 'here', digGuard: 2, glow: 'ignore' };
+export const NEWCOMER = { react: 0.8, slip: 0.25, popDelay: 4, plan: NEWCOMER_PLAN, name: 'newcomer' };
+export const newcomer = (seed) => human({ ...NEWCOMER, seed });
 
 export function human(opts = {}) {
   const o = { ...HUMAN, ...opts };
@@ -35,7 +43,7 @@ export function human(opts = {}) {
   const lagQ = [];
   const plan = { ...DEFAULT, ...(o.plan || HUMAN_PLAN) };
   const bm = { c: 1, mode: 0, until: 0, rot: 0 };
-  let next = 0, target = { c: 1, pop: false }, slipUntil = -1, slipKind = null;
+  let next = 0, target = { c: 1, pop: false }, slipUntil = -1, slipKind = null, fullSince = -1;
   const reactT = Math.round(o.react * 30), lagT = Math.round(o.lag * 30);
   return {
     name: o.name || `human-${o.react}-${o.slip}`,
@@ -43,15 +51,18 @@ export function human(opts = {}) {
       hist.push(cloneLight(s));
       if (hist.length > reactT + 1) hist.shift();
       const view = hist[0];
+      // FEVER discovery (popDelay): the human only knows to pop once the meter has been full for popDelay s
+      if (meterFull(view)) { if (fullSince < 0) fullSince = view.t; } else fullSince = -1;
+      const popKnown = fullSince >= 0 && view.t - fullSince >= o.popDelay;
       if (s.t >= next) {
         next = s.t + o.dec[0] + (o.dec[1] - o.dec[0]) * r();
         if (r() < o.slip) {
           slipUntil = s.t + o.slipDur;
           slipKind = r() < o.lift ? { lift: true } : { c: Math.floor(r() * 3) };
         } else {
-          const inp = brainAct(view, bm, plan);
+          const inp = popKnown ? brainAct(view, bm, plan) : brainAct(view, bm, { ...plan, pop: 'never' });
           const c = corridorOf(inp.x);
-          target = { c: c >= 0 ? c : target.c, pop: !!inp.pop || (meterFull(view) && plan.pop === 'full' && !plan.banPop) };
+          target = { c: c >= 0 ? c : target.c, pop: popKnown && (!!inp.pop || (meterFull(view) && plan.pop === 'full' && !plan.banPop)) };
         }
       }
       let cmd;

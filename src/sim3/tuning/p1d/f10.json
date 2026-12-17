@@ -1,0 +1,150 @@
+[
+ {
+  "label": "ev10-14 fr1",
+  "K": {
+   "FRONT_MODE": "diff",
+   "OVERRUN": 0.25,
+   "FRONT_FALL_MAX": 0.03,
+   "RED_CAP_D": 0.3,
+   "F0": 0.6428,
+   "FRONT_UP": 0.0261,
+   "FRONT_DOWN": 0.0141,
+   "FRONT_KILL": 0.3728,
+   "RED_RAMP": 15,
+   "RED_RAMP0": 0.2626,
+   "SQ_BLEED": 0.0021
+  },
+  "fr": 1,
+  "P": {
+   "2": {
+    "R0": 27000,
+    "sortie": {
+     "first": [
+      12,
+      15
+     ],
+     "every": [
+      10,
+      14
+     ],
+     "squad": [
+      20,
+      36
+     ],
+     "warn": 3
+    }
+   }
+  }
+ },
+ {
+  "label": "ev10-14 fr1.15",
+  "K": {
+   "FRONT_MODE": "diff",
+   "OVERRUN": 0.25,
+   "FRONT_FALL_MAX": 0.03,
+   "RED_CAP_D": 0.3,
+   "F0": 0.6428,
+   "FRONT_UP": 0.0261,
+   "FRONT_DOWN": 0.0141,
+   "FRONT_KILL": 0.3728,
+   "RED_RAMP": 15,
+   "RED_RAMP0": 0.2626,
+   "SQ_BLEED": 0.0021
+  },
+  "fr": 1.15,
+  "P": {
+   "2": {
+    "R0": 27000,
+    "sortie": {
+     "first": [
+      12,
+      15
+     ],
+     "every": [
+      10,
+      14
+     ],
+     "squad": [
+      20,
+      36
+     ],
+     "warn": 3
+    }
+   }
+  }
+ },
+ {
+  "label": "ev8-12 fr1.05",
+  "K": {
+   "FRONT_MODE": "diff",
+   "OVERRUN": 0.25,
+   "FRONT_FALL_MAX": 0.03,
+   "RED_CAP_D": 0.3,
+   "F0": 0.6428,
+   "FRONT_UP": 0.0261,
+   "FRONT_DOWN": 0.0141,
+   "FRONT_KILL": 0.3728,
+   "RED_RAMP": 15,
+   "RED_RAMP0": 0.2626,
+   "SQ_BLEED": 0.0021
+  },
+  "fr": 1.05,
+  "P": {
+   "2": {
+    "R0": 27000,
+    "sortie": {
+     "first": [
+      12,
+      15
+     ],
+     "every": [
+      8,
+      12
+     ],
+     "squad": [
+      20,
+      36
+     ],
+     "warn": 3
+    }
+   }
+  }
+ },
+ {
+  "label": "ev12-16 fr1.1",
+  "K": {
+   "FRONT_MODE": "diff",
+   "OVERRUN": 0.25,
+   "FRONT_FALL_MAX": 0.03,
+   "RED_CAP_D": 0.3,
+   "F0": 0.6428,
+   "FRONT_UP": 0.0261,
+   "FRONT_DOWN": 0.0141,
+   "FRONT_KILL": 0.3728,
+   "RED_RAMP": 15,
+   "RED_RAMP0": 0.2626,
+   "SQ_BLEED": 0.0021
+  },
+  "fr": 1.1,
+  "P": {
+   "2": {
+    "R0": 27000,
+    "sortie": {
+     "first": [
+      12,
+      15
+     ],
+     "every": [
+      12,
+      16
+     ],
+     "squad": [
+      20,
+      36
+     ],
+     "warn": 3
+    }
+   }
+  }
+ }
+]

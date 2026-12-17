@@ -28,7 +28,19 @@ export const K0 = {
   S: 6, S_FEVER: 9,      // stream bodies per s (x SCALE: 18 / 27)
   FLIGHT: 18,            // ticks (0.6 s) from the cannon to the gate row
   kb: 0.2, kr: 0.3, Fr: 180, F_MOUTH: 90, F_ARMY: 0.15, MOUTH_WIN: 120, // Fr, F_MOUTH x SCALE; MOUTH_WIN = 4 s
-  FRONT_V: 0.014, F0: 0.5, OVERRUN: 0.30, SQ_BLEED: 0.0003, // SQ_BLEED / SCALE (per member)
+  // The front f (0 our fort .. 1 castle wall; f < OVERRUN = the red edge is below the gate row; f <= 0 = loss). P1d model:
+  //   pressure x: FRONT_MODE 'diff' = (Kb - Kr) / (kr * Fr), the kill-rate gap against the red's full kill rate (x >= -1,
+  //     capped at +1); 'ratio' (P1c) = (Kb - Kr) / (Kb + Kr). The line moves FRONT_UP * x when blue wins, FRONT_DOWN * x
+  //     when red wins; each red destroyed pushes it FRONT_KILL / (reds at start) toward the castle; standing squads bleed
+  //     it (SQ_BLEED per member); it never falls faster than FRONT_FALL_MAX per s; it cannot pass the reds still standing
+  //     (f <= 1 - RED_CAP_D * (reds left / reds at start)^RED_CAP_G), so it reaches the wall as the last red falls.
+  //   The red frontage grows from RED_RAMP0 to full over RED_RAMP s (the horde pours out of the door).
+  //   P1c values: ratio mode, UP = DOWN = 0.014, F0 0.5, OVERRUN 0.30, SQ_BLEED 0.0003, no kill push, ramp or caps.
+  FRONT_MODE: 'diff', FRONT_UP: 0.026, FRONT_DOWN: 0.014, FRONT_KILL: 0.37, F0: 0.64, OVERRUN: 0.25,
+  SQ_BLEED: 0.0021,      // per member per s (/ SCALE)
+  FRONT_FALL_MAX: 0.03, RED_CAP_D: 0.3, RED_CAP_G: 0.5, RED_RAMP: 15, RED_RAMP0: 0.26,
+  CASTLE_EASE: 0,        // optional: slows the last stretch before the wall (unused: the red cap does it)
+  REIN_STOP: 0.03,       // the castle stops sending reinforcements once its normal courtyard reds fall below this share
   SEIZE: 270,            // ticks a squad may be LEFT standing before the gate is seized (9 s)
   SEIZE_MUL: 2,          // clearing a seized gate costs this many bodies per squad member
   SEIZE_GRACE: 30,       // ticks after a stream hit during which the seize clock does not run
@@ -85,7 +97,7 @@ export function createStage(stageId, seed, opts = {}) {
     rs: seed | 0, gs: ((seed | 0) ^ 0x9e3779b9) | 0,
     tick: 0, t: 0, over: false, win: false, reason: null,
     A: 0, Rn: R0 - guard, Rg: guard, guardShown: false,
-    accB: 0, accR: 0, accRho: 0, f: K.F0,
+    accB: 0, accR: 0, accRho: 0, f: K.F0, reinOn: true,
     cx: CX[1], tx: CX[1], fireAcc: 0, inX: CX[1], restT: 0,
     flT: [], flC: [], // in-flight stream bodies: FIFO (constant flight time) of [arrive tick, corridor]
     type: [0, 1, 2],
@@ -108,6 +120,7 @@ export function createStage(stageId, seed, opts = {}) {
       gateIn: [0, 0, 0], gateOut: [0, 0, 0],
       sorties: 0, seized: 0, sortieLog: [], pops: 0, popT: [], popAim: [],
       peakA: 0, minF: K.F0, overrunTicks: 0, R0: 0, arr: 0, goldArr: 0, glows: 0, glowOn: 0,
+      fTrace: [], fAt30: null, fAt60: null,
     },
   };
   for (let c = 0; c < 3; c++) {
@@ -128,7 +141,7 @@ export function createStage(stageId, seed, opts = {}) {
     s.glNT = s.glLo + Math.floor(grnd(s) * (s.glHi - s.glLo + 1));
     s.glNC = glowPick(s, -1);
   }
-  s.st.R0 = redTotal(s);
+  s.st.R0 = redTotal(s); s.Rn0 = s.Rn; s.R0E = s.st.R0;
   return s;
 }
 
@@ -331,7 +344,10 @@ export function step(s, inp) {
     } else if (s.prog[c] < thr) s.prog[c] = Math.min(thr, s.prog[c] + rate);
   }
 
-  // 8. field: blue kills kb*min(A,Fb)*G, red kills kr*min(Rc,Fr); the front moves with the balance
+  // 8. reinforcements from the castle door (first rhoT s), until the courtyard is nearly empty: then the castle stops,
+  //    so a strong run is not held to the clock (P1d); field: blue kills kb*min(A,Fb)*G, red kills kr*min(Rc,Fr)
+  if (s.reinOn && (s.t > p.rhoT || s.rhoE <= 0 || s.Rn < K.REIN_STOP * s.Rn0)) s.reinOn = false;
+  if (s.reinOn) { s.accRho += s.rhoE / HZ; if (s.accRho >= 1) { const n = Math.floor(s.accRho); s.accRho -= n; s.Rn += n; } }
   const m = mouths(s);
   const Rc = s.Rn + s.Rg;
   let G = 1;
@@ -339,15 +355,28 @@ export function step(s, inp) {
   if (s.Rn === 0 && s.Rg > 0 && !s.guardShown) { s.guardShown = true; ev(s, { type: 'guard', n: s.Rg }); }
   const Fb = (s.FMOUTH * m + K.F_ARMY * s.A) * (fever ? K.FEVER_FB : 1);
   const Kb = K.kb * Math.min(s.A, Fb) * G;
-  const Kr = Rc > 0 ? (p.kr ?? K.kr) * Math.min(Rc, s.FrE) : 0;
+  const ramp = K.RED_RAMP > 0 ? Math.min(1, K.RED_RAMP0 + ((1 - K.RED_RAMP0) * s.t) / K.RED_RAMP) : 1;
+  const Kr = Rc > 0 ? (p.kr ?? K.kr) * Math.min(Rc, s.FrE * ramp) : 0;
   s.accB += Kb / HZ;
-  if (s.accB >= 1) { const n = Math.floor(s.accB); s.accB -= n; s.st.kField += killReds(s, n); }
+  let killedNow = 0;
+  if (s.accB >= 1) { const n = Math.floor(s.accB); s.accB -= n; killedNow = killReds(s, n); s.st.kField += killedNow; }
   s.accR += Kr / HZ;
   if (s.accR >= 1) { const n = Math.floor(s.accR); s.accR -= n; s.A = Math.max(0, s.A - n); }
-  if (Kb + Kr > 0) s.f += (K.FRONT_V * (Kb - Kr)) / (Kb + Kr) / HZ;
+  const f0 = s.f;
+  if (Kb + Kr > 0) {
+    const x = K.FRONT_MODE === 'diff' ? Math.min(1, (Kb - Kr) / ((p.kr ?? K.kr) * s.FrE)) : (Kb - Kr) / (Kb + Kr);
+    let v = x >= 0 ? K.FRONT_UP * x : K.FRONT_DOWN * x;
+    if (x > 0 && K.CASTLE_EASE > 0 && 1 - s.f < K.CASTLE_EASE) v *= Math.max(0, 1 - s.f) / K.CASTLE_EASE;
+    s.f += v / HZ;
+  }
+  if (K.FRONT_KILL && killedNow > 0) s.f += (K.FRONT_KILL * killedNow) / s.R0E; // the courtyard empties: the edge recedes
   s.f -= (s.BLEED * sqMembers) / HZ;
+  if (K.FRONT_FALL_MAX > 0 && s.f < f0 - K.FRONT_FALL_MAX / HZ) s.f = f0 - K.FRONT_FALL_MAX / HZ;
+  if (K.RED_CAP_D > 0) { // no advance past the cap (a line already above it, e.g. after reinforcements, may only fall)
+    const cap = 1 - K.RED_CAP_D * Math.pow(Math.max(0, redTotal(s)) / s.R0E, K.RED_CAP_G);
+    if (s.f > cap) s.f = f0 <= cap ? cap : Math.min(s.f, f0);
+  }
   if (s.f > 1) s.f = 1;
-  if (s.t <= p.rhoT && s.rhoE > 0) { s.accRho += s.rhoE / HZ; if (s.accRho >= 1) { const n = Math.floor(s.accRho); s.accRho -= n; s.Rn += n; } }
   const overNow = s.f < K.OVERRUN;
   if (overNow !== overrun) ev(s, { type: 'overrun', on: overNow });
 
@@ -363,6 +392,9 @@ export function step(s, inp) {
   if (s.A > st.peakA) st.peakA = s.A;
   if (s.f < st.minF) st.minF = s.f;
   if (overNow) st.overrunTicks++;
+  if (tick % 15 === 0) st.fTrace.push(Math.round(s.f * 1000) / 1000); // 2 Hz telemetry of the front
+  if (tick === 30 * HZ) st.fAt30 = s.f;
+  if (tick === 60 * HZ) st.fAt60 = s.f;
   if (redTotal(s) <= 0) { s.over = true; s.win = true; s.reason = 'clear'; ev(s, { type: 'win' }); }
   else if (s.f <= 0) { s.f = 0; s.over = true; s.win = false; s.reason = 'front'; ev(s, { type: 'loss', reason: 'front', margin: redTotal(s) }); }
   else if (s.t >= K.HARD_END) { s.over = true; s.win = false; s.reason = 'timeout'; ev(s, { type: 'loss', reason: 'timeout', margin: redTotal(s) }); }
@@ -401,6 +433,10 @@ export function result(s) {
   return {
     win: s.win, reason: s.reason, time: s.t, stars, starConds, margin: s.win ? 0 : redTotal(s),
     A: s.A, peakA: st.peakA, redLeft: redTotal(s), f: s.f, minF: st.minF, overrunT: st.overrunTicks / HZ,
+    // front telemetry (P1d): share of the run with the red edge below the gate row, the front at 30 s / 60 s (null if the
+    // run ended before) and at the end, and a 2 Hz trace of f
+    frontBelowShare: s.tick > 0 ? st.overrunTicks / s.tick : 0, frontAt30: st.fAt30, frontAt60: st.fAt60, frontEnd: s.f,
+    frontTrace: st.fTrace.slice(), redStart: st.R0,
     first: { x20: f3(st.firstEmit[1]), x99: f3(st.firstEmit[0]), x999: f3(st.firstEmit[2]) },
     plugOpen: st.plugOpen.map(f3), plugBlast: st.plugBlast.slice(),
     kills, gateShare: kills > 0 ? st.kField / kills : 0,
@@ -439,7 +475,7 @@ export function view(s) {
     red: { courtyard: s.Rn, guard: s.Rg, squads: members(s, 0) + members(s, 1) + members(s, 2), total: redTotal(s), guardRevealed: s.guardShown, start: st.R0 },
     front: { f, overrun: f < OV, edge },
     fever: { meter: Math.min(1, meterSum(s) / s.FILL), ready: meterFull(s), active: s.feverT > 0, leftS: s.feverT / HZ, blast: s.feverBlast },
-    reinforcements: { active: s.t <= s.p.rhoT && s.rhoE > 0, perS: s.rhoE, leftS: Math.max(0, s.p.rhoT - s.t) },
+    reinforcements: { active: s.reinOn, perS: s.reinOn ? s.rhoE : 0, leftS: s.reinOn ? Math.max(0, s.p.rhoT - s.t) : 0 },
     stars: { noSeize: st.seized === 0, goldShare: st.arr > 0 ? st.goldArr / st.arr : 0, goldStar: s.p.goldStar ?? 0.6 },
     inFlight: s.flC.length,
     result: s.over ? result(s) : null,
@@ -478,7 +514,7 @@ export function cloneState(s) {
     st: {
       ...s.st, firstEmit: s.st.firstEmit.slice(), plugOpen: s.st.plugOpen.slice(), plugBlast: s.st.plugBlast.slice(),
       dug: s.st.dug.slice(), gateIn: s.st.gateIn.slice(), gateOut: s.st.gateOut.slice(),
-      sortieLog: s.st.sortieLog.slice(), popT: s.st.popT.slice(), popAim: s.st.popAim.slice(),
+      sortieLog: s.st.sortieLog.slice(), popT: s.st.popT.slice(), popAim: s.st.popAim.slice(), fTrace: s.st.fTrace.slice(),
     },
   };
 }
@@ -493,4 +529,5 @@ const ROLL_ST = {
   shots: 0, plinks: 0, bounced: 0, dug: [0, 0, 0], defended: 0, gateIn: [0, 0, 0], gateOut: [0, 0, 0],
   sorties: 0, seized: 0, sortieLog: { push() {} }, pops: 0, popT: { push() {} }, popAim: { push() {} },
   peakA: 0, minF: 0, overrunTicks: 0, R0: 0, arr: 0, goldArr: 0, glows: 0, glowOn: 0,
+  fTrace: { push() {} }, fAt30: null, fAt60: null,
 };

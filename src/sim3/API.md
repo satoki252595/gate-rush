@@ -54,12 +54,13 @@ if (s.over) { const r = result(s); }   // section 5
   } ],
   blue,                                         // the blue army A, exact
   red: { courtyard, guard, squads, total, guardRevealed, start },
-  front: { f /* 0 our fort .. 1 castle wall */, overrun /* f < 0.30: gates run at half speed */,
+  front: { f /* 0 our fort .. 1 castle wall */, overrun /* f < K.OVERRUN (0.25 since P1d): gates at half speed */,
            edge: { zone: 'courtyard' | 'gateRow' | 'corridor', depth } },
            // courtyard: depth 0 at the gate row .. 1 at the castle wall; gateRow: the red edge on the arches;
            // corridor: depth 0 at the gate row .. 1 at our fort (loss)
   fever: { meter /* 0..1 */, ready, active, leftS, blast /* corridor blasted by the active FEVER, -1 none */ },
-  reinforcements: { active, perS, leftS },       // reds per s from the castle door, for the first 60 s
+  reinforcements: { active, perS, leftS },       // reds per s from the castle door, for the first 60 s; since P1d the
+                                                 // castle stops early (active false) once its courtyard is nearly empty
   stars: { noSeize, goldShare, goldStar },       // live: no gate seized so far; share of landed bodies that were gold
   inFlight,                                      // stream bodies in the air (draw the stream)
   result,                                        // null until over, then result(s)
@@ -95,12 +96,19 @@ if (s.over) { const r = result(s); }   // section 5
 ```js
 { win, reason /* 'clear' | 'front' | 'timeout' */, time, margin /* reds left, 0 on a win */,
   stars /* 0..3 */, starConds: { clear, noSeize, goldRush, goldShare, goldStar, seized },
-  A, peakA, first: { x20, x99, x999 } /* s of the first pass */, plugOpen, plugBlast, kills, ... }
+  A, peakA, first: { x20, x99, x999 } /* s of the first pass */, plugOpen, plugBlast, kills,
+  // front telemetry (P1d, added): share of the run with the red edge below the gate row, the front at 30 s and 60 s
+  // (null if the run ended before), at the end, a 2 Hz trace of f, and the red total at the start
+  frontBelowShare, frontAt30, frontAt60, frontEnd, frontTrace, redStart, ... }
 ```
 Stars (RULES-v2 2.1): 1 = clear; 2 = no gate seized; 3 = "gold rush": at least `goldStar` (0.60) of the landed bodies
 were gold. Par time is not a star any more.
 
-## 6. Units and scale
+## 6. The gate row on the field
+The red edge is at the gate row when  equals  (read it from the state: ; 0.25 since
+P1d, 0.30 before). Draw f in [OVERRUN, 1] across the courtyard and f in [0, OVERRUN] down the corridors.
+
+## 7. Units and scale
 Counts are bodies, exact integers (blue, reds, queues, plugs, squads). The stream is 18 bodies / s; every body count
 is 3x the P1 6-bodies/s game (`K0.SCALE`), so per-second dynamics match P1. Stage data in `stages.js` is written in
 P1 units and multiplied at `createStage` (do not read `STAGES` for counts; read `view()`).

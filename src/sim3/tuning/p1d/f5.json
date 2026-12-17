@@ -1,0 +1,162 @@
+[
+ {
+  "label": "ramp11/0.4 ov0.3 fr0.85",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 11,
+   "RED_RAMP0": 0.4,
+   "OVERRUN": 0.3
+  },
+  "fr": 0.85,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ },
+ {
+  "label": "ramp11/0.4 ov0.3 fr0.95",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 11,
+   "RED_RAMP0": 0.4,
+   "OVERRUN": 0.3
+  },
+  "fr": 0.95,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ },
+ {
+  "label": "ramp25/0.3 ov0.3 fr0.85",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 25,
+   "RED_RAMP0": 0.3,
+   "OVERRUN": 0.3
+  },
+  "fr": 0.85,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ },
+ {
+  "label": "ramp25/0.3 ov0.3 fr0.95",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 25,
+   "RED_RAMP0": 0.3,
+   "OVERRUN": 0.3
+  },
+  "fr": 0.95,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ },
+ {
+  "label": "ramp30/0.3 ov0.25 fr0.85",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 30,
+   "RED_RAMP0": 0.3,
+   "OVERRUN": 0.25
+  },
+  "fr": 0.85,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ },
+ {
+  "label": "ramp30/0.3 ov0.25 fr0.95",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 30,
+   "RED_RAMP0": 0.3,
+   "OVERRUN": 0.25
+  },
+  "fr": 0.95,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ },
+ {
+  "label": "ramp35/0.25 ov0.25 fr0.85",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 35,
+   "RED_RAMP0": 0.25,
+   "OVERRUN": 0.25
+  },
+  "fr": 0.85,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ },
+ {
+  "label": "ramp35/0.25 ov0.25 fr0.95",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.63,
+   "FRONT_UP": 0.027,
+   "FRONT_DOWN": 0.022,
+   "FRONT_KILL": 0.39,
+   "SQ_BLEED": 0.0009,
+   "RED_RAMP": 35,
+   "RED_RAMP0": 0.25,
+   "OVERRUN": 0.25
+  },
+  "fr": 0.95,
+  "P": {
+   "1": {
+    "R0": 22620
+   }
+  }
+ }
+]

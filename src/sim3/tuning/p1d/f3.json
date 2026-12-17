@@ -1,0 +1,46 @@
+[
+ {
+  "label": "up.035 dn0.012 Fr x1",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.035,
+   "FRONT_DOWN": 0.012,
+   "FRONT_KILL": 0,
+   "CASTLE_EASE": 0.2
+  },
+  "fr": 1
+ },
+ {
+  "label": "up.035 dn0.012 Fr x1.2",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.035,
+   "FRONT_DOWN": 0.012,
+   "FRONT_KILL": 0,
+   "CASTLE_EASE": 0.2
+  },
+  "fr": 1.2
+ },
+ {
+  "label": "up.035 dn0.016 Fr x1",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.035,
+   "FRONT_DOWN": 0.016,
+   "FRONT_KILL": 0,
+   "CASTLE_EASE": 0.2
+  },
+  "fr": 1
+ },
+ {
+  "label": "up.035 dn0.016 Fr x1.2",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.035,
+   "FRONT_DOWN": 0.016,
+   "FRONT_KILL": 0,
+   "CASTLE_EASE": 0.2
+  },
+  "fr": 1.2
+ }
+]

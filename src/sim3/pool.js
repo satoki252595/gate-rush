@@ -12,7 +12,7 @@ import { atkFactory } from './attack.js';
 const compact = (r) => ({
   win: r.win, reason: r.reason, time: r.time, stars: r.stars, noSeize: r.starConds.noSeize, inPar: r.starConds.inPar,
   A: r.A, peakA: r.peakA, redLeft: r.redLeft, minF: r.minF, overrunT: r.overrunT, first: r.first, plugOpen: r.plugOpen, plugBlast: r.plugBlast,
-  goldShare: r.goldShare, glows: r.glows, margin: r.margin, gateShare: r.gateShare, kField: r.kField, kStream: r.kStream, kFever: r.kFever, kStomp: r.kStomp,
+  goldShare: r.goldShare, glows: r.glows, margin: r.margin, frontBelowShare: r.frontBelowShare, frontAt30: r.frontAt30, frontAt60: r.frontAt60, frontEnd: r.frontEnd, frontTrace: r.frontTrace, redStart: r.redStart, gateShare: r.gateShare, kField: r.kField, kStream: r.kStream, kFever: r.kFever, kStomp: r.kStomp,
   sorties: r.sorties, seized: r.seized, pops: r.pops, popT: r.popT, popAim: r.popAim, gateIn: r.gateIn, gateOut: r.gateOut,
   shots: r.shots, plinks: r.plinks, bounced: r.bounced, hash: r.hash, bot: r.bot,
 });
