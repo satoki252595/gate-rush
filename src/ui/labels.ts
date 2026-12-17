@@ -414,7 +414,8 @@ export function createLabels(root: HTMLElement): LabelsApi {
       if (sold !== j.sold) {
         j.sold = sold;
         j.el.classList.toggle('is-sold', sold);
-        if (sold) anim(j.inn, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+        // grow in from below 1x: an overshoot would push the stamp outside its reserved slot onto the jackpot plate
+        if (sold) anim(j.inn, [{ transform: 'scale(0.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 180, easing: 'ease-out' });
       }
       if (o.text === j.text) return;
       j.text = o.text;

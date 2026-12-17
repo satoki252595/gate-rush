@@ -254,11 +254,12 @@ async function main() {
     await A.goto(URL_, { waitUntil: 'load' });
     await B.goto(URL_, { waitUntil: 'load' });
     await waitFor(async () => (await state(A)).mode === 'title' && (await state(B)).mode === 'title', 8000);
-    await A.evaluate(() => { window.__marker = 'A-before-update'; window.__dbg.startStage(1); });
+    // stage 2: stage 1 waits for the first touch since R1, so its clock would not advance in this headless check
+    await A.evaluate(() => { window.__marker = 'A-before-update'; window.__dbg.startStage(2); });
     await B.evaluate(() => { window.__marker = 'B-before-update'; });
     await sleep(1500);
     const sA0 = await state(A);
-    check('v2b setup: A is playing stage 1 (v2, mode play)', sA0.mode === 'play' && sA0.meta === 'v2' && sA0.t > 0, { mode: sA0.mode, t: sA0.t, meta: sA0.meta });
+    check('v2b setup: A is playing stage 2 (v2, mode play)', sA0.mode === 'play' && sA0.meta === 'v2' && sA0.t > 0, { mode: sA0.mode, t: sA0.t, meta: sA0.meta });
     check('v2b setup: B is on the title (v2)', (await state(B)).mode === 'title');
     note('swap -> v2b: ' + (await swap('v2b')).trim());
     await A.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => { r.update().catch(() => {}); }));
