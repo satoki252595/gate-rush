@@ -189,3 +189,17 @@ R0 26500 sorties first 13-16 s squad 27-43; goldStar 0.31 on all (`starcal-1.txt
 ## Final table (`npm run sim3:ci`, 300 seeds, 954 s): 41 PASS, 16 FAIL (`last-ci-output.txt`)
 Glow, best against best (`glowfair.js`, `tuning/p1d/glowfair.txt`): 16 / 20 / 20 points (the CI line, fixed reading plan vs
 searched ignoring plan: 9 / 7 / 14). See REPORT-d.md for the trade-off and the compromise.
+
+# P1e - the practice stage 0 (`practice.js`, outputs in `tuning/p1e/`)
+Tool: `practice.js` (stage 0 lines on fresh seeds 1000..; `--config` takes a list of stage-0 overrides). Stages 1-3 untouched.
+- Draft (R0 9000, Fr 330, FRONT_DOWN 0.008): far too easy (human wins in 26 s, hold-x20 in 53 s, the line still 11-15 s).
+- `g1` (Fr 330-430 x R0 14000-23000): R0 sets the clock for everyone; hold-x20 needs R0 >= ~20000 to take 80 s, which
+  pushes the newcomer toward 65 s. The human's line sits still 13-15 s.
+- `g2` (F0, FRONT_DOWN, FRONT_UP): no help. The human's line rides the red cap (it cannot pass the reds still standing)
+  and the cap creeps while the reds die slowly; in the opening blue and red are even, so the pressure is ~0.
+- `g3` / `g4` (Fr 430-850): a strong red frontage fixes both. The horde presses first (the newcomer's x20-only opening
+  dips to ~0.4 by 30 s), x99 pushes back, and x20 alone can no longer feed the field (hold-x20 loses late or wins after
+  100 s). Fr 850 starts to cost the newcomer games. Fr 760 / 790 / 820 with R0 13000 pass every line at 300 seeds
+  (`c2.txt`); `c1.txt` is the same with FRONT_DOWN left at the draft 0.008 (fails "still").
+- Committed (eb0d94b): R0 13000, rho 6 for 40 s, Fr 790, plugs 18 / 0 / 48, sorties first 25-30 s every 14-18 s squad
+  8-12 warn 6 s max 2, glow len 4, K FEVER_FILL 3000, F0 0.6, FRONT_FALL_MAX 0.013 (FRONT_DOWN default 0.014).

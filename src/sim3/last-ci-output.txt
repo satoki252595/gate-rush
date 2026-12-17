@@ -91,7 +91,7 @@ INFO  S1 gold-rush star share of wins, planner / human 25%: 69% / 15%
 INFO  S1 planner: s between changes of what it does / of mode (median): 1.7 / 3.6
 INFO  S1 first x20 / x99 / x999 (median s): planner; human 25%: 6.9 / 7.2 / 24.6; 2.6 / 8.1 / 37.4
 INFO  S1 final army (median of wins): planner / human 25%: 97497 / 92220
-(stage 1 done, 342 s)
+(stage 1 done, 325 s)
 
 === STAGE 2 "Swinging Gates"  Fr 690 R0 30000 glow {"first":[3,8],"len":3,"tele":3,"gap":[1.5,4],"mult":4,"open":true} goldStar 0.31  seeds 300 planner 300 pick 100
 picks (seeds 0..99): clock schedule 60% (of 400, 2x100 seeds) {"t1":0,"ta":false,"f0":4,"P":6,"lead":0.5,"k0":0,"route":"fever","post":"cyc","ph3":3,"pop":"plug","cyc":[1.5,2],"c":1.5}
@@ -185,7 +185,7 @@ INFO  S2 gold-rush star share of wins, planner / human 25%: 66% / 15%
 INFO  S2 planner: s between changes of what it does / of mode (median): 1.8 / 3.2
 INFO  S2 first x20 / x99 / x999 (median s): planner; human 25%: 3.7 / 12.1 / 23.1; 2.4 / 9.0 / 36.5
 INFO  S2 final army (median of wins): planner / human 25%: 91687 / 85874
-(stage 2 done, 683 s)
+(stage 2 done, 663 s)
 
 === STAGE 3 "Giants' Gate"  Fr 630 R0 26500 glow {"first":[3,8],"len":3,"tele":3,"gap":[1.5,4],"mult":4,"open":true} goldStar 0.31  seeds 300 planner 300 pick 100
 picks (seeds 0..99): clock schedule 83% (of 400, 2x100 seeds) {"t1":0,"ta":false,"f0":5,"P":5.5,"lead":1.1,"k0":0,"route":"fever","post":"clock4b","ph3":1,"pop":"plug","cyc":[2,3],"c":3}
@@ -278,8 +278,8 @@ INFO  S3 gold-rush star share of wins, planner / human 25%: 53% / 17%
 INFO  S3 planner: s between changes of what it does / of mode (median): 1.8 / 4.9
 INFO  S3 first x20 / x99 / x999 (median s): planner; human 25%: 8.8 / 8.2 / 25.2; 2.5 / 9.8 / 37.3
 INFO  S3 final army (median of wins): planner / human 25%: 87276 / 83239
-(stage 3 done, 954 s)
+(stage 3 done, 915 s)
 PASS  S0 (-) determinism (same seed, same hash; worker == in-process): 6 replays; pooled e7692be9 vs local e7692be9  [required all equal]
 
-41 PASS, 16 FAIL of the required lines  (954 s)
+41 PASS, 16 FAIL of the required lines  (916 s)
 FAILED: S1 (c) planner median time; S1 (e) single-idea rules (worst first); S1 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips; S1 (front) longest still stretch (front inside 0.02), p90 of runs (max); S1 (way in) newcomer wins; S1 (way in) newcomer losses: share of the reds defeated (median); S2 (e) single-idea rules (worst first); S2 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips; S2 (front) wins with the line below the gate row in their last 10 s; S2 (front) highest front within 10 s of x999 opening or a FEVER pop (median); S2 (front) longest still stretch (front inside 0.02), p90 of runs (max); S3 (c) planner median time; S3 (e) single-idea rules (worst first); S3 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips; S3 (front) wins with the line below the gate row in their last 10 s; S3 (front) highest front within 10 s of x999 opening or a FEVER pop (median)
