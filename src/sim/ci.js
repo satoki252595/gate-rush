@@ -62,8 +62,11 @@ for (const st of [1, 2, 3, 4, 5]) {
   log(line + ` pooled ${pct(HY[st].pooled.win)}  fever-share ${pct(HY[st].pooled.fev)}`);
 }
 
-log('\n=== PICKS: lazy bots with each pick and Rapid+Slow (10 seeds) ===');
-const pickSets = [...PICKS.map((p) => [p]), ['rapid', 'slow']];
+// Only the three shipped Snowpack picks are gated (GDD 5.10; Slow Horde / Sharp / Lucky are cut and stay in the sim
+// only as unshipped options). They carry no enemy-mass cost since v2 r1, so this row is the lazy-bot guard for them.
+log('\n=== PICKS: lazy bots with each shipped pick (rapid, thick, frost; 10 seeds) ===');
+const SHIPPED_PICKS = ['rapid', 'thick', 'frost'];
+const pickSets = SHIPPED_PICKS.filter((p) => PICKS.includes(p)).map((p) => [p]);
 const PK = {};
 for (const st of [2, 3, 4, 5]) {
   let worstWin = 0, minLeft = 100, who = '', whoLeft = '';
@@ -172,6 +175,21 @@ if (LA > 0) {
   for (const st of [1, 2, 3, 4, 5]) {
     const a = sum(runBot(st, (k) => thumb(k), SEEDS)), b = sum(runBot(st, (k) => thumb(k, { thumbSpeed: 20 }), SEEDS));
     log(`S${st}: thumb12 win ${pct(a.win)} (${Number.isFinite(a.Tw) ? a.Tw.toFixed(1) : '-'} s, ${a.stars.toFixed(2)} stars)   thumb20 win ${pct(b.win)} (${Number.isFinite(b.Tw) ? b.Tw.toFixed(1) : '-'} s)`);
+  }
+}
+// info: casual human model (src/sim/human.js, from the v2 balance QA) per stage and per shipped pick, no gate.
+// Targets from the brief: S1 95, S2 85, S3 70, S4 55, S5 40 (no pick); every shipped pick should raise the row.
+const CASUAL_N = Number(arg('casual', 100));
+if (CASUAL_N > 0) {
+  const { human } = await import('./human.js');
+  log(`\n=== CASUAL MODEL (info, ${CASUAL_N} seeds): 0.8 s reaction, 15% wrong-lane decisions, 10 u/s thumb, auto FEVER only ===`);
+  log('     ' + ['none', ...SHIPPED_PICKS].map((p) => p.padStart(12)).join('') + '   (win%, mean win time s)');
+  for (const st of [1, 2, 3, 4, 5]) {
+    const cells = ['none', ...SHIPPED_PICKS].map((pk) => {
+      const a = sum(runBot(st, (k) => human(k), CASUAL_N, pk === 'none' ? [] : [pk]));
+      return `${pct(a.win)} (${Number.isFinite(a.Tw) ? a.Tw.toFixed(0) : '-'}s)`.padStart(12);
+    });
+    log(`S${st}: ${cells.join('')}`);
   }
 }
 const fails = checks.filter((c) => !c.ok);

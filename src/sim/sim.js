@@ -16,7 +16,11 @@ export const K = {
   FEVER_STOMP_FRAC: 0.03, FEVER_STOMP_PUSH: 4, CAP_BODIES: 1800, BLEED_PERIOD: 1.2,
   OVERKILL_SPILL: 0.5, SPILL_CAP: 300, GRACE_TICKS: 6, X_MAX: 5.6, CANNON_VMAX: 22, SMOOTH: 0.06,
   PICK_MASS: 1.08, SURGE_MULT: 1.8, SURGE_DUR: 5, HARD_END: 200,
+  THICK_HEARTS: 3, THICK_RAGE_DELAY: 4, FROST_FEVER_DUR: 11.0,
 };
+// The three shipped Snowpack picks are pure gifts (no enemy-mass compensation): with any mass cost they lowered
+// the casual win rate (balance QA v2 r1). pickMass still applies to the unshipped CI picks (slow / sharp / lucky).
+const FREE_PICKS = new Set(['rapid', 'thick', 'frost']);
 
 export const laneCentre = (i) => -4.5 + 3 * i;
 export const laneOf = (x) => Math.max(0, Math.min(3, Math.floor((x + 6) / 3)));
@@ -33,7 +37,9 @@ export function createStage(stageId, seed, picks = [], opts = {}) {
   if (seed == null) seed = stageId * 1000 + 17;
   const p = JSON.parse(JSON.stringify(opts.params || STAGES[stageId]));
   const pk = new Set(picks);
-  const massMul = picks.length && stageId >= 2 ? (opts.pickMass || p.pickMass || K.PICK_MASS) : 1;
+  // Thick Fort: the thick walls also hold the horde's RAGE back a little (release R1, see docs/DEVIATIONS.md)
+  if (pk.has('thick')) p.tr += K.THICK_RAGE_DELAY;
+  const massMul = picks.some((q) => !FREE_PICKS.has(q)) && stageId >= 2 ? (opts.pickMass || p.pickMass || K.PICK_MASS) : 1;
   const m0 = p.m0.map((v) => Math.round(v * massMul));
   const lucky = pk.has('lucky') && p.jp && p.jp.M <= 99 ? 2 : 0;
   const s = {
@@ -41,7 +47,7 @@ export function createStage(stageId, seed, picks = [], opts = {}) {
     fr: K.FIRE_RATE + (pk.has('rapid') ? 0.5 : 0),
     vr: p.vr * (pk.has('slow') ? 0.92 : 1),
     digMul: pk.has('sharp') ? 1.5 : 1,
-    hearts0: 5 + (pk.has('thick') ? 1 : 0), hearts: 5 + (pk.has('thick') ? 1 : 0),
+    hearts0: 5 + (pk.has('thick') ? K.THICK_HEARTS : 0), hearts: 5 + (pk.has('thick') ? K.THICK_HEARTS : 0),
     autoFever: opts.autoFever !== false,
     cannon: { x: p.startX, tx: p.startX },
     fireAcc: 0, sinceLift: 999, prevTouch: false,
@@ -52,8 +58,10 @@ export function createStage(stageId, seed, picks = [], opts = {}) {
       jp: p.jp && p.jp.lane === i ? { M: p.jp.M, ch: p.jp.ch + lucky, ch0: p.jp.ch + lucky, z: p.jp.z } : null,
     })),
     total0: m0.reduce((a, b) => a + b, 0),
-    meterCap: p.cap, meter: pk.has('frost') ? Math.floor(0.3 * p.cap) : 0, readyT: 0,
+    meterCap: p.cap, meter: 0, readyT: 0,
     fever: { active: false, t: 0, count: 0 },
+    // Frost Heart: every FEVER lasts 11 s instead of 7 s (was: meter starts at 30%, which lowered casual wins)
+    feverDur: pk.has('frost') ? K.FROST_FEVER_DUR : K.FEVER_DUR,
     stats: {
       delivered: 0, feverExtra: 0, stompDmg: 0, peakBodies: 0, peakRed: 0, shots: 0, jpUnits: 0,
       heartsLost: 0, feverStarts: 0, divLost: 0, wallBreak: [], jpOpenT: null, deliveredAt30: 0,
@@ -273,7 +281,7 @@ export function step(s, input) {
   } else if (s.meter >= s.meterCap) {
     s.readyT += DT;
     if (input.flick || (s.autoFever && s.readyT >= K.FEVER_AUTO)) {
-      s.fever.active = true; s.fever.t = K.FEVER_DUR; s.fever.count++; s.stats.feverStarts++;
+      s.fever.active = true; s.fever.t = s.feverDur; s.fever.count++; s.stats.feverStarts++;
       s.meter = 0; s.readyT = 0;
     }
   }

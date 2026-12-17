@@ -31,10 +31,13 @@ export const HAT_INFO: readonly HatInfo[] = [
   { key: 'helm', name: 'ほのおのかぶと' },
 ];
 
-export const PICK_INFO: Readonly<Record<PickId, { name: string; effect: string }>> = {
-  rapid: { name: 'れんしゃ', effect: 'はやく うつ' },
-  thick: { name: 'あついとりで', effect: 'ハート +1' },
-  frost: { name: 'こおりのこころ', effect: 'FEVER 30%' },
+// v2 r1 (sim.js): the three shipped picks have NO enemy-mass cost any more, so no card may say 「あいて ちょっと つよく」.
+// `caveat` = the red downside line under the effect; empty / absent = the pick has no downside (all three now).
+// rapid +0.5 shot/s (8 -> 8.5); thick +3 hearts (5 -> 8) and RAGE starts 4 s later; frost: every FEVER lasts 11 s instead of 7 s.
+export const PICK_INFO: Readonly<Record<PickId, { name: string; effect: string; caveat?: string }>> = {
+  rapid: { name: 'れんしゃ', effect: 'はやく うつ', caveat: '' },
+  thick: { name: 'あついとりで', effect: 'ハート+3 いかり おそく', caveat: '' },
+  frost: { name: 'こおりのこころ', effect: 'FEVER ながい', caveat: '' },
 };
 
 export const PICK_CAVEAT = 'あいて ちょっと つよく';

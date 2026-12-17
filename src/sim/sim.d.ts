@@ -1,12 +1,13 @@
-// Type declarations for the balance-contract simulation (sim.js is a byte-identical copy of the proven
-// reference sim; never edit sim.js / stages.js without re-running the full bot CI: `npm test`).
+// Type declarations for the balance-contract simulation (sim.js started as a copy of the proven reference sim;
+// v2 r1 balance changes are listed in docs/DEVIATIONS.md; never edit sim.js / stages.js without re-running the
+// full bot CI: `npm test`).
 export const DT: number;
 export const K: {
   RIM: number; BREACH: number; SPRINT: number; GATE_Z: number; GATE_HW: number; PUSH: number;
   BODY_SPEED: number; SPAWN_Z: number; FIRE_RATE: number; FEVER_FIRE: number; FEVER_DUR: number; FEVER_AUTO: number;
   FEVER_STOMP_FRAC: number; FEVER_STOMP_PUSH: number; CAP_BODIES: number; BLEED_PERIOD: number;
   OVERKILL_SPILL: number; SPILL_CAP: number; GRACE_TICKS: number; X_MAX: number; CANNON_VMAX: number; SMOOTH: number;
-  PICK_MASS: number; SURGE_MULT: number; SURGE_DUR: number; HARD_END: number;
+  PICK_MASS: number; SURGE_MULT: number; SURGE_DUR: number; HARD_END: number; THICK_HEARTS: number; THICK_RAGE_DELAY: number; FROST_FEVER_DUR: number;
 };
 export interface Body { id: number; x: number; z: number; w: number; r: number; gp: boolean; dead: boolean }
 export interface Wall { hp: number; hp0: number; z: number }
@@ -25,6 +26,8 @@ export interface SimState {
   autoFever: boolean; cannon: { x: number; tx: number }; fireAcc: number; sinceLift: number; prevTouch: boolean;
   bodies: Body[]; nextId: number; lanes: Lane[]; total0: number; meterCap: number; meter: number; readyT: number;
   fever: { active: boolean; t: number; count: number };
+  /** FEVER length in s (7, Frost Heart 11) */
+  feverDur: number;
   stats: {
     delivered: number; feverExtra: number; stompDmg: number; peakBodies: number; peakRed: number; shots: number; jpUnits: number;
     heartsLost: number; feverStarts: number; divLost: number; wallBreak: [number, number, number][]; jpOpenT: number | null; deliveredAt30: number;
