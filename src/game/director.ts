@@ -1,6 +1,7 @@
 // Presentation director: maps sim events to sound, camera, particles and labels (GDD 11), owns the
 // presentation clock effects (hit-stop / slow-mo) and the face state. Audio runs on real time.
 import type { GameEvent } from './events';
+import { prefersReducedMotion } from '../render/motion';
 import type { AudioLike, Face, RendererLike } from './types';
 
 export interface DirectorHooks {
@@ -198,12 +199,17 @@ export class Director {
         this.nextReadyChime = this.now;
         if (!this.feverReadySeen) { this.feverReadySeen = true; h.firstFeverReady(); }
         break;
-      case 'feverStart':
-        this.hitStop(0.25);
-        r.fx.fovPunch(8, 0.15);
-        h.banner('FEVER!', 'fever', 0.6);
+      case 'feverStart': {
+        // R2 FEVER show (~0.8 s, render/fever-show.ts draws the wash / gold snowman / sparkles on this same event):
+        // sound on the flash frame (immediate music lift + stinger, not next-bar), a short punch, the title in the
+        // banner band; reduced motion keeps the sound and the title but no hit-stop, no punch
+        const rm = prefersReducedMotion();
+        if (!rm) { this.hitStop(0.2); r.fx.fovPunch(8, 0.15); }
+        h.banner('FEVER!', 'fever', 0.55);
+        a.feverLift(0.7);
         a.sfx('fever_start');
         break;
+      }
       case 'stomp':
         r.fx.shake(0.3, 0.4);
         a.sfx('giant_stomp');

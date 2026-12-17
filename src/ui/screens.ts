@@ -4,8 +4,10 @@
 import {
   dailyBestToday, dailyConfig, dailyStreak, dateKey, copyText, shareText, type DailyConfig,
 } from '../game/daily';
-import { isDailyUnlocked, isStageUnlocked, sanitizeSave, totalStars, type SaveData } from '../game/storage';
-import { HAT_INFO, PICK_INFO, STAGE_INFO, type PickId, type SoundState, type StageId } from './data';
+import {
+  STAR_INPAR, STAR_NODAMAGE, bestStarBits, isDailyUnlocked, isStageUnlocked, sanitizeSave, totalStars, type SaveData,
+} from '../game/storage';
+import { HAT_INFO, PICK_INFO, STAGE_INFO, stageInfo, type PickId, type SoundState, type StageId } from './data';
 import { TAP_GUARD_MS, addTask, anim, bindTap, btn, easeOutCubic, h, now } from './dom';
 import { formatScore, formatTime, leftText, loseReason } from './format';
 import { ICON, PICK_ICON, hatIcon, stageThumb } from './icons';
@@ -67,11 +69,34 @@ export interface PauseOptions {
   /** sound row tapped (default: the hud.onSound callback) */
   onSound?(): void;
 }
+/** the three star conditions of one run (sim `result().starConds`); par / time in seconds */
+export interface StarConds { clear: boolean; noDamage: boolean; inPar: boolean; par: number; time: number; heartsLost?: number }
+
+/**
+ * One short line per star (R2 A3): 1 クリア, 2 ノーダメージ, 3 「◯びょうまで」 with par read from the stage table / result.
+ * A missed star says why in the same line: 「ダメージ あり」, 「あと ◯びょう」 (this run's time minus par).
+ */
+export function starCaption(n: 1 | 2 | 3, c: StarConds): { text: string; ok: boolean } {
+  if (n === 1) return { text: 'クリア', ok: c.clear };
+  if (n === 2) return { text: c.noDamage ? 'ノーダメージ' : 'ダメージ あり', ok: c.noDamage };
+  const par = Math.round(c.par);
+  return c.inPar ? { text: `${par}びょうまで`, ok: true } : { text: `あと ${Math.max(1, Math.ceil(c.time - c.par - 1e-9))}びょう`, ok: false };
+}
+/** the next star worth chasing on a stage card: first missing of クリア / ノーダメージ / par (null = all three) */
+export function nextStarText(bits: number, par: number): string | null {
+  if (!(bits & 1)) return 'クリア';
+  if (!(bits & STAR_NODAMAGE)) return 'ノーダメージ';
+  if (!(bits & STAR_INPAR)) return `${Math.round(par)}びょうまで`;
+  return null;
+}
+
 export interface WinOptions {
   stage?: StageId | number;
   /** alias of stage */
   stageId?: number;
   stars: number;
+  /** the three star conditions of this run (default: derived from `stars`, par from the stage table) */
+  starConds?: StarConds;
   score: number;
   /** clear time in seconds */
   time: number;
@@ -169,6 +194,23 @@ const ROTATE_SVG = `<svg viewBox="0 0 96 96" aria-hidden="true">
 <g class="gr-rotate-phone"><rect x="31" y="22" width="34" height="56" rx="7" fill="#fff" stroke="#14234B" stroke-width="4"/>
 <rect x="36" y="29" width="24" height="38" rx="2.5" fill="#8FD3FF"/><circle cx="48" cy="72" r="2.6" fill="#14234B"/></g>
 </svg>`;
+
+/** a cheering blue toy soldier (cute, cheap: one SVG, arms up; CSS hops it) */
+function cheerSvg(): string {
+  return `<svg class="gr-cheer-svg" viewBox="0 0 48 56" aria-hidden="true">
+<ellipse cx="24" cy="53" rx="14" ry="3" fill="#14234B" opacity=".25"/>
+<g class="gr-cheer-arm gr-cheer-arm--l"><path d="M13 33L5 20" stroke="#14234B" stroke-width="9" stroke-linecap="round"/><path d="M13 33L5 20" stroke="#2F7DFF" stroke-width="5" stroke-linecap="round"/><circle cx="5" cy="19" r="4.2" fill="#fff" stroke="#14234B" stroke-width="2.4"/></g>
+<g class="gr-cheer-arm gr-cheer-arm--r"><path d="M35 33L43 20" stroke="#14234B" stroke-width="9" stroke-linecap="round"/><path d="M35 33L43 20" stroke="#2F7DFF" stroke-width="5" stroke-linecap="round"/><circle cx="43" cy="19" r="4.2" fill="#fff" stroke="#14234B" stroke-width="2.4"/></g>
+<rect x="15" y="42" width="7" height="9" rx="3" fill="#1B3E9E" stroke="#14234B" stroke-width="2.4"/><rect x="26" y="42" width="7" height="9" rx="3" fill="#1B3E9E" stroke="#14234B" stroke-width="2.4"/>
+<rect x="10" y="22" width="28" height="24" rx="11" fill="#2F7DFF" stroke="#14234B" stroke-width="3"/>
+<path d="M10 36h28" stroke="#fff" stroke-width="3" opacity=".55"/>
+<circle cx="24" cy="18" r="12" fill="#FFE3C8" stroke="#14234B" stroke-width="3"/>
+<path d="M11.5 16C12 6 36 6 36.5 16z" fill="#1B3E9E" stroke="#14234B" stroke-width="3" stroke-linejoin="round"/><rect x="21" y="3" width="6" height="6" rx="2" fill="#FFC93C" stroke="#14234B" stroke-width="2"/>
+<path d="M18 19.5q2 2.6 4 0M26 19.5q2 2.6 4 0" fill="none" stroke="#14234B" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M19.5 24c2.6 3.4 6.4 3.4 9 0z" fill="#E5352B" stroke="#14234B" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="15.5" cy="23" r="2.6" fill="#FF9DB0" opacity=".7"/><circle cx="32.5" cy="23" r="2.6" fill="#FF9DB0" opacity=".7"/>
+</svg>`;
+}
 
 function fortSvg(): string {
   return `<svg class="gr-fort-svg" viewBox="0 0 220 120" aria-hidden="true">
@@ -387,10 +429,13 @@ ${streak > 0 ? `<div class="gr-streak">${ICON.flame}<span>${streak}にち れん
         const locked = !isStageUnlocked(save, id);
         const st = save.stars[id - 1];
         const bt = save.bestTime[id - 1];
+        // R2 A3: the next star to earn, from the best run's condition bits (par from the stage table)
+        const nx = locked || st >= 3 ? null : nextStarText(bestStarBits(save, id), info.par);
         const card = btn(`gr-card gr-stage${locked ? ' is-locked' : ''}${id === firstOpen ? ' is-next' : ''}`,
           `<span class="gr-stage-art">${stageThumb(id)}</span>
 <span class="gr-stage-num">${id}</span>
 <span class="gr-stage-name">${info.name}</span>
+${nx ? `<span class="gr-stage-next">★ ${nx}</span>` : ''}
 <span class="gr-stage-meta"><span class="gr-stars-mini">${starRow(st)}</span><span class="gr-stage-time">${bt != null ? formatTime(bt) : '-:--'}</span></span>
 ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
           `ステージ${id} ${info.name}${locked ? ' (ロック)' : ''}`);
@@ -496,6 +541,9 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       const s = open('win');
       const id = stageOf(o);
       const stars = Math.max(0, Math.min(3, Math.round(o.stars)));
+      // the three conditions (one star each, independent); without a result: the first N conditions, par from the stage table
+      const conds: StarConds = o.starConds ?? { clear: stars >= 1, noDamage: stars >= 2, inPar: stars >= 3, par: stageInfo(id).par, time: o.time };
+      const got = [conds.clear, conds.noDamage, conds.inPar];
       const offer: PickId[] = o.picks ?? (o.next ? ['rapid', 'thick', 'frost'] : []);
       const picks = offer.filter((p) => p in PICK_INFO).slice(0, 3);
       const teaser = o.teaser ?? (!o.daily && (id === 3 || id === 4));
@@ -520,8 +568,9 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       col.innerHTML = `
 <div class="gr-emblem-wrap"><img class="gr-emblem" alt="" src="${BASE}art/emblem-win.jpg" decoding="async" draggable="false"></div>
 <div class="gr-win-title gr-title-text">${o.daily ? 'デイリー クリア!' : `ステージ${id} クリア!`}</div>
-<div class="gr-stars${teaser ? ' has-teaser' : ''}">${teaser ?`<div class="gr-teaser"><span class="gr-teaser-gate">${ICON.gateArch}</span><span class="gr-teaser-t">x999 ???</span></div>` : ''}${[1, 2, 3].map((i) => `<span class="gr-star${i <= stars ? ' is-earned' : ''}" data-star="${i}"><span class="e">${ICON.star}</span><span class="f">${ICON.star}</span></span>`).join('')}</div>
-<div class="gr-score"><span class="gr-score-lbl">スコア</span><span class="gr-score-num">0</span></div>
+<div class="gr-stars${teaser ? ' has-teaser' : ''}">${teaser ?`<div class="gr-teaser"><span class="gr-teaser-gate">${ICON.gateArch}</span><span class="gr-teaser-t">x999 ???</span></div>` : ''}${[1, 2, 3].map((i) => `<span class="gr-star${got[i - 1] ? ' is-earned' : ''}" data-star="${i}"><span class="e">${ICON.star}</span><span class="f">${ICON.star}</span></span>`).join('')}</div>
+<div class="gr-starcaps">${([1, 2, 3] as const).map((i) => { const c = starCaption(i, conds); return `<span class="gr-starcap${c.ok ? ' is-ok' : ' is-miss'}" data-cap="${i}">${c.text}</span>`; }).join('')}</div>
+<div class="gr-scorerow"><span class="gr-cheer gr-cheer--l">${cheerSvg()}</span><div class="gr-score"><span class="gr-score-lbl">スコア</span><span class="gr-score-num">0</span></div><span class="gr-cheer gr-cheer--r">${cheerSvg()}</span></div>
 <div class="gr-win-line">${lineHtml}</div>`;
       if (picks.length) {
         const pw = h('div', 'gr-picks-wrap', `<div class="gr-picks-lbl">ゆきパックを ひとつ えらぼう</div>`);
@@ -579,8 +628,13 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       s.el.append(col, soundBtn());
 
       // stars pop one by one 0.35 s apart, score counts up over 1.2 s
-      const starEls = Array.from(col.querySelectorAll('.gr-star.is-earned .f')) as HTMLElement[];
-      starEls.forEach((f, i) => later(s, 260 + i * 350, () => {
+      const starEls = Array.from(col.querySelectorAll('.gr-star.is-earned')) as HTMLElement[];
+      // captions of earned stars wait dim until their star pops; missed ones are readable at once (R2 A3)
+      for (const c of Array.from(col.querySelectorAll('.gr-starcap.is-ok')) as HTMLElement[]) c.classList.add('is-wait');
+      starEls.forEach((se, i) => later(s, 260 + i * 350, () => {
+        const f = se.querySelector('.f') as HTMLElement;
+        col.querySelector(`.gr-starcap[data-cap="${se.getAttribute('data-star')}"]`)?.classList.remove('is-wait');
+        se.classList.add('is-popped');
         anim(f, [
           { transform: 'scale(0) rotate(-40deg)', opacity: 0 },
           { transform: 'scale(1.35) rotate(8deg)', opacity: 1, offset: 0.6 },
@@ -611,7 +665,11 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
 <div class="gr-lose-title gr-title-text">ざんねん…</div>
 <div class="gr-reason"><span>${esc(o.reason ?? loseReasonText(o.breached ?? [], !!o.timeout))}</span></div>
 <div class="gr-left">${near ? '<span class="gr-oshii">おしい!</span>' : ''}<span class="gr-left-t">${leftText(left)}</span></div>
-<div class="gr-left-bar"><i style="transform:scaleX(${(Math.min(100, left) / 100).toFixed(3)})"></i></div>`;
+<div class="gr-left-bar"><i style="transform:scaleX(${(Math.min(100, left) / 100).toFixed(3)})"></i></div>
+<div class="gr-beaten">${Math.max(0, Math.min(100, Math.round(100 - left)))}% たおした</div>`;
+      // the red part shrinks to what is left (how much of the horde was beaten reads at a glance)
+      const bar = s.el.querySelector('.gr-left-bar i') as HTMLElement | null;
+      if (bar) anim(bar, [{ transform: 'scaleX(1)' }, { transform: `scaleX(${(Math.min(100, left) / 100).toFixed(3)})` }], { duration: 700, delay: 250, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
       const col = h('div', 'gr-lose-btns');
       const retry = btn('gr-btn gr-btn--primary gr-btn--big', `${ICON.retry}<span>もういちど</span>`);
       retry.setAttribute('data-action', 'retry');
@@ -621,6 +679,9 @@ ${locked ? `<span class="gr-stage-lock">${ICON.lock}</span>` : ''}`,
       act(s, sel, o.onSelect);
       col.append(retry, sel);
       s.el.append(col, soundBtn());
+      // one tap anywhere on the card retries (R2 B6); the stage-select button and the speaker stop propagation
+      s.el.setAttribute('data-card-retry', '');
+      bindTap(s.el, () => { if (s.closing || cur !== s) return; closeCur(200); o.onRetry(); }, { armedAt: () => s.armedAt });
     },
 
     // ------------------------------------------------------------ tap to resume

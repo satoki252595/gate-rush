@@ -219,14 +219,14 @@ export class AudioCore {
     return nb;
   }
 
-  private scheduleMix(to: 0 | 1, at: number): void {
+  private scheduleMix(to: 0 | 1, at: number, xfadeS = MIX.xfadeS): void {
     const now = this.now;
     const p0 = this.mixAt(now);
     this.xf.normal.hold(now);
     this.xf.pinch.hold(now);
     if (Math.abs(p0 - to) < 1e-4) { this.xs = { from: to, to, t0: now, dur: 0 }; return; }
     const start = Math.max(at, now + 0.005);
-    const dur = MIX.xfadeS * Math.abs(to - p0);
+    const dur = xfadeS * Math.abs(to - p0);
     this.xf.normal.set(Math.cos((p0 * Math.PI) / 2), start);
     this.xf.pinch.set(Math.sin((p0 * Math.PI) / 2), start);
     const steps = 16;
@@ -260,6 +260,26 @@ export class AudioCore {
     const d = this.dominant();
     this.sfxSynth.keyShift = d === 'none' ? 0 : keyShift(this.info(d)?.key);
     this.sfxSynth.reap(this.now);
+  }
+
+  /**
+   * R2 FEVER show: lift the music NOW (not on the next beat): a quick 0.2 s crossfade into the pinch track and a
+   * low-pass sweep from 700 Hz back to open over `sweepS`, so the drop into FEVER is heard on the flash frame.
+   */
+  feverLift(sweepS = 0.7): void {
+    if (this.muted || this.paused) return;
+    const t = this.now;
+    this.calm = 0;
+    if (this.target !== 1 && this.session && this.session.pinch) {
+      this.target = 1;
+      this.xfadeLog.push({ at: t, to: 1, beat: null });
+      if (this.xfadeLog.length > 20) this.xfadeLog.shift();
+      this.scheduleMix(1, t, 0.2);
+    }
+    const open = Math.min(MIX.lpOpen, this.ctx.sampleRate * 0.45);
+    this.lpEnv.hold(t);
+    this.lpEnv.set(700, t + 0.005);
+    this.lpEnv.exp(open, t + Math.max(0.2, sweepS));
   }
 
   get mixTarget(): 0 | 1 { return this.target; }

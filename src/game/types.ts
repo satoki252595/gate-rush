@@ -49,6 +49,7 @@ export interface AudioLike {
   startMusic(fadeInS?: number): void; stopMusic(fadeS?: number): void;
   update(dt: number, s: { fever: boolean; danger: boolean }): void;
   sfx(name: string, o?: { n?: number; tier?: number; frac?: number; pitch?: number; star?: 1 | 2 | 3 }): void;
+  feverLift(sweepS?: number): void;
   duck(seconds?: number): void; lowpassDip(seconds?: number): void;
   setPaused(p: boolean): void; onHidden(): void; onVisible(): void;
   debug(): unknown;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SAVE_KEY, createSaveStore, defaultSave, isDailyUnlocked, isStageUnlocked, recordStageResult, sanitizeSave,
-  hasSeenHint, markHint, totalStars, type StorageLike,
+  hasSeenHint, markHint, totalStars, bestStarBits, starBitsOf, type StorageLike,
 } from '../src/game/storage';
 import {
   addDays, copyText, dailyBestToday, dailyConfig, dailyStreak, dateKey, dateLabel, keyToDate, parseDateLabel,
@@ -19,6 +19,41 @@ class BrokenStorage implements StorageLike {
   getItem(): string | null { throw new Error('SecurityError'); }
   setItem(): void { throw new Error('QuotaExceededError'); }
 }
+
+describe('storage: starBits (R2 stars)', () => {
+  it('old saves without starBits load, and a cleared stage reads as bit0 only', () => {
+    const d = sanitizeSave({ v: 3, stars: [2, 0, 0, 0, 0] });
+    expect(d.starBits).toBeUndefined();
+    expect(bestStarBits(d, 1)).toBe(1);
+    expect(bestStarBits(d, 2)).toBe(0);
+  });
+  it('sanitises: 5 ints 0..7, never contradicts the stars, garbage -> 0', () => {
+    const d = sanitizeSave({ v: 3, stars: [3, 1, 0, 0, 0], starBits: [7, 99, 5, 'x', null, 7, 7] });
+    expect(d.starBits).toEqual([7, 7, 0, 0, 0]);
+    expect(sanitizeSave({ stars: [1, 0, 0, 0, 0], starBits: 'no' }).starBits).toBeUndefined();
+    expect(sanitizeSave({ stars: [1, 1, 1, 1, 1], starBits: [-3, 2.4, 0, 1, 4] }).starBits).toEqual([1, 3, 1, 1, 5]);
+  });
+  it('starBitsOf maps sim starConds to bit0 clear / bit1 noDamage / bit2 inPar', () => {
+    expect(starBitsOf({ clear: true, noDamage: false, inPar: true })).toBe(5);
+    expect(starBitsOf({ clear: true, noDamage: true, inPar: true })).toBe(7);
+    expect(starBitsOf(undefined)).toBe(0);
+  });
+  it('records the bits of the best run and survives a save round trip', () => {
+    const be = new MapStorage();
+    const st = createSaveStore(be);
+    const d = st.load();
+    recordStageResult(d, 3, { win: true, stars: 2, time: 70, score: 2500, bits: 3 });
+    expect(d.starBits?.[2]).toBe(3);
+    recordStageResult(d, 3, { win: true, stars: 1, time: 80, score: 1500, bits: 1 }); // worse run: bits stay
+    expect(d.starBits?.[2]).toBe(3);
+    recordStageResult(d, 3, { win: true, stars: 3, time: 60, score: 3500, bits: 7 });
+    expect(d.starBits?.[2]).toBe(7);
+    st.save(d);
+    const again = createSaveStore(be).load();
+    expect(again.starBits).toEqual([0, 0, 7, 0, 0]);
+    expect(bestStarBits(again, 3)).toBe(7);
+  });
+});
 
 describe('storage: grs3 schema', () => {
   it('defaults match the documented schema', () => {

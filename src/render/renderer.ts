@@ -20,6 +20,8 @@ import { ARENA, groundY, laneCentre, LOOKS, PAL, type StageLook } from './palett
 import { PK, Particles, Trails } from './particles';
 import { Followers, Flyers, FKind, FLOOD_SCALE, KNOCK_RANKS, type FloodOpts } from './flood';
 import { Overlay } from './overlay';
+import { FeverShow } from './fever-show';
+import { prefersReducedMotion } from './motion';
 import { Aim } from './aim';
 import { Ambient } from './stage-dressing';
 import { PlateAtlas } from './textures';
@@ -75,6 +77,7 @@ export class GameRenderer {
   private readonly particles = new Particles(600);
   private readonly trails = new Trails(400);
   private readonly overlay: Overlay;
+  private readonly feverShow: FeverShow;
   private readonly followers = new Followers(1000);
   private readonly flyers = new Flyers(160);
   private readonly flyCrowd: Crowd;
@@ -155,6 +158,7 @@ export class GameRenderer {
     this.scene.add(this.particles.mesh, this.trails.mesh);
     this.overlay = new Overlay(shared.uTime);
     this.scene.add(this.overlay.mesh);
+    this.feverShow = new FeverShow(this.scene, this.overlay, this.cannon, this.particles);
     this.scene.add(this.stageRoot);
   }
 
@@ -242,6 +246,7 @@ export class GameRenderer {
     this.flood = { live: 0, peak: 0, peakFollowers: 0, peakSim: 0, scaleMin: 0, M: 0, at: -1 };
     this.particles.clear();
     this.overlay.wash = 0;
+    this.feverShow.reset();
   }
 
   // ------------------------------------------------------------------------------------------------
@@ -337,6 +342,7 @@ export class GameRenderer {
     }
 
     // ---- cannon + aim + giant marker
+    this.feverShow.update(Math.min(0.1, dtReal), v.fever && playing, this.cannon.group.position.x);
     this.cannon.update(dt, { x: v.cannonX, firing: v.firing && playing, face: v.face, meter: v.meter, meterCap: v.meterCap, ready: v.ready, fever: v.fever, feverT: v.feverT, feverDur: (v as { feverDur?: number }).feverDur ?? 7 });
     if (this.loseT >= 0) this.cannon.topple(easeOutCubic(Math.min(1, Math.max(0, (this.loseT - 0.5) / 0.6))));
     const aL = L[active];
@@ -451,7 +457,8 @@ export class GameRenderer {
       const phase = id * 2.399;
       const yaw = (hash1(id) - 0.5) * 0.5;
       const fevOn = b.fev[i] === 1 && v.fever;
-      const tint = b.fev[i] ? 1 : 0;
+      // FEVER: every soldier in the field is gold (eased in / out by the show), not only those that passed a gate
+      const tint = b.fev[i] ? 1 : this.feverShow.gold;
       if (w >= 50) { if (ng < gold.capacity) gold.set(ng++, x, y, dz(zs), scale, phase, yaw, 0.15, squash); }
       else if (w >= 5) { if (nh < helmet.capacity) helmet.set(nh++, x, y, dz(zs), scale, phase, yaw, tint, squash); }
       else if (nb < blue.capacity) blue.set(nb++, x, y, dz(zs), scale, phase, yaw, tint, squash);
@@ -768,7 +775,7 @@ export class GameRenderer {
         P.burst(14, { x: this.cannon.group.position.x, y: 0.4, z: 0, life: 0.8, size: 0.36, color: '#7FD0FF', kind: PK.Spark, drag: 1 }, 3, 0.6);
         break;
       case 'feverStart':
-        P.burst(24, { x: this.cannon.group.position.x, y: 1.0, z: 0, life: 0.9, size: 0.42, color: PAL.gold, kind: PK.Spark, drag: 1 }, 4, 1, 1.2);
+        this.feverShow.start(this.cannon.group.position.x, prefersReducedMotion());
         break;
       case 'stomp': {
         const f = this.drawnF[e.lane];
