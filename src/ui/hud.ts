@@ -95,11 +95,14 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
   hint.setAttribute('data-hud', 'sound-hint');
   hint.setAttribute('role', 'status');
   let hintTimer: ReturnType<typeof setTimeout> | null = null;
-  hub.onChange((s) => {
+  const syncHint = (s: string): void => {
     if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
     if (s !== 'off') { hint.classList.remove('is-on'); return; }
     hintTimer = setTimeout(() => { hintTimer = null; if (hub.state === 'off') hint.classList.add('is-on'); }, 400);
-  });
+  };
+  hub.onChange(syncHint);
+  // R2.1: also from the state the HUD is built in (audio already 'off' before any change was announced)
+  syncHint(hub.state);
 
   el.append(hearts, horde, corner, clock, hint);
 
