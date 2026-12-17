@@ -25,11 +25,20 @@ function swBuildPlugin(): Plugin {
       const id = h.digest('hex').slice(0, 12);
       // Precache the shell + hashed assets + small static files; big audio is cached lazily at runtime.
       const pre = ['./', ...files.filter((f) => !f.startsWith('audio/') && !f.endsWith('.map'))].map((f) => (f === './' ? f : './' + f));
+      // The music is not content-hashed: its cache is named after a hash of the audio files (manifest + m4a), so a
+      // deploy that does not touch audio keeps the player's cached copy and one that does gets a fresh cache.
+      const audio = files.filter((f) => f.startsWith('audio/') && /\.(m4a|json)$/.test(f));
+      const ah = createHash('sha256');
+      for (const f of audio) { ah.update(f); ah.update(readFileSync(join(outDir, f))); }
+      const audioId = ah.digest('hex').slice(0, 12);
       const src = readFileSync(swPath, 'utf8')
         .replace("const BUILD_ID = '__BUILD_ID__'", `const BUILD_ID = '${id}'`)
-        .replace("const PRECACHE = /*__PRECACHE__*/ ['./']", `const PRECACHE = ${JSON.stringify(pre)}`);
+        .replace("const PRECACHE = /*__PRECACHE__*/ ['./']", `const PRECACHE = ${JSON.stringify(pre)}`)
+        .replace("const AUDIO_ID = '__AUDIO_ID__'", `const AUDIO_ID = '${audioId}'`)
+        .replace('const AUDIO_FILES = /*__AUDIO_FILES__*/ []', `const AUDIO_FILES = ${JSON.stringify(audio.map((f) => './' + f))}`);
       if (src.includes('__BUILD_ID__')) throw new Error('sw.js build id token was not replaced');
       if (src.includes('/*__PRECACHE__*/')) throw new Error('sw.js precache token was not replaced');
+      if (src.includes('__AUDIO_ID__') || src.includes('/*__AUDIO_FILES__*/')) throw new Error('sw.js audio tokens were not replaced');
       writeFileSync(swPath, src);
     },
   };
