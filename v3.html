@@ -76,7 +76,9 @@
   @keyframes gblink{50%{opacity:.3}}
   #gauge.cap #gtxt{font-size:16px;letter-spacing:0}
   /* the cap reads without words: a fixed notch at 60 % (one gate type fills at most that much) */
-  #gnotch{position:absolute;left:60%;top:3px;bottom:3px;width:3px;margin-left:-1.5px;border-radius:2px;background:rgba(255,255,255,.92);box-shadow:0 0 0 1px rgba(20,35,75,.6)}
+  /* (short ticks at the top and bottom edges: the notch never runs through the gauge text) */
+  #gnotch{position:absolute;left:60%;top:0;bottom:0;width:4px;margin-left:-2px;pointer-events:none;
+    background:linear-gradient(#fff 0 8px,transparent 8px calc(100% - 8px),#fff calc(100% - 8px));filter:drop-shadow(0 0 1px #14234B)}
   #gauge.ready #gnotch,#gauge.fever #gnotch{display:none}
   /* a small MAX on the part at its cap; the gauge text moves to the other side so they never overlap */
   #gmax{position:absolute;top:50%;left:0;transform:translateY(-50%);font-style:normal;font-size:16px;font-weight:900;line-height:1;color:#fff;

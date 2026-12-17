@@ -20,7 +20,13 @@ const report = [];
 // text boxes that overlap (the tip, the chip, the gauge text and MAX, banners, mouth labels) - and anything under 16 px
 const textCheck = (page) => page.evaluate(() => {
   const els = [...document.querySelectorAll('#tip.on, #tipok.on, #gtxt, #gmax.on, #bslot .banner span, .mouth span, .seized span, #fchip.on, .ltip, .res-title, .credit')]
-    .filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; });
+    .filter((e) => {
+      const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return false;
+      // visible = no hidden ancestor and an effective opacity above 5 %
+      let op = 1;
+      for (let a = e; a && a !== document.documentElement; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.display === 'none' || cs.visibility === 'hidden') return false; op *= +cs.opacity; }
+      return op > 0.05;
+    });
   const boxes = els.map((e) => {
     // the INK of the text (a range over its text), not the padded box
     const rg = document.createRange(); rg.selectNodeContents(e); const r = rg.getBoundingClientRect();
@@ -82,7 +88,24 @@ for (const size of sizes) {
   await shot('T1-title-credits');
   rec.creditsHref = await page.evaluate(() => { const a = document.getElementById('b-credits'); return a && a.getAttribute('href'); });
 
-  // ---- the practice: a thumb that does not move (aim gives up after 5 s, the dig line, a nudge at 8 s)
+  // a fresh practice from an empty save (reload: the game reads its save at start), the thumb down, the sim frozen
+  // (practices 2-4 run on fixed seeds so every beat comes the same way each time; practice 1 is the real first start)
+  const fresh = async (seed) => {
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__dbg && window.__dbg.ready, null, { timeout: 30000 });
+    await sleep(300);
+    await page.evaluate((sd) => window.__dbg.startStage(0, sd, true), seed); await sleep(400);
+    fx = Math.round(W / 2);
+    await page.mouse.move(fx, fy); await page.mouse.down(); await sleep(300);
+    await page.evaluate(() => window.__dbg.freeze(true));
+  };
+  const real = (on) => page.evaluate((f) => window.__dbg.freeze(!f), on);
+  // the bot holds the left gate: the aim and dig lines come and are done (finger = cannon in a fast-forward)
+  const toLeftOpen = () => ffUntil(() => { const l = window.__dbg.lesson(); return l.done.dig && !l.chip; }, 25, 0.2, 'left');
+
+  // ---- practice 1: a thumb that does not move (aim gives up after 5 s, the dig line, a nudge at 8 s), the thumb up,
+  // then the real thumb digs the left snow (the chip)
   await page.click('#b-start'); await sleep(500);
   await page.mouse.move(fx, fy); await page.mouse.down(); await sleep(700);
   await shot('G1-gauge-empty-aim-line');
@@ -91,37 +114,55 @@ for (const size of sizes) {
   await sleep(700); await shot('D1-dig-line-ghost');
   await ffUntil(() => /ひだりへ/.test(window.__dbg.lesson().text || ''), 12, 0.2, 'hold');
   await sleep(500); await shot('D2-nudge');
-  // the thumb up 2 s in real time: the cue
-  await page.evaluate(() => window.__dbg.freeze(false));
+  await real(true);
   await page.mouse.up(); await sleep(2200);
   await shot('D3-thumb-up-cue');
   await page.mouse.move(fx, fy); await page.mouse.down(); await sleep(300);
-  // follow the dig line with the real thumb until the left snow is open (the chip), then the two-colour gauge
   await aimAt(CX[0]);
   for (let i = 0; i < 40; i++) { const l = await L(); if (l.chip) break; await sleep(150); }
   await shot('D4-done-chip');
-  await page.evaluate(() => window.__dbg.freeze(true));
-  await ffUntil(() => { const g = window.__dbg.lesson().gauge; return g && g.mg[0] > 0.08 && g.mg[1] > 0.08 && g.capG < 0; }, 20, 0.2, 'calm');
-  await sleep(400); await shot('G2-gauge-two-colours');
-  // the glow line with its ghost (a glowing open gate the cannon is not in), then follow it with the real thumb
-  const glowOk = await ffUntil(() => { const l = window.__dbg.lesson(); return l.lesson === 'glow' && l.ghost && l.ghost.kind === 'drag'; }, 40, 0.1, 'left');
+
+  // ---- practice 2: the two-colour gauge, the glow line with its ghost, the real thumb follows it (the gold chip)
+  await fresh(4201);
+  // the centre a while (the cyan part), then the left gate (the gold part): two parts, neither capped
+  await page.evaluate(() => window.__dbg.ff(6, 'hold'));
+  await toLeftOpen();
+  const twoOk = await ffUntil(() => { const g = window.__dbg.lesson().gauge; return g && g.mg[0] > 0.15 && g.mg[1] > 0.15 && g.mg[0] < 0.55 && g.capG < 0; }, 20, 0.1, 'left');
+  await sleep(400); await shot('G2-gauge-two-colours', { reached: twoOk });
+  // (caught while the glow still flickers, so the real thumb gets there before it ends)
+  const glowOk = await ffUntil(() => {
+    const l = window.__dbg.lesson();
+    if (!(l.lesson === 'glow' && l.ghost && l.ghost.kind === 'drag')) return false;
+    const g = window.__dbg.state().sim.corridors[l.ghost.c].glow;
+    return g.state === 'flicker' && g.toBurnS > 1.2;
+  }, 40, 0.1, 'left');
   await sleep(700); await shot('D5-glow-line-ghost', { reached: glowOk });
   if (glowOk) {
-    const c = (await L()).ghost.c;
-    await page.evaluate(() => window.__dbg.freeze(false));
-    await aimAt(CX[c]);
-    for (let i = 0; i < 60; i++) { const l = await L(); if (l.chip && /きんいろ/.test(l.chip)) break; await sleep(150); }
-    await shot('D6-glow-done-chip');
-    await page.evaluate(() => window.__dbg.freeze(true));
+    // the real thumb follows the glow line (again at the next glow if this one ends first) until the gold chip
+    await real(true);
+    let goldChip = false;
+    for (let i = 0; i < 160 && !goldChip; i++) {
+      const l = await L();
+      if (l.chip && /きんいろ/.test(l.chip)) { goldChip = true; break; }
+      if (l.lesson === 'glow' && l.ghost && l.ghost.kind === 'drag') await aimAt(CX[l.ghost.c]);
+      await sleep(150);
+    }
+    await shot('D6-glow-done-chip', { reached: goldChip });
   }
-  // one gate at its cap: the stall line, MAX and ほかの ゲート! (hold the left gate)
+
+  // ---- practice 3: one gate at its cap (hold the left gate): the stall line, MAX, ほかの ゲート!
+  await fresh(4202);
+  await toLeftOpen();
   const capOk = await ffUntil(() => { const l = window.__dbg.lesson(); return l.gauge && l.gauge.capForS >= 2.2 && l.lesson === 'stall'; }, 40, 0.1, 'left');
   await sleep(500); await shot('G3-gauge-cap-stall-line', { reached: capOk });
-  // a full meter: the big-snow line first (FEVER OK!)
+
+  // ---- practice 4: the first full meter: the big-snow line, the flick line with its arrow at the big snow, a flick UP
+  // (missed: the ghost shakes, the arrow pulses), a real flick down: FEVER
+  await fresh(4203);
+  await toLeftOpen();
   const fullOk = await ffUntil(() => window.__dbg.lesson().lesson === 'aimFever', 40, 0.1, 'calm');
   await sleep(700); await shot('G4-gauge-full-big-snow-line', { reached: fullOk });
-  // at the big snow: the flick line with its arrow; then a flick UP (missed: the ghost shakes, the arrow pulses)
-  await page.evaluate(() => window.__dbg.freeze(false));
+  await real(true);
   await aimAt(CX[2]);
   for (let i = 0; i < 30; i++) { const l = await L(); if (l.lesson === 'fever') break; await sleep(150); }
   await sleep(500); await shot('D7-flick-line-arrow');
