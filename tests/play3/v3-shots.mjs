@@ -10,7 +10,9 @@ const br = process.argv[3] || 'chromium';
 const sizes = (process.argv[4] || '375x549,402x714,440x796').split(',');
 const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
 // while the sim's P1c starting numbers are unwinnable (see REPORT), the win beats use a debug-only override
-const WIN = JSON.parse(process.env.WIN_PARAMS || '{"R0":14000,"Fr":378}');
+// debug stage override for the win beats; empty = the real numbers (the default since the P1c retune)
+const WIN0 = JSON.parse(process.env.WIN_PARAMS || '{}');
+const WIN = Object.keys(WIN0).length ? WIN0 : undefined;
 fs.mkdirSync(out, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const log = [];
@@ -63,11 +65,11 @@ for (const size of sizes) {
   await settle(800); await shot('11-win-castle');
   await page.waitForFunction(() => window.__dbg.state().screen === 'result', null, { timeout: 8000 }).catch(() => {});
   await settle(1200); await shot('12-result-card');
-  // ---- a loss on the real numbers (stage 1, seed 2202): the margin card
+  // ---- a loss (stage 1, seed 2202, a novice who holds the centre gate): the red line comes down, the margin card
   await page.evaluate(() => window.__dbg.startStage(1, 2202, false));
-  await page.evaluate(() => window.__dbg.ff(26));
+  for (let i = 0; i < 120; i++) { const s = await page.evaluate(() => window.__dbg.ff(0.5, 'hold')); if (s.over || (s.sim && s.sim.front.f < 0.2)) break; }
   await settle(300); await shot('13-overrun');
-  await page.evaluate(() => window.__dbg.ff(60));
+  await page.evaluate(() => window.__dbg.ff(80, 'hold'));
   await page.waitForFunction(() => window.__dbg.state().screen === 'result', null, { timeout: 8000 }).catch(() => {});
   await settle(700); await shot('14-lose-card');
   // ---- stage 2 (sunset, swing) and stage 3 (ice, guard) once each
@@ -77,7 +79,7 @@ for (const size of sizes) {
   await page.evaluate((p) => window.__dbg.startStage(3, 3301, false, p), WIN);
   r = await ffUntil(() => { const v = window.__dbg.state().sim; return v.t > 14; }, 20, 0.5);
   await settle(300); await shot('16-s3'); log.push([size, 's3', r.ok]);
-  await page.evaluate(() => window.__dbg.startStage(3, 3303, false, { R0: 8000, Fr: 300, guard: 800 }));
+  await page.evaluate((p) => window.__dbg.startStage(3, 3303, false, p), WIN);
   r = await ffUntil(() => { const v = window.__dbg.state().sim; return v.red.guardRevealed; }, 120, 0.5);
   await settle(300); await shot('17-s3-guard'); log.push([size, 'guard', r.ok]);
   log.push([size, 'errors', errs.length, errs.slice(0, 3)]);

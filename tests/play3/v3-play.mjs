@@ -1,9 +1,10 @@
 // Gate Rush v3 P2 check: the real build played through REAL pointer events (mouse pointer, button 0) by a scripted
 // player that ports the sim's human plan (src/sim3 brainAct with HUMAN_PLAN, read through __dbg.bot()) to finger
 // moves: relative drag to the corridor the plan wants, a downward flick for FEVER. Per browser and page size:
-//   - title -> select -> stage 1 by clicks; the LOSE path on the stage's real numbers (margin card, retry < 3 s)
-//   - the WIN path (stage 1; debug stage override while the sim's P1c numbers are unwinnable, see REPORT), with pause /
-//     resume and hidden / back in the middle; then "next" -> stage 2 waits for a touch
+//   - title -> select -> stage 1 by clicks; the LOSE path: a novice who drags to the centre gate and holds (margin card,
+//     retry < 3 s)
+//   - the WIN path (stage 1, seed 1203, the human plan), with pause / resume and hidden / back in the middle; then
+//     "next" -> stage 2 waits for a touch. Both on the stage's real numbers (WIN_PARAMS env: a debug override)
 //   - margins (cart, ring, boards inside the page at both cannon extremes and peak shake), every visible text >= 16 px,
 //     console errors, frame stats of the finale
 // node tests/play3/v3-play.mjs <browser> <sizes> <outdir>   (URL env, default http://127.0.0.1:5191/v3.html)
@@ -14,7 +15,9 @@ const br = process.argv[2] || 'chromium';
 const sizes = (process.argv[3] || '375x549,402x714,440x796').split(',');
 const outDir = process.argv[4] || '.scratch/v3play';
 const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
-const WIN = JSON.parse(process.env.WIN_PARAMS || '{"R0":14000,"Fr":378}');
+// stage overrides for the win path (debug only); empty = the stage's real numbers (the default since the P1c retune)
+const WIN = JSON.parse(process.env.WIN_PARAMS || '{}');
+const winParams = Object.keys(WIN).length ? WIN : undefined;
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const results = [];
@@ -74,13 +77,15 @@ async function playOut(page, W, H, opts = {}) {
       await page.mouse.move(fx, fy); await page.mouse.down();
       continue;
     }
-    const dx = (s.b.x - s.i.target) * s.i.travel;
+    // the novice (lose path): drags to the centre gate once and holds; never steers to a plug, a squad or the glow
+    const wantX = opts.novice ? 0 : s.b.x;
+    const dx = (wantX - s.i.target) * s.i.travel;
     if (Math.abs(dx) > 0.5) {
       const nx = Math.max(24, Math.min(W - 24, fx + dx));
       await page.mouse.move(nx, fy, { steps: Math.max(1, Math.round(Math.abs(nx - fx) / 14)) });
       fx = nx; moves++;
     }
-    if (s.b.pop && s.ready) {
+    if (!opts.novice && s.b.pop && s.ready) {
       // the FEVER flick: 62 px down inside ~50 ms and the thumb lifts (the live input takes one flick per touch),
       // then it comes back down where it was and keeps steering (relative drag: the re-grip does not move the cannon)
       await page.mouse.move(fx, fy + 30); await page.mouse.move(fx, fy + 62);
@@ -146,7 +151,7 @@ for (const size of sizes) {
   await sleep(800);
   const h1 = await page.evaluate(() => window.__dbg.state().tick);
   res.holdToStart = { waits: h0.holding && h0.hint && h1 === h0.tick };
-  const lose = await playOut(page, W, H, { maxMs: 150000 });
+  const lose = await playOut(page, W, H, { maxMs: 150000, novice: true });
   const lossAt = Date.now();
   const L = await page.evaluate(() => { const s = window.__dbg.state(); return { over: s.over, result: s.sim && s.sim.result }; });
   await page.waitForFunction(() => window.__dbg.state().screen === 'result', null, { timeout: 8000 }).catch(() => {});
@@ -159,7 +164,7 @@ for (const size of sizes) {
   await page.waitForFunction(() => { const s = window.__dbg.state(); return s.mode === 'play' && s.holding && document.getElementById('hint').classList.contains('on'); }, null, { timeout: 5000 }).catch(() => {});
   res.lose = { win: L.result && L.result.win, reason: L.result && L.result.reason, time: L.result && +L.result.time.toFixed(1), margin: L.result && L.result.margin, marginText, cardAfterMs: cardAt - lossAt, retryPlayableMs: Date.now() - lossAt, play: lose };
   // ---- the WIN path: stage 1 with the debug override, pause/resume and hidden/back in the middle
-  await page.evaluate((p) => window.__dbg.startStage(1, 1203, true, p), WIN);
+  await page.evaluate((p) => window.__dbg.startStage(1, 1203, true, p), winParams);
   await sleep(300);
   const win = await playOut(page, W, H, { pauseAt: 12, hideAt: 22, finaleAt: 4000, maxMs: 200000 });
   const Wr = await page.evaluate(() => { const s = window.__dbg.state(); return s.sim && s.sim.result; });

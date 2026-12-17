@@ -487,8 +487,9 @@ export class Game {
     const a = brainAct(this.ses.s, this.botMem, P);
     return { x: a.x, pop: a.pop, touch: a.touch, corridor: CX.indexOf(a.x) };
   }
-  /** fast-forward the attempt by `sec` s with the human plan (no audio, no particles), for screenshots */
-  ff(sec: number): void {
+  /** fast-forward the attempt by `sec` s (no audio, no particles), for screenshots: mode 'plan' = the human plan,
+   *  'hold' = a novice who holds the centre gate and never steers or pops */
+  ff(sec: number, mode: 'plan' | 'hold' = 'plan'): void {
     const ses = this.ses;
     if (!ses || ses.over) return;
     if (this.holding) this.startPlay();
@@ -496,7 +497,7 @@ export class Game {
     const P = { ...BRAIN_DEFAULT, ...HUMAN_PLAN };
     const n = Math.round(sec * HZ);
     for (let i = 0; i < n && !ses.over; i++) {
-      const inp = brainAct(ses.s, this.botMem, P);
+      const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : brainAct(ses.s, this.botMem, P);
       this.ev.length = 0;
       ses.tick(inp, this.ev);
       const v = ses.view();
@@ -554,7 +555,7 @@ export function installDebug(g: Game): void {
     telemetry: () => store.readTelemetry(),
     save: () => store.loadSave3(),
     bot: () => g.bot(),
-    ff: (sec: number) => { g.ff(sec); return g.dbgState(); },
+    ff: (sec: number, mode?: 'plan' | 'hold') => { g.ff(sec, mode); return g.dbgState(); },
     freeze: (on = true) => { g.frozen = !!on; },
     rects: (o?: { cartX?: number; shake?: [number, number] }) => g.scene.rects(o),
     peakRects: () => g.scene.peakRects(),
