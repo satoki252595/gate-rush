@@ -1,7 +1,7 @@
 // Derives presentation events by diffing the sim state across one tick.
 // The sim (sim.js) is the balance contract and emits nothing itself, so everything the player sees/hears
 // is reconstructed here from public state: body ids, lane masses/fronts, wall hp, jackpot charges, meter, hearts.
-import { K, laneOf, laneCentre, tbOf, redMult } from '../sim/sim.js';
+import { K, laneOf, laneCentre, tbOf, redMult, lastStand, rallied } from '../sim/sim.js';
 import type { SimState, SimResult } from '../sim/sim';
 
 export type Tier = 0 | 1 | 2;
@@ -21,6 +21,17 @@ export type GameEvent =
   | { type: 'laneTier'; lane: number; tier: Tier; prev: Tier }
   | { type: 'breachStart' | 'breachEnd'; lane: number }
   | { type: 'heartLost'; hearts: number }
+  /** M3: the NEXT tempo wave was just announced (3 s early); rush / sleep = lanes that WILL newly rush / newly sleep */
+  | { type: 'tempoAnnounce'; rush: number[]; sleep: number[]; next: number }
+  /** M3: the announced wave took effect (lists = lanes that now rush / sleep, whole vector) */
+  | { type: 'tempoChange'; rush: number[]; sleep: number[] }
+  /** M3 LAST STAND: the front of `lane` crossed the line inward / left it (pushed back or cleared); canRally = its walls are dug */
+  | { type: 'lastStandEnter'; lane: number; canRally: boolean }
+  | { type: 'lastStandExit'; lane: number }
+  /** M3: 0.6-0.75 s of held fire made the lane RALLIED (x3 shove) */
+  | { type: 'rallied'; lane: number }
+  /** M3 (S4/S5): the front broke through the line and it cost a heart (z = sim z of the line) */
+  | { type: 'lineBreak'; lane: number; z: number; cost: number }
   | { type: 'surge' }
   | { type: 'rage'; mult: number }
   | { type: 'feverReady' }
@@ -30,11 +41,22 @@ export type GameEvent =
   | { type: 'laneCleared'; lane: number }
   | { type: 'win' | 'lose'; result: SimResult };
 
+/** tempo class of a lane multiplier: 0 normal, 1 rushing (>= 1.6), 2 sleeping (< 0.6) */
+export const RUSH_AT = 1.6, SLEEP_AT = 0.6;
+export function tempoClass(m: number): 0 | 1 | 2 {
+  return m >= RUSH_AT ? 1 : m < SLEEP_AT ? 2 : 0;
+}
+
+/** the lane's walls are dug (an un-dug lane cannot rally, see sim lsOk) */
+export function canRally(s: SimState, i: number): boolean {
+  return !s.p.ls || !s.p.ls.dug || s.lanes[i].walls.every((w) => w.hp <= 0);
+}
+
 export function tierOf(tb: number): Tier {
   return tb > 14 ? 0 : tb >= 7 ? 1 : 2;
 }
 
-interface LaneSnap { m: number; f: number; cleared: boolean; hp: number[]; ch: number; tier: Tier; breached: boolean }
+interface LaneSnap { m: number; f: number; cleared: boolean; hp: number[]; ch: number; tier: Tier; breached: boolean; ls: boolean; rallied: boolean; lsCool: number }
 
 /** Per-tick snapshot of everything the differ needs (cheap: no body copies except a position map). */
 export class EventDiffer {
@@ -47,6 +69,8 @@ export class EventDiffer {
   private rageStep = -1;
   private bodyPos = new Map<number, { x: number; z: number; w: number }>();
   private over = false;
+  private tmNext = 0;
+  private tmAct: number[] = [1, 1, 1, 1];
 
   reset(s: SimState): void {
     this.capture(s);
@@ -59,7 +83,10 @@ export class EventDiffer {
     this.lanes = s.lanes.map((L, i) => ({
       m: L.m, f: L.f, cleared: L.cleared, hp: L.walls.map((w) => w.hp), ch: L.jp ? L.jp.ch : 0,
       tier: L.cleared ? 0 : tierOf(tbOf(s, i)), breached: !L.cleared && L.f <= K.BREACH,
+      ls: lastStand(s, i), rallied: rallied(s, i) && canRally(s, i), lsCool: L.lsCool ?? -1,
     }));
+    this.tmNext = s.tmNext;
+    for (let i = 0; i < 4; i++) this.tmAct[i] = s.tmAct[i];
     this.maxId = s.nextId - 1;
     this.hearts = s.hearts;
     this.meter = s.meter;
@@ -137,6 +164,31 @@ export class EventDiffer {
       const br = !L.cleared && L.f <= K.BREACH;
       if (br && !P.breached) out.push({ type: 'breachStart', lane: i });
       if (!br && P.breached) out.push({ type: 'breachEnd', lane: i });
+    }
+    // --- M3: tempo waves, LAST STAND, the line break
+    if (p.tempo) {
+      if (s.tmNext > 0 && this.tmNext <= 0) {
+        const rush: number[] = [], sleep: number[] = [];
+        for (let i = 0; i < 4; i++) {
+          const c = tempoClass(s.tmShow[i]);
+          if (c !== tempoClass(this.tmAct[i])) (c === 1 ? rush : c === 2 ? sleep : null)?.push(i);
+        }
+        out.push({ type: 'tempoAnnounce', rush, sleep, next: s.tmNext });
+      } else if (s.tmNext <= 0 && this.tmNext > 0 && s.t < p.tr - p.tempo.fade) {
+        const rush: number[] = [], sleep: number[] = [];
+        for (let i = 0; i < 4; i++) { const c = tempoClass(s.tmShow[i]); if (c === 1) rush.push(i); else if (c === 2) sleep.push(i); }
+        out.push({ type: 'tempoChange', rush, sleep });
+      }
+    }
+    if (p.ls) {
+      for (let i = 0; i < 4; i++) {
+        const L = s.lanes[i], P = this.lanes[i];
+        const ls = lastStand(s, i);
+        if (ls && !P.ls) out.push({ type: 'lastStandEnter', lane: i, canRally: canRally(s, i) });
+        else if (!ls && P.ls) out.push({ type: 'lastStandExit', lane: i });
+        if (rallied(s, i) && canRally(s, i) && !P.rallied) out.push({ type: 'rallied', lane: i });
+        if (p.ls.entry && (L.lsCool ?? -1) !== P.lsCool && L.inLs) out.push({ type: 'lineBreak', lane: i, z: p.ls.line, cost: p.ls.entry });
+      }
     }
     // --- hearts (a heart "pops" each time the integer ceiling drops)
     if (Math.ceil(s.hearts - 1e-9) < Math.ceil(this.hearts - 1e-9)) out.push({ type: 'heartLost', hearts: s.hearts });
