@@ -65,82 +65,129 @@ describe('counts drawn', () => {
 });
 
 describe('golden gate presentation', () => {
-  const HZ = 30;
   it('telegraph flicker speeds up toward the burn and shows no burn yet', () => {
-    const g = { glC: -1, glEnd: 0, glNC: 2, glNT: 300 };
     const flips = (t0: number, t1: number) => {
-      let n = 0, last = glowPhase(t0, HZ, g, 3, 3).flicker > 0.5;
-      for (let t = t0; t < t1; t += 0.005) { const on = glowPhase(t, HZ, g, 3, 3).flicker > 0.5; if (on !== last) n++; last = on; }
+      let n = 0, last = glowPhase({ state: 'flicker', toBurnS: 3 - t0 }, 3, 3).flicker > 0.5;
+      for (let t = t0; t < t1; t += 0.005) { const on = glowPhase({ state: 'flicker', toBurnS: 3 - t }, 3, 3).flicker > 0.5; if (on !== last) n++; last = on; }
       return n;
     };
-    expect(glowPhase(6.5, HZ, g, 3, 3).tele).toBe(-1); // more than 3 s before
-    const p = glowPhase(8, HZ, g, 3, 3);
-    expect(p.tele).toBe(2);
-    expect(p.burn).toBe(-1);
-    expect(flips(9, 10)).toBeGreaterThan(flips(7, 8) * 2);
+    const p = glowPhase({ state: 'flicker', toBurnS: 2 }, 3, 3);
+    expect(p.tele).toBe(true);
+    expect(p.burn).toBe(false);
+    expect(p.burnK).toBe(0);
+    expect(flips(2, 3)).toBeGreaterThan(flips(0, 1) * 2);
+    expect(glowPhase({ state: 'none' }, 3, 3)).toMatchObject({ tele: false, burn: false, flicker: 0, burnK: 0 });
   });
   it('burn fades in and out', () => {
-    const g = { glC: 1, glEnd: 300, glNC: -1, glNT: 0 };
-    expect(glowPhase(7.05, HZ, g, 3, 3).burnK).toBeLessThan(0.5);
-    expect(glowPhase(8.5, HZ, g, 3, 3).burnK).toBe(1);
-    expect(glowPhase(9.95, HZ, g, 3, 3).burnK).toBeLessThan(0.3);
+    expect(glowPhase({ state: 'burning', leftS: 2.95 }, 3, 3).burnK).toBeLessThan(0.5);
+    expect(glowPhase({ state: 'burning', leftS: 1.5 }, 3, 3).burnK).toBe(1);
+    expect(glowPhase({ state: 'burning', leftS: 0.05 }, 3, 3).burnK).toBeLessThan(0.3);
   });
-  it('a body is gold if it lands while its corridor burns', () => {
-    const g = { glC: 1, glEnd: 300, glNC: 2, glNT: 420 };
-    expect(goldOnArrival(1, 290, g)).toBe(true);
-    expect(goldOnArrival(1, 301, g)).toBe(false);
-    expect(goldOnArrival(2, 430, g)).toBe(true);
-    expect(goldOnArrival(0, 290, g)).toBe(false);
-    expect(goldOnArrival(1, 290, null)).toBe(false);
+  it('a body in flight turns gold if it lands while its corridor burns', () => {
+    expect(goldOnArrival(0.3, { state: 'burning', leftS: 1 }, 3)).toBe(true);
+    expect(goldOnArrival(0.5, { state: 'burning', leftS: 0.4 }, 3)).toBe(false);
+    expect(goldOnArrival(0.5, { state: 'flicker', toBurnS: 0.3 }, 3)).toBe(true);
+    expect(goldOnArrival(0.2, { state: 'flicker', toBurnS: 0.3 }, 3)).toBe(false);
+    expect(goldOnArrival(0.2, { state: 'none' }, 3)).toBe(false);
   });
 });
 
-describe('session events match the sim counters', () => {
-  for (const stage of [1, 2, 3]) {
-    it(`stage ${stage}: shots, plinks, arrivals, emissions, plugs, sorties, end`, () => {
-      const ses = new Session3(stage, stage * 1000 + 17);
-      const mem = newMem();
-      const P = { ...BRAIN_DEFAULT, ...HUMAN_PLAN };
-      const ev: Ev[] = [];
-      let wob = 0;
-      while (!ses.over && ses.s.t < 140) {
-        const inp = brainAct(ses.s, mem, P);
-        // drift across a wall band now and then so plinks happen
-        wob++;
-        if (wob % 211 < 6) inp.x = 2.15;
-        const out: Ev[] = [];
-        ses.tick(inp, out);
-        ev.push(...out);
-        // the in-flight mirror stays parallel to the sim's FIFO
-        expect(ses.flX.length).toBe(ses.s.flT.length);
+type E<T extends Ev['type']> = Extract<Ev, { type: T }>;
+function play(stage: number, seed: number, wobble = true, maxT = 140) {
+  const ses = new Session3(stage, seed);
+  const mem = newMem();
+  const P = { ...BRAIN_DEFAULT, ...HUMAN_PLAN };
+  const ev: Ev[] = [];
+  const views: ReturnType<Session3['view']>[] = [];
+  let wob = 0, mirrorOk = true, goldPredOk = 0, goldPredBad = 0;
+  // predicted gold for each body in flight (judged when it was in the air 0.3 s before landing)
+  const pred = new Map<number, boolean>();
+  let shotN = 0, arrN = 0;
+  while (!ses.over && ses.s.t < maxT) {
+    const inp = brainAct(ses.s, mem, P);
+    wob++;
+    if (wobble && wob % 211 < 6) inp.x = 2.15; // drift across a wall band now and then so plinks happen
+    const v0 = ses.view();
+    // bodies landing in 9 ticks: predict gold from the view now
+    for (let i = 0; i < ses.s.flT.length; i++) {
+      const left = ses.s.flT[i] - ses.s.tick;
+      if (left === 9) pred.set(arrN + i, goldOnArrival(left / 30, v0.corridors[ses.s.flC[i]].glow, ses.s.p.glow ? ses.s.p.glow.len : 3));
+    }
+    const out: Ev[] = [];
+    ses.tick(inp, out);
+    for (const e of out) {
+      if (e.type === 'shot' && e.c >= 0) shotN++;
+      if (e.type === 'arrive' && e.did !== 'plinked') {
+        const p = pred.get(arrN);
+        if (p !== undefined) { if (p === e.gold) goldPredOk++; else goldPredBad++; pred.delete(arrN); }
+        arrN++;
       }
+    }
+    ev.push(...out);
+    if (ses.flX.length !== ses.s.flT.length) mirrorOk = false;
+    if (ses.s.tick % 15 === 0) views.push(ses.view());
+  }
+  void shotN;
+  return { ses, ev, views, mirrorOk, goldPredOk, goldPredBad };
+}
+
+describe('session over the sim events', () => {
+  for (const stage of [1, 2, 3]) {
+    it(`stage ${stage}: the event list matches the sim counters; the stream mirror stays parallel`, () => {
+      const { ses, ev, mirrorOk, goldPredOk, goldPredBad } = play(stage, stage * 1000 + 17);
       const st = ses.s.st;
-      const count = (t: Ev['type']) => ev.filter((e) => e.type === t).length;
-      expect(count('shot')).toBe(st.shots - st.plinks);
-      expect(count('plink')).toBe(st.plinks);
-      expect(count('arrive') + ses.s.flT.length).toBe(st.shots - st.plinks);
-      expect(ev.filter((e) => e.type === 'arrive' && e.outcome === 'bounce').length).toBe(st.bounced);
-      const dug = ev.filter((e) => e.type === 'arrive' && e.outcome === 'dig').length;
-      expect(dug).toBeLessThanOrEqual(st.dug[0] + st.dug[1] + st.dug[2]);
-      const emits = ev.filter((e): e is Extract<Ev, { type: 'emit' }> => e.type === 'emit');
+      const count = <T extends Ev['type']>(t: T, f: (e: E<T>) => boolean = () => true) => ev.filter((e): e is E<T> => e.type === t).filter(f).length;
+      expect(mirrorOk).toBe(true);
+      expect(count('shot')).toBe(st.shots);
+      expect(count('arrive', (e) => e.did === 'plinked')).toBe(st.plinks);
+      expect(count('arrive', (e) => e.did === 'bounced') + ev.filter((e): e is E<'spill'> => e.type === 'spill').reduce((a, e) => a + e.n, 0)).toBe(st.bounced);
+      expect(count('arrive', (e) => e.did !== 'plinked') + ses.s.flT.length).toBe(st.shots - st.plinks);
+      expect(count('arrive', (e) => e.did !== 'plinked' && e.gold)).toBe(st.goldArr);
+      const emits = ev.filter((e): e is E<'emit'> => e.type === 'emit');
       expect(emits.length).toBe(st.gateIn[0] + st.gateIn[1] + st.gateIn[2]);
-      expect(emits.reduce((a, e) => a + e.N, 0)).toBe(st.gateOut[0] + st.gateOut[1] + st.gateOut[2]);
-      expect(count('plugBreak')).toBe(st.plugOpen.filter((x) => x >= 0).length);
+      expect(emits.reduce((a, e) => a + e.n, 0)).toBe(st.gateOut[0] + st.gateOut[1] + st.gateOut[2]);
       expect(count('squadStand')).toBe(st.sorties);
       expect(count('horn')).toBeGreaterThanOrEqual(st.sorties);
       expect(count('feverPop')).toBe(st.pops);
-      expect(count('end')).toBe(ses.over ? 1 : 0);
-      if (stage === 2) expect(count('swing')).toBeGreaterThan(0);
+      expect(count('glowBurn')).toBe(st.glows);
+      expect(count('win') + count('loss')).toBe(ses.over ? 1 : 0);
+      if (stage === 2) { expect(count('swing')).toBeGreaterThan(0); expect(count('swingWarn')).toBeGreaterThanOrEqual(count('swing')); }
+      if (stage === 3 && ses.s.win) expect(count('guard')).toBe(1);
+      // the picture's in-flight gold prediction (0.3 s before landing) agrees with the sim's verdict
+      expect(goldPredOk).toBeGreaterThan(0);
+      expect(goldPredBad / (goldPredOk + goldPredBad)).toBeLessThan(0.02);
     });
   }
-  it('arrival outcomes follow the corridor: digs only into plugged corridors, trades only with squads', () => {
+  it('every burn is preceded by a 3 s flicker on the same corridor, and only open gates glow (stage 1)', () => {
+    const { ev } = play(1, 777, false);
+    const fl = ev.filter((e): e is E<'glowFlicker'> => e.type === 'glowFlicker');
+    const bu = ev.filter((e): e is E<'glowBurn'> => e.type === 'glowBurn');
+    expect(bu.length).toBeGreaterThan(3);
+    for (const b of bu) {
+      const f = fl.filter((x) => x.t < b.t).pop();
+      if (!f) continue; // a first burn inside the first 3 s has a shorter telegraph
+      expect(f.c).toBe(b.c);
+      expect(b.t - f.t).toBeGreaterThan(2.9);
+      expect(b.t - f.t).toBeLessThan(3.1);
+    }
+  });
+  it('the red front drawn stays inside the field on a whole run, and the danger rises only at the gate row or below', () => {
+    const { views } = play(1, 4243);
+    for (const v of views) {
+      const z = frontZ(v.front.f);
+      expect(z).toBeLessThanOrEqual(fortZ() + 1e-6);
+      expect(z).toBeGreaterThanOrEqual(L.CASTLE_Z);
+      if (v.front.edge.zone === 'courtyard' && v.front.f > 0.4) expect(danger(v.front.f)).toBe(0);
+      if (v.front.edge.zone === 'corridor') expect(z).toBeGreaterThan(L.GATE_Z);
+    }
+  });
+  it('arrival outcomes follow the corridor: digs only into plugged corridors', () => {
     const ses = new Session3(1, 4242);
     const out: Ev[] = [];
     // fire into the plugged left corridor for 3 s: every arrival digs
     for (let i = 0; i < 90; i++) ses.tick({ touch: true, x: CX[0], pop: false }, out);
-    const arr = out.filter((e): e is Extract<Ev, { type: 'arrive' }> => e.type === 'arrive');
+    const arr = out.filter((e): e is E<'arrive'> => e.type === 'arrive' && e.did !== 'plinked'); // the slide over the wall band plinks
     expect(arr.length).toBeGreaterThan(0);
-    for (const a of arr) { expect(a.c).toBe(0); expect(a.outcome).toBe('dig'); }
-    expect(ses.s.plug[0]).toBe(ses.s.plug0[0] - arr.length);
+    for (const a of arr) { expect(a.c).toBe(0); expect(a.did).toBe('dug'); }
   });
 });

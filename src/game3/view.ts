@@ -37,10 +37,10 @@ export function danger(f: number, ovr = 0.3): number {
 }
 
 export interface GlowPhase {
-  /** corridor whose arch burns (-1 none) */
-  burn: number;
-  /** corridor whose arch flickers before it burns (-1 none) */
-  tele: number;
+  /** this corridor burns */
+  burn: boolean;
+  /** this corridor flickers before it burns */
+  tele: boolean;
   /** 0..1 progress through the telegraph (1 = about to burn) */
   teleK: number;
   /** flicker on/off value now (0..1); speeds up toward the burn */
@@ -49,39 +49,33 @@ export interface GlowPhase {
   burnK: number;
 }
 
+type GlowV = { state: 'none' } | { state: 'flicker'; toBurnS: number } | { state: 'burning'; leftS: number };
+
 /**
- * Golden gate presentation (RULES-v2 5): the next corridor flickers for `tele` s with a flicker that speeds up as the
- * burn nears (no countdown, no numbers); the burning corridor holds a solid halo. `t` = sim time (s), glow fields from
- * the sim (ticks at 30 Hz).
+ * Golden gate presentation of one corridor (RULES-v2 5), from the sim's view of its glow: a flicker for `tele` s that
+ * speeds up as the burn nears (no countdown, no numbers), then a solid white-gold burn of `len` s.
  */
-export function glowPhase(t: number, hz: number, g: { glC?: number; glEnd?: number; glNC?: number; glNT?: number } | null, tele: number, len: number): GlowPhase {
-  const out: GlowPhase = { burn: -1, tele: -1, teleK: 0, flicker: 0, burnK: 0 };
-  if (!g) return out;
-  const tick = t * hz;
-  if ((g.glC ?? -1) >= 0 && g.glEnd != null) {
-    out.burn = g.glC as number;
-    const left = (g.glEnd - tick) / hz, done = len - left;
+export function glowPhase(g: GlowV, tele: number, len: number): GlowPhase {
+  const out: GlowPhase = { burn: false, tele: false, teleK: 0, flicker: 0, burnK: 0 };
+  if (g.state === 'burning') {
+    out.burn = true;
+    const left = g.leftS, done = len - left;
     out.burnK = Math.max(0, Math.min(1, Math.min(done / 0.2, left / 0.3)));
-  }
-  if ((g.glNC ?? -1) >= 0 && g.glNT != null) {
-    const until = (g.glNT - tick) / hz;
-    if (until <= tele && until > 0) {
-      out.tele = g.glNC as number;
-      out.teleK = 1 - until / tele;
-      // phase of a chirp whose rate goes 2 -> 10 Hz over the telegraph: integral of the rate
-      const u = out.teleK * tele, rate0 = 2, rate1 = 10;
-      const ph = rate0 * u + ((rate1 - rate0) / (2 * tele)) * u * u;
-      out.flicker = 0.5 + 0.5 * Math.cos(ph * Math.PI * 2);
-    }
+  } else if (g.state === 'flicker') {
+    out.tele = true;
+    out.teleK = Math.max(0, Math.min(1, 1 - g.toBurnS / tele));
+    // phase of a chirp whose rate goes 2 -> 10 Hz over the telegraph: the integral of the rate
+    const u = out.teleK * tele, rate0 = 2, rate1 = 10;
+    const ph = rate0 * u + ((rate1 - rate0) / (2 * tele)) * u * u;
+    out.flicker = 0.5 + 0.5 * Math.cos(ph * Math.PI * 2);
   }
   return out;
 }
 
-/** a body in flight toward corridor c arriving at tick `arrive` will be gold if a glow burns there at that tick */
-export function goldOnArrival(c: number, arrive: number, g: { glC?: number; glEnd?: number; glNC?: number; glNT?: number } | null): boolean {
-  if (!g) return false;
-  if ((g.glC ?? -1) === c && g.glEnd != null && arrive < g.glEnd) return true;
-  if ((g.glNC ?? -1) === c && g.glNT != null && arrive >= g.glNT) return true;
+/** a body in flight that lands in `inS` s will be gold if its corridor burns then (the sim judges at arrival) */
+export function goldOnArrival(inS: number, g: GlowV, len: number): boolean {
+  if (g.state === 'burning') return inS < g.leftS;
+  if (g.state === 'flicker') return inS >= g.toBurnS && inS < g.toBurnS + len;
   return false;
 }
 
