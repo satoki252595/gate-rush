@@ -51,6 +51,9 @@ export function stateHash(s: SimState): string;
 export function cloneState(s: SimState): SimState;
 export function tbOf(s: SimState, lane: number, mult?: number): number;
 export function redMult(s: SimState): number;
+/** M3: this lane is inside its LAST STAND line / the cannon has rallied it (HUD: flashing lane / shield ring) */
+export function lastStand(s: SimState, lane: number): boolean;
+export function rallied(s: SimState, lane: number): boolean;
 export function laneOf(x: number): number;
 export function laneCentre(i: number): number;
 export function isWallBlocked(L: Lane): boolean;
