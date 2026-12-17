@@ -354,7 +354,8 @@
 }
 .gr-toast-ico { width: 30px; height: 30px; flex: none; color: var(--blue); }
 /* first-launch sound line: over the top HUD row (stage 1 is held until the first touch), off the fronts / cannon */
-.gr-toast--sound { top: calc(var(--sat) + 3px); scale: .86; transform-origin: 50% 0; }
+/* first-launch sound line: only on the title now (R1); if shown elsewhere it sits in the fort band, off the field and HUD */
+.gr-toast--sound { top: auto; bottom: calc(var(--sab) + 3%); scale: .86; transform-origin: 50% 100%; }
 .gr-toast--sound .gr-toast-t { font-size: 16px; line-height: 1.3; }
 .gr-toast--sound b { font-size: 17px; }
 
