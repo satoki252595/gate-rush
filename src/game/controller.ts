@@ -56,6 +56,8 @@ class Game {
   opts: StartOptions = { stageId: 1, picks: [] };
   /** sim seed of the current attempt (fresh per attempt, see prepare) */
   seed = 0;
+  /** R2: the opening tempo wave (S2-S5 start with one lane already rushing) got its cue this attempt */
+  private openCue = false;
   sol: CameraSolution = solveCamera(375, 549, 0);
   W = 375; H = 549; safeTop = 0;
   mode: 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result' = 'title';
@@ -299,6 +301,7 @@ class Game {
     this.seed = o.seed ?? freshSeed(o.stageId);
     this.ses = new Session(o.stageId, o.picks, this.seed);
     this.director.reset();
+    this.openCue = false;
     this.ui.labels.clear(); // stale wall/jackpot labels from the previous stage
     this.labelsCleared = false;
     this.endAt = -1; this.endShown = false; this.stageClock = 0; this.acc = 0; this.regenHinted = false;
@@ -444,6 +447,14 @@ class Game {
         const inp = this.input.frame(DT, ses.s.cannon.x);
         this.events.length = 0;
         ses.tick(inp, this.events);
+        // R2: the opening wave is not announced by the sim (it runs from t = 0), so once the 1.4 s intro camera is over
+        // it gets the same cue as every later wave: horn + 「はやいぞ!」 over the lane that already rushes
+        if (!this.openCue && ses.s.p.tempo && ses.s.t >= 1.5) {
+          this.openCue = true;
+          const rush = [0, 1, 2, 3].filter((i) => !ses.s.lanes[i].cleared && tempoClass(ses.s.tmAct[i]) === 1);
+          const sleep = [0, 1, 2, 3].filter((i) => !ses.s.lanes[i].cleared && tempoClass(ses.s.tmAct[i]) === 2);
+          if (rush.length) this.events.push({ type: 'tempoAnnounce', rush, sleep, next: 0 });
+        }
         for (const e of this.events) this.onEvent(e);
         if (ses.over) { this.acc = 0; break; }
       }
