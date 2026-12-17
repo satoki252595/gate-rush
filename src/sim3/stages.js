@@ -9,17 +9,30 @@
 //   R0        red start (courtyard, incl. the guard)   rho  reinforcements per s, for the first rhoT s
 //   Fr        red frontage of this courtyard            guard / arm   armoured last reds and Arm of G = min(1, (A/Arm)^2)
 //   plug      plug HP per corridor (bodies), +-plugVar per attempt (seeded)
-//   sortie    { first: [lo,hi] s of the first strike, every: [lo,hi] s between strikes, squad: [lo,hi], warn: s }
+//   sortie    { first: [lo,hi] s of the first strike, every: [lo,hi] s between strikes, squad: [lo,hi], warn: s,
+//             max: no strike after that many squads stood (optional; stage 0) }
 //   swing     stage 2 only: { every: s } x20 / x99 arches swap the left and centre corridors
 //   glow      golden gate { first: [lo,hi] s of the first burn, len: s burning, tele: s flicker before a burn,
 //             gap: [lo,hi] s between a burn's end and the next burn, mult: gold body worth, open: only open gates glow }
 //   goldStar  third star "gold rush": share of landed bodies that were gold (calibrated per stage on pick seeds)
-//   K         constant overrides for this stage only (e.g. FEVER_FILL)
+//   K         constant overrides for this stage only (e.g. FEVER_FILL; stage 0 also F0, FRONT_FALL_MAX)
+//   look      stage 0 only: draw it like that stage (1 = noon snow)
 
 // RULES-v2 2.1 "change to prove": an irregular glow clock with quiet windows; P1c round 1: mult 3 -> 4
 export const GLOW = { first: [3, 8], len: 3, tele: 3, gap: [1.5, 4], mult: 4, open: true };
 
 export const STAGES = {
+  // P1e: the practice stage, the entry for a first-time player. Same rules and gates; drawn like stage 1 (noon snow,
+  // `look: 1`). A weak castle (small mass, low frontage, slow front), a 3 s left plug, an x999 plug that one FEVER blast or
+  // ~8 s of stream opens, at most two small sorties after 25 s with a long warning, a longer glow, a fast FEVER meter.
+  0: {
+    id: 0, name: 'れんしゅう', look: 1,
+    R0: 13000, rho: 6, rhoT: 40, Fr: 790, guard: 0, arm: 0,
+    plug: [18, 0, 48], plugVar: 0.1,
+    sortie: { first: [25, 30], every: [14, 18], squad: [8, 12], warn: 6, max: 2 },
+    glow: { ...GLOW, len: 4 }, goldStar: 0.31,
+    K: { FEVER_FILL: 3000, F0: 0.6, FRONT_FALL_MAX: 0.013 },
+  },
   1: {
     id: 1, name: 'Snow Break',
     R0: 32000, rho: 16, rhoT: 60, Fr: 588, guard: 0, arm: 0,                 // P1c: R0 26000, Fr 665
@@ -45,3 +58,4 @@ export const STAGES = {
 };
 
 export const STAGE_IDS = [1, 2, 3];
+export const PRACTICE_STAGE = 0; // P1e: the entry for a first-time player (not in STAGE_IDS: the CI tables stay 1-3)

@@ -141,6 +141,44 @@ describe('sim3 rules', () => {
   });
 });
 
+describe('sim3 practice stage 0 (P1e)', () => {
+  it('is created like the others and reads through the same view()', () => {
+    const s = createStage(0, 5);
+    expect(s.stageId).toBe(0);
+    run(s, 30 * 10, fire(1));
+    const v = view(s);
+    expect(v.stageId).toBe(0);
+    expect(Object.keys(v).sort()).toEqual(['blue', 'cannon', 'corridors', 'fever', 'front', 'inFlight', 'over', 'red', 'reinforcements', 'result', 'stageId', 'stars', 't', 'tick'].sort());
+    expect(v.corridors.map((c) => c.gate)).toEqual(['x99', 'x20', 'x999']);
+    expect(STAGES[0].look).toBe(1);
+  });
+  it('the left plug takes about 3 s of stream, the x999 plug about 8 s', () => {
+    for (const [c, lo, hi] of [[0, 2.5, 3.8], [2, 7, 9.5]]) {
+      const s = createStage(0, 7, quiet(0));
+      let t = -1;
+      run(s, 30 * 15, (x) => { if (t < 0 && x.plug[c] === 0) t = x.t; return fire(c); });
+      expect(t - 0.6).toBeGreaterThanOrEqual(lo); // minus the 0.6 s flight
+      expect(t - 0.6).toBeLessThanOrEqual(hi);
+    }
+  });
+  it('no sortie before 25 s, at most two, announced 6 s ahead', () => {
+    for (let k = 0; k < 6; k++) {
+      const s = createStage(0, seedOf(0, k));
+      const h = human({ seed: k });
+      const horns = [], stands = [];
+      while (!s.over) { step(s, h.act(s)); for (const e of s.ev) { if (e.type === 'horn') horns.push(e); if (e.type === 'squadStand') stands.push(e); } }
+      expect(stands.length).toBeLessThanOrEqual(2);
+      for (const e of stands) expect(e.t).toBeGreaterThanOrEqual(25);
+      for (const e of horns) expect(e.inS).toBeGreaterThanOrEqual(5.9);
+    }
+  });
+  it('doing nothing loses, never before 40 s; same seed, same game', () => {
+    for (let k = 0; k < 10; k++) { const r = play(0, LAZY.nothing, k); expect(r.win).toBe(false); expect(r.time).toBeGreaterThanOrEqual(40); }
+    const f = (k) => human({ seed: k });
+    expect(play(0, f, 3).hash).toBe(play(0, f, 3).hash);
+  });
+});
+
 describe('sim3 renderer interface (API.md)', () => {
   it('view() has the documented shape every frame', () => {
     const s = createStage(2, 7);

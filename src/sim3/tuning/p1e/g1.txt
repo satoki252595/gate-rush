@@ -1,0 +1,371 @@
+
+=== STAGE 0 "れんしゅう" [Fr330-R14000]  R0 14000 rho 6/40 s Fr 330 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  54.0  54.0    46.0       -     29.0      16.2       51.4      2.0      -
+h25                    100  100%  29.6  29.6    26.1       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  28.6  28.6    25.9       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  30.0  30.0    27.1       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  72.2  72.2    66.6       -        -         -          -      2.0      -
+hold-biggest           100  100%  58.9  58.9    55.9       -        -         -        8.6      2.0      -
+dig-first              100  100%  31.9  31.9    29.6       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  40.6  40.6    32.9       -     18.9      10.2       24.1      1.0      -
+sweep-2                100  100%  37.6  37.6    30.9       -     18.2       7.8       23.6      1.0      -
+sweep-4                100  100%  38.4  38.4    33.1       -     14.8       3.7       23.9      1.0      -
+biggest-open           100  100%  31.3  31.3    29.6       -     14.6       3.7       14.6      1.0      -
+reactive               100  100%  92.4  92.4    84.3       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  28.8  28.8    27.1       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  72.2  72.2    66.6       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  32.1  32.1    30.2       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  72.2  72.2    66.6       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 54.0 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+FAIL  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 66.6 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.72  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.79  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.96  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 13.00 s (16.00 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 77.4% / 81.1% / 96.9% / 22.0 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.90 / undefined; 0.73 / undefined
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 29.6 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 72.2, hold-biggest 100% 58.9, dig-first 100% 31.9, sweep-1 100% 40.6, sweep-2 100% 37.6, sweep-4 100% 38.4, biggest-open 100% 31.3, reactive 100% 92.4, reactive-rings 100% 28.8, x20-fever-x999 100% 72.2, x20-x99-fever-x999 100% 32.1, glow-chaser 100% 72.2
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 37% / 29%; 85%
+
+=== STAGE 0 "れんしゅう" [Fr330-R18000]  R0 18000 rho 6/40 s Fr 330 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  57.6  57.6    48.5       -     29.0      16.2       51.4      2.0      -
+h25                    100  100%  33.0  33.0    28.3       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  31.7  31.7    28.2       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  33.0  33.0    29.7       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  81.9  81.9    75.9       -        -         -          -      2.0      -
+hold-biggest           100  100%  64.3  64.3    61.3       -        -         -        8.6      2.0      -
+dig-first              100  100%  35.5  35.5    31.2       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  43.2  43.2    37.1       -     18.9      10.2       24.1      1.0      -
+sweep-2                100  100%  41.5  41.5    35.5       -     18.2       7.8       23.6      1.0      -
+sweep-4                100  100%  42.5  42.5    36.4       -     14.8       3.7       23.9      1.0      -
+biggest-open           100  100%  36.5  36.5    33.7       -     14.6       3.7       14.6      1.0      -
+reactive               100  100% 105.9 105.9    97.4       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  33.5  33.5    29.9       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  81.9  81.9    75.9       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  35.8  35.8    33.2       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  81.9  81.9    75.9       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 57.6 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+FAIL  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 75.9 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.73  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.77  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.98  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 13.00 s (16.50 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 76.4% / 88.4% / 97.0% / 22.5 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.88 / undefined; 0.72 / 0.94
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 33.0 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 81.9, hold-biggest 100% 64.3, dig-first 100% 35.5, sweep-1 100% 43.2, sweep-2 100% 41.5, sweep-4 100% 42.5, biggest-open 100% 36.5, reactive 100% 105.9, reactive-rings 100% 33.5, x20-fever-x999 100% 81.9, x20-x99-fever-x999 100% 35.8, glow-chaser 100% 81.9
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 36% / 28%; 90%
+
+=== STAGE 0 "れんしゅう" [Fr330-R23000]  R0 23000 rho 6/40 s Fr 330 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  62.7  62.7    53.4       -     29.0      16.2       51.4      2.0      -
+h25                    100  100%  37.3  37.3    32.8       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  36.0  36.0    32.3       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  37.5  37.5    34.3       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  92.5  92.5    86.2       -        -         -          -      2.0      -
+hold-biggest           100  100%  70.1  70.1    66.8       -        -         -        8.6      2.0      -
+dig-first              100  100%  38.7  38.7    34.3       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  45.8  45.8    39.3       -     18.9      10.2       24.1      2.0      -
+sweep-2                100  100%  44.7  44.7    38.0       -     18.2       7.8       23.6      2.0      -
+sweep-4                100  100%  47.0  47.0    40.7       -     14.8       3.7       23.9      2.0      -
+biggest-open           100  100%  42.3  42.3    38.3       -     14.6       3.7       14.6      1.0      -
+reactive               100  100% 120.7 120.7   112.1       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  35.9  35.9    32.7       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  92.5  92.5    86.2       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  39.1  39.1    36.1       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  92.5  92.5    86.2       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 62.7 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+PASS  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 86.2 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.74  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.76  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.97  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 13.50 s (16.50 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 75.8% / 85.6% / 98.3% / 22.5 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.83 / undefined; 0.72 / 0.90
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 37.3 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 92.5, hold-biggest 100% 70.1, dig-first 100% 38.7, sweep-1 100% 45.8, sweep-2 100% 44.7, sweep-4 100% 47.0, biggest-open 100% 42.3, reactive 100% 120.7, reactive-rings 100% 35.9, x20-fever-x999 100% 92.5, x20-x99-fever-x999 100% 39.1, glow-chaser 100% 92.5
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 36% / 28%; 85%
+
+=== STAGE 0 "れんしゅう" [Fr380-R14000]  R0 14000 rho 6/40 s Fr 380 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  54.8  54.8    46.3       -     29.0      16.2       51.4      2.0      -
+h25                    100  100%  29.8  29.8    26.2       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  28.8  28.8    26.0       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  30.2  30.2    27.2       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  74.9  74.9    68.8       -        -         -          -      2.0      -
+hold-biggest           100  100%  59.7  59.7    56.6       -        -         -        8.6      2.0      -
+dig-first              100  100%  32.0  32.0    29.7       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  41.0  41.0    33.1       -     18.9      10.2       24.1      1.0      -
+sweep-2                100  100%  38.2  38.2    31.0       -     18.2       7.8       23.6      1.0      -
+sweep-4                100  100%  38.7  38.7    33.2       -     14.8       3.7       23.9      1.0      -
+biggest-open           100  100%  31.5  31.5    29.7       -     14.6       3.7       14.6      1.0      -
+reactive               100  100%  99.1  99.1    89.7       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  29.0  29.0    27.2       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  74.9  74.9    68.8       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  32.3  32.3    30.4       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  74.9  74.9    68.8       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 54.8 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+FAIL  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 68.8 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.72  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.79  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.96  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 14.50 s (17.00 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 77.2% / 80.9% / 96.9% / 23.0 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.91 / undefined; 0.73 / 0.97
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 29.8 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 74.9, hold-biggest 100% 59.7, dig-first 100% 32.0, sweep-1 100% 41.0, sweep-2 100% 38.2, sweep-4 100% 38.7, biggest-open 100% 31.5, reactive 100% 99.1, reactive-rings 100% 29.0, x20-fever-x999 100% 74.9, x20-x99-fever-x999 100% 32.3, glow-chaser 100% 74.9
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 37% / 29%; 85%
+
+=== STAGE 0 "れんしゅう" [Fr380-R18000]  R0 18000 rho 6/40 s Fr 380 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  58.3  58.3    48.9       -     29.0      16.2       51.4      2.0      -
+h25                    100  100%  33.3  33.3    28.4       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  31.9  31.9    28.3       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  33.3  33.3    30.0       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  85.0  85.0    78.5       -        -         -          -      2.0      -
+hold-biggest           100  100%  65.2  65.2    62.0       -        -         -        8.6      2.0      -
+dig-first              100  100%  35.6  35.6    31.2       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  43.5  43.5    37.3       -     18.9      10.2       24.1      2.0      -
+sweep-2                100  100%  41.7  41.7    35.8       -     18.2       7.8       23.6      1.0      -
+sweep-4                100  100%  42.9  42.9    36.8       -     14.8       3.7       23.9      2.0      -
+biggest-open           100  100%  37.0  37.0    34.1       -     14.6       3.7       14.6      1.0      -
+reactive               100  100% 113.8 113.8   104.0       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  33.6  33.6    30.2       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  85.0  85.0    78.5       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  36.2  36.2    33.6       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  85.0  85.0    78.5       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 58.3 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+FAIL  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 78.5 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.73  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.77  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.98  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 15.00 s (17.00 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 76.2% / 86.7% / 97.0% / 23.0 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.88 / undefined; 0.72 / 0.91
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 33.3 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 85.0, hold-biggest 100% 65.2, dig-first 100% 35.6, sweep-1 100% 43.5, sweep-2 100% 41.7, sweep-4 100% 42.9, biggest-open 100% 37.0, reactive 100% 113.8, reactive-rings 100% 33.6, x20-fever-x999 100% 85.0, x20-x99-fever-x999 100% 36.2, glow-chaser 100% 85.0
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 36% / 28%; 90%
+
+=== STAGE 0 "れんしゅう" [Fr380-R23000]  R0 23000 rho 6/40 s Fr 380 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  64.2  64.2    54.4       -     29.0      16.2       52.1      2.0      -
+h25                    100  100%  37.6  37.6    32.9       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  36.3  36.3    32.6       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  37.9  37.9    34.4       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  96.2  96.2    89.2       -        -         -          -      2.0      -
+hold-biggest           100  100%  71.0  71.0    67.5       -        -         -        8.6      2.0      -
+dig-first              100  100%  38.8  38.8    34.5       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  46.4  46.4    39.5       -     18.9      10.2       24.1      2.0      -
+sweep-2                100  100%  45.0  45.0    38.2       -     18.2       7.8       23.6      2.0      -
+sweep-4                100  100%  47.3  47.3    40.9       -     14.8       3.7       23.9      2.0      -
+biggest-open           100  100%  42.6  42.6    38.5       -     14.6       3.7       14.6      1.0      -
+reactive               100  100% 130.2 130.2   119.7       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  36.1  36.1    32.7       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  96.2  96.2    89.2       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  39.3  39.3    36.2       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  96.2  96.2    89.2       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 64.2 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+PASS  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 89.2 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.74  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.76  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.97  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 15.00 s (17.50 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 75.7% / 85.0% / 98.3% / 23.5 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.83 / undefined; 0.71 / 0.89
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 37.6 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 96.2, hold-biggest 100% 71.0, dig-first 100% 38.8, sweep-1 100% 46.4, sweep-2 100% 45.0, sweep-4 100% 47.3, biggest-open 100% 42.6, reactive 100% 130.2, reactive-rings 100% 36.1, x20-fever-x999 100% 96.2, x20-x99-fever-x999 100% 39.3, glow-chaser 100% 96.2
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 36% / 28%; 84%
+
+=== STAGE 0 "れんしゅう" [Fr430-R14000]  R0 14000 rho 6/40 s Fr 430 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  55.6  55.6    46.7       -     29.0      16.2       51.4      2.0      -
+h25                    100  100%  29.9  29.9    26.3       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  28.9  28.9    26.1       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  30.3  30.3    27.3       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  78.1  78.1    71.3       -        -         -          -      2.0      -
+hold-biggest           100  100%  60.5  60.5    57.3       -        -         -        8.6      2.0      -
+dig-first              100  100%  32.1  32.1    29.8       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  41.3  41.3    33.2       -     18.9      10.2       24.1      1.0      -
+sweep-2                100  100%  38.5  38.5    31.2       -     18.2       7.8       23.6      1.0      -
+sweep-4                100  100%  38.9  38.9    33.4       -     14.8       3.7       23.9      1.0      -
+biggest-open           100  100%  31.8  31.8    29.8       -     14.6       3.7       14.6      1.0      -
+reactive               100  100% 107.6 107.6    96.2       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  29.3  29.3    27.3       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  78.1  78.1    71.3       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  32.5  32.5    30.5       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  78.1  78.1    71.3       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 55.6 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+FAIL  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 71.3 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.72  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.79  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.96  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 15.50 s (17.50 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 77.0% / 80.6% / 96.9% / 25.0 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.90 / undefined; 0.68 / 0.94
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 29.9 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 78.1, hold-biggest 100% 60.5, dig-first 100% 32.1, sweep-1 100% 41.3, sweep-2 100% 38.5, sweep-4 100% 38.9, biggest-open 100% 31.8, reactive 100% 107.6, reactive-rings 100% 29.3, x20-fever-x999 100% 78.1, x20-x99-fever-x999 100% 32.5, glow-chaser 100% 78.1
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 37% / 28%; 85%
+
+=== STAGE 0 "れんしゅう" [Fr430-R18000]  R0 18000 rho 6/40 s Fr 430 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  59.2  59.2    49.3       -     29.0      16.2       51.4      2.0      -
+h25                    100  100%  33.6  33.6    28.5       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  32.2  32.2    28.4       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  33.6  33.6    30.2       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100%  88.6  88.6    81.4       -        -         -          -      2.0      -
+hold-biggest           100  100%  66.1  66.1    62.8       -        -         -        8.6      2.0      -
+dig-first              100  100%  35.9  35.9    31.3       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  43.8  43.8    37.5       -     18.9      10.2       24.1      2.0      -
+sweep-2                100  100%  42.1  42.1    35.9       -     18.2       7.8       23.6      1.0      -
+sweep-4                100  100%  43.6  43.6    37.2       -     14.8       3.7       23.9      2.0      -
+biggest-open           100  100%  37.5  37.5    34.5       -     14.6       3.7       14.6      1.0      -
+reactive               100  100% 124.0 124.0   112.1       -        -       3.7          -      2.0      -
+reactive-rings         100  100%  33.8  33.8    30.4       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100%  88.6  88.6    81.4       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  36.5  36.5    34.0       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100%  88.6  88.6    81.4       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 59.2 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+PASS  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 81.4 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.73  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.77  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.98  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 15.50 s (17.00 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 76.0% / 86.2% / 97.1% / 25.0 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.88 / undefined; 0.66 / 0.90
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 33.6 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 88.6, hold-biggest 100% 66.1, dig-first 100% 35.9, sweep-1 100% 43.8, sweep-2 100% 42.1, sweep-4 100% 43.6, biggest-open 100% 37.5, reactive 100% 124.0, reactive-rings 100% 33.8, x20-fever-x999 100% 88.6, x20-x99-fever-x999 100% 36.5, glow-chaser 100% 88.6
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 36% / 28%; 87%
+
+=== STAGE 0 "れんしゅう" [Fr430-R23000]  R0 23000 rho 6/40 s Fr 430 plug [18,0,48] sortie {"first":[25,30],"every":[14,18],"squad":[8,12],"warn":6,"max":2} glow len 4 K {"FEVER_FILL":3000,"FRONT_DOWN":0.008,"FRONT_FALL_MAX":0.015}  seeds 100 planner 0
+row                      n  win%  tMed  tWin tWinMin lossMin  1st pop  x99 open  x999 open  sorties  def%L
+newcomer               100  100%  65.9  65.9    55.4       -     29.0      16.2       52.1      2.0      -
+h25                    100  100%  37.7  37.7    33.0       -     14.3       4.3       14.3      1.0      -
+h10                    100  100%  36.5  36.5    32.8       -     13.6       3.8       13.6      1.0      -
+h25-slow               100  100%  38.2  38.2    34.6       -     14.6       4.3       14.6      1.0      -
+nothing                100    0%  58.3     -       -    57.3        -         -          -      1.0     0%
+hold-x20               100  100% 100.3 100.3    92.6       -        -         -          -      2.0      -
+hold-biggest           100  100%  71.9  71.9    68.4       -        -         -        8.6      2.0      -
+dig-first              100  100%  38.9  38.9    34.7       -     16.4       3.7       12.4      1.0      -
+sweep-1                100  100%  46.9  46.9    39.6       -     18.9      10.2       24.1      2.0      -
+sweep-2                100  100%  45.3  45.3    38.4       -     18.2       7.8       23.6      2.0      -
+sweep-4                100  100%  47.7  47.7    41.1       -     14.8       3.7       23.9      2.0      -
+biggest-open           100  100%  42.9  42.9    38.7       -     14.6       3.7       14.6      1.0      -
+reactive               100   99% 142.4 142.4   129.5   150.0        -       3.7          -      2.0   100%
+reactive-rings         100  100%  36.2  36.2    32.8       -     12.8       3.7       12.8      1.0      -
+x20-fever-x999         100  100% 100.3 100.3    92.6       -        -         -          -      2.0      -
+x20-x99-fever-x999     100  100%  39.6  39.6    36.3       -     17.2       9.7       17.2      1.0      -
+glow-chaser            100  100% 100.3 100.3    92.6       -        -         -          -      2.0      -
+PASS  S0 newcomer wins: 100%  [required >= 85%]
+PASS  S0 newcomer median time: 65.9 s  [required 45-70 s]
+PASS  S0 newcomer losses: share of the reds defeated (median): no losses  [required >= 50%]
+PASS  S0 "nothing" loses, not before 40 s: wins 0%, earliest loss 57.3 s  [required wins 0%, loss >= 40 s]
+PASS  S0 "hold x20 only" wins take at least 80 s: wins 100%, fastest 92.6 s  [required every win >= 80 s]
+PASS  S0 human model wins (25% / 10% slips): 100% / 100%  [required >= 97%]
+PASS  S0 earliest loss, any bot: 57.3 s (nothing)  [required >= 40 s]
+PASS  S0 (front, human 25% + 10%) below the gate row, median share of a win (p90): 0% (0%)  [required <= 10%]
+PASS  S0 (front, human 25% + 10%) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S0 (front, human 25% + 10%) median front once x99 is open (wins): 0.74  [required >= 0.45]
+PASS  S0 (front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median): 0.76  [required >= 0.6]
+PASS  S0 (front, human 25% + 10%) front when the last red falls (median): 0.97  [required >= 0.85]
+FAIL  S0 (front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max): 15.50 s (17.00 s)  [required <= 8 s]
+PASS  S0 (front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min): 16.70 s (16.67 s)  [required >= 8 s]
+INFO  S0 newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90: 0% / 0% / 75.6% / 84.2% / 98.4% / 24.5 s
+INFO  S0 front at 30 s / 60 s, median: human / newcomer: 0.83 / undefined; 0.65 / 0.87
+INFO  S0 first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%: 29.0 s (27.8-30.6) / 14.3 s (12.6-17.0)
+INFO  S0 newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean): 16.2 / 7% / 2.0 / 0.00
+INFO  S0 human 25%: median time / >95 s / slow reader (0.8 s) wins: 37.7 s / 0% / 100%
+INFO  S0 single and small rules (win%, median time): hold-x20 100% 100.3, hold-biggest 100% 71.9, dig-first 100% 38.9, sweep-1 100% 46.9, sweep-2 100% 45.3, sweep-4 100% 47.7, biggest-open 100% 42.9, reactive 99% 142.4, reactive-rings 100% 36.2, x20-fever-x999 100% 100.3, x20-x99-fever-x999 100% 39.6, glow-chaser 100% 100.3
+INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 36% / 28%; 84%
+
+112 PASS, 14 FAIL of the stage 0 lines  (2 s)
