@@ -3,28 +3,32 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#87BFE8" />
+<!-- Safari's bars take the sky colour at the top (theme-color) and the snow colour at the bottom (page background) -->
+<meta name="theme-color" content="#79B6E6" />
 <meta name="robots" content="noindex" />
-<title>Gate Rush v3 - P0 diorama prototype</title>
+<title>Gate Rush v3 - P0b diorama prototype</title>
 <style>
   /* Never 100vh: #app is sized from visualViewport by src/proto/main.ts. */
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{background:linear-gradient(#79B6E6 0 50%,#EEF4FC 50% 100%)}
   html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;
-    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;background:#0b1a33;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;
     font-family:"Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif}
+  body{background:transparent}
   #app{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;touch-action:none}
   #stage{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;overflow:hidden;touch-action:none;background:#87BFE8}
   #game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
   #fx,#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-  #hud{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:6px;padding:6px 8px 0;pointer-events:none}
-  .hbtn{pointer-events:auto;flex:none;width:44px;height:44px;border-radius:14px;border:3px solid #14234B;background:#fff;color:#14234B;
-    display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(20,35,75,.35)}
-  .hbtn svg{width:22px;height:22px}
-  .count{flex:1 1 0;min-width:0;height:44px;border-radius:22px;border:3px solid #14234B;display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;
-    box-shadow:0 3px 0 rgba(20,35,75,.35);color:#fff;font-weight:900;font-size:24px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  /* compact HUD: two numbers, pause, sound (the solver keeps every castle flag below 52 px) */
+  #hud{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:6px;padding:4px 8px 0;pointer-events:none}
+  .hbtn{pointer-events:auto;flex:none;width:40px;height:40px;border-radius:13px;border:2.5px solid #14234B;background:rgba(255,255,255,.92);color:#14234B;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(20,35,75,.3)}
+  .hbtn svg{width:20px;height:20px}
+  .count{flex:1 1 0;min-width:0;height:40px;border-radius:20px;border:2.5px solid #14234B;display:flex;align-items:center;gap:6px;padding:0 10px 0 5px;
+    box-shadow:0 2px 0 rgba(20,35,75,.3);color:#fff;font-weight:900;font-size:24px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .count b{display:inline-block;transform-origin:left center;-webkit-text-stroke:5px #14234B;paint-order:stroke fill}
   .count.red{background:linear-gradient(#F05A50,#DC2626)}
-  .count.blue{background:linear-gradient(#4F8BFF,#2563EB);justify-content:flex-end;padding:0 6px 0 10px}
+  .count.blue{background:linear-gradient(#4F8BFF,#2563EB);justify-content:flex-end;padding:0 5px 0 10px}
   .count.blue b{transform-origin:right center}
   .ico{flex:none;width:28px;height:28px;position:relative}
   .ico i{position:absolute;inset:3px 2px 1px;border-radius:50%;border:2.5px solid #14234B}
@@ -35,29 +39,48 @@
   .blue .ico i::before{content:"";position:absolute;top:-8px;left:50%;margin-left:-5px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #14234B}
   .ico i b{position:absolute;top:7px;width:5px;height:7px;border-radius:50%;background:#14234B;-webkit-text-stroke:0}
   .ico i b:first-child{left:5px} .ico i b:last-child{right:5px}
-  #hint{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);padding:10px 22px;border-radius:999px;background:rgba(20,35,75,.82);color:#fff;
-    font-size:22px;font-weight:900;white-space:nowrap;pointer-events:none;animation:pulse 1.1s ease-in-out infinite;display:flex;align-items:center;gap:8px}
-  #hint svg{width:26px;height:26px}
+  /* FEVER gauge on the fort's parapet (bottom band): fills from the start, pulses when ready, drains in FEVER */
+  #gauge{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(62%,290px);height:30px;border-radius:15px;border:2.5px solid #14234B;
+    background:rgba(20,35,75,.55);overflow:hidden;pointer-events:none;box-shadow:0 2px 0 rgba(20,35,75,.3)}
+  #gfill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#4F8BFF,#7FD0FF);border-radius:12px}
+  #gtxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:17px;letter-spacing:.08em;
+    -webkit-text-stroke:4px #14234B;paint-order:stroke fill}
+  #gauge.ready #gfill{background:linear-gradient(90deg,#FFD84A,#FFF1B0,#FFD84A);animation:gp .5s ease-in-out infinite alternate}
+  #gauge.fever #gfill{background:linear-gradient(90deg,#FFB020,#FFD84A)}
+  #gauge.ready{box-shadow:0 0 14px 4px rgba(255,216,74,.85)}
+  @keyframes gp{to{filter:brightness(1.25)}}
+  #hint{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);padding:9px 20px;border-radius:999px;background:rgba(20,35,75,.86);color:#fff;
+    font-size:21px;font-weight:900;white-space:nowrap;pointer-events:none;animation:pulse 1.1s ease-in-out infinite;display:flex;align-items:center;gap:8px}
+  #hint svg{width:24px;height:24px}
   @keyframes pulse{50%{transform:translateX(-50%) scale(1.06)}}
-  .pop{position:absolute;left:0;top:0;font-weight:900;white-space:nowrap;will-change:transform,opacity;-webkit-text-stroke:5px #14234B;paint-order:stroke fill;
-    text-shadow:0 2px 0 rgba(20,35,75,.4)}
-  .pop.g1{color:#BFF0FF;font-size:20px} .pop.g0{color:#FFE58A;font-size:24px} .pop.g2{color:#EDE6FF;font-size:30px;-webkit-text-stroke-width:6px}
-  .banner{position:absolute;left:0;right:0;top:28%;text-align:center;pointer-events:none;font-weight:900;white-space:nowrap}
+  .pop{position:absolute;left:0;top:0;font-weight:900;white-space:nowrap;will-change:transform,opacity;-webkit-text-stroke:6px #14234B;paint-order:stroke fill;
+    text-shadow:0 3px 0 rgba(20,35,75,.45)}
+  .pop.g1{color:#BFF0FF;font-size:24px} .pop.g0{color:#FFE58A;font-size:26px} .pop.g2{color:#F1EBFF;font-size:32px;-webkit-text-stroke-width:7px}
+  .banner{position:absolute;left:0;right:0;text-align:center;pointer-events:none;font-weight:900;white-space:nowrap;bottom:92px}
   .banner span{display:inline-block;padding:8px 22px;border-radius:18px;font-size:26px;color:#fff;-webkit-text-stroke:6px #14234B;paint-order:stroke fill}
   .banner.horn span{background:linear-gradient(#B91C1C,#7F1010);border:3px solid #14234B;-webkit-text-stroke:0;font-size:22px}
-  .banner.fever span{font-size:44px;font-style:italic;color:#FFD84A;-webkit-text-stroke:8px #8A4B00;text-shadow:0 0 18px rgba(255,201,60,.9)}
-  .banner.win span{font-size:46px;color:#fff;-webkit-text-stroke:8px #14234B;text-shadow:0 0 16px rgba(143,193,255,.95)}
-  #wash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 60%,rgba(255,236,150,0) 35%,rgba(255,201,60,.75) 100%)}
+  .banner.fever{bottom:auto;top:56%}
+  .banner.fever span{font-size:46px;font-style:italic;color:#FFD84A;-webkit-text-stroke:8px #8A4B00;text-shadow:0 0 18px rgba(255,201,60,.9)}
+  .banner.win span{font-size:44px;color:#fff;-webkit-text-stroke:8px #14234B;text-shadow:0 0 16px rgba(143,193,255,.95)}
+  #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(255,250,225,.9)}
   #redglow{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 60px 18px rgba(220,38,38,.75)}
-  #feverEdge{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 36px 10px rgba(255,201,60,.9)}
+  /* FEVER = a gold rim glow + speed lines radiating from the cart (no flat wash over the field) */
+  #feverEdge{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 34px 12px rgba(255,201,60,.95),inset 0 0 6px 3px rgba(255,255,255,.9)}
+  #speed{position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:repeating-conic-gradient(from var(--ang) at var(--cx,50%) var(--cy,80%),rgba(255,255,255,.0) 0deg 5deg,rgba(255,255,255,.75) 5.6deg 6.4deg,rgba(255,255,255,0) 7deg 11deg);
+    -webkit-mask:radial-gradient(circle at var(--cx,50%) var(--cy,80%),transparent 0 42%,#000 75%);mask:radial-gradient(circle at var(--cx,50%) var(--cy,80%),transparent 0 42%,#000 75%);
+    animation:spin .45s linear infinite}
+  @property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+  @keyframes spin{to{--ang:11deg}}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="stage">
     <canvas id="game"></canvas>
-    <div id="fx"><div id="wash"></div><div id="redglow"></div><div id="feverEdge"></div></div>
+    <div id="fx"><div id="speed"></div><div id="flash"></div><div id="redglow"></div><div id="feverEdge"></div></div>
     <div id="labels"></div>
+    <div id="gauge"><div id="gfill"></div><div id="gtxt">FEVER</div></div>
     <div id="hud">
       <button class="hbtn" id="pause" data-ui aria-label="pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#14234B"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#14234B"/></svg></button>
       <div class="count red" aria-label="red count"><span class="ico"><i><b></b><b></b></i></span><b id="rc">2,400</b></div>

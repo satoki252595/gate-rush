@@ -20,7 +20,9 @@ function interp(keys: Key[], t: number): number {
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /** red count (castle horde, start 2,400) */
-const RED: Key[] = [[0, 2400], [5, 2400], [9, 2110], [15, 1990], [24, 1810], [33, 1660], [40, 1530], [45.8, 1440], [50, 1370], [55, 1230], [58, 720], [60.5, 220], [62, 0], [70, 0]];
+// each x999 surge hits the front 0.95 s after its pour: the count drops in a step there (the front jumps back)
+const RED: Key[] = [[0, 2400], [5, 2400], [9, 2110], [15, 1990], [24, 1810], [33, 1660], [40, 1530], [45.8, 1440], [46.75, 1440], [46.95, 1365], [49.25, 1355], [49.45, 1290],
+  [51.75, 1280], [51.95, 1215], [54.25, 1205], [54.45, 1150], [56.75, 1130], [57.25, 780], [59.25, 720], [59.75, 300], [61.5, 80], [62, 0], [70, 0]];
 /** blue army (counted) */
 const BLUE: Key[] = [[0, 0], [1.5, 0], [1.55, 20], [2.4, 60], [3.2, 100], [4, 140], [5, 200], [9, 240], [15, 280], [15.6, 380], [20, 860], [24, 1460], [30, 2080], [36, 2600], [40, 2980], [45.8, 3300], [46.3, 4300], [50, 7400], [55, 12350], [60, 16900], [62, 17480], [70, 17480]];
 /** plug HP (bodies): x99 plug 36, x999 plug 100 */
@@ -52,11 +54,14 @@ export const BEATS: Beat[] = (() => {
     { t: 45.8, type: 'break', gate: 2 },
     { t: 61.0, type: 'lastRed' },
     { t: 62.0, type: 'win' },
+    { t: 62.35, type: 'doorBurst' },
   ];
   // x20 pops (every 0.7 s while the centre emits and is not held by a squad)
   for (let t = 2.3; t < 61; t += 0.7) if (!(t > 18 && t < 21.2)) b.push({ t, type: 'pop', gate: 1, n: 20 });
   for (let t = 16.4; t < 61; t += 1.0) if (!(t > 33 && t < 36.2)) b.push({ t, type: 'pop', gate: 0, n: 99 });
   for (let t = 46.3; t < 61; t += 2.5) b.push({ t, type: 'pop', gate: 2, n: 999 });
+  // between the x999 pours the x99 / x20 mouths throw smaller surges (the flood never stands still)
+  for (let t = 47.3; t < 59; t += 2.5) b.push({ t, type: 'surgeMini' });
   b.sort((p, q) => p.t - q.t);
   return b;
 })();
@@ -78,8 +83,10 @@ export interface ScriptState {
   autoX: number;
   churn: number;
   fire: boolean; fireRate: number;
-  /** 0..1 gold wash (FEVER pop) */
+  /** 0..1 white flash on the FEVER pop (short; FEVER itself is a rim glow + speed lines) */
   wash: number;
+  /** red pressure: the front creeps toward the gates until the blue pushes back (u) */
+  creep: number;
 }
 
 export function stateAt(t: number): ScriptState {
@@ -127,7 +134,8 @@ export function stateAt(t: number): ScriptState {
   else if (t >= 51 && t < 62) meter = Math.min(0.4, (t - 51) / 30);
   const win = t >= 62;
   const churn = t < 5 ? 0 : t < 45.8 ? 7 : t < 62 ? 230 : 0;
-  const wash = t >= 45 && t < 46.4 ? Math.max(0, 1 - Math.abs(t - 45.25) / 1.15) : t >= 45.8 && t < 46.6 ? 0.5 * (1 - (t - 45.8) / 0.8) : 0;
+  const wash = t >= 45 && t < 45.25 ? 1 - (t - 45) / 0.25 : 0;
+  const creep = t < 6 ? 0.55 * smooth(Math.min(1, t / 6)) : t < 12 ? 0.55 * (1 - smooth((t - 6) / 6)) : 0;
   return {
     t, R, A, plugHp: [hpL, hpR], plugMax: [36, 100], gateOpen: [openL, true, openR], emit,
     meter, ready: t >= 40 && t < 45, fever, feverK: fever ? 1 - (t - 45) / 6 : 0,
@@ -135,7 +143,7 @@ export function stateAt(t: number): ScriptState {
     win, winT: win ? t - 62 : 0,
     autoX, churn,
     fire: t > 0.2 && t < 61.5, fireRate: fever ? 9 : 6,
-    wash,
+    wash, creep,
   };
 }
 
