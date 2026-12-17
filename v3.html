@@ -88,7 +88,7 @@
   #fchip.on{opacity:1;transform:scale(1);animation:fcp .45s ease-in-out infinite alternate}
   @keyframes fcp{to{transform:scale(1.12);filter:brightness(1.2)}}
   /* the ghost finger (first stage-1 run only) */
-  #ghost{position:absolute;left:0;top:0;width:44px;height:44px;pointer-events:none;opacity:0;display:none;filter:drop-shadow(0 3px 2px rgba(20,35,75,.35))}
+  #ghost{position:absolute;left:0;top:0;z-index:4;width:44px;height:44px;pointer-events:none;opacity:0;display:none;filter:drop-shadow(0 3px 2px rgba(20,35,75,.35))}
   #ghost.on{display:block}
   #ghost svg{width:44px;height:44px}
   #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(255,250,225,.9)}

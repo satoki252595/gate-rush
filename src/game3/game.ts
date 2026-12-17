@@ -635,7 +635,7 @@ export class Game {
       // a thumb that rests, then flicks down fast (1.2 s loop)
       const u = (this.ghostT % 1.2) / 1.2;
       const k = u < 0.45 ? 0 : Math.min(1, (u - 0.45) / 0.15);
-      y = y0 - 30 + k * k * 70;
+      y = a.y - 130 + k * k * 80; // above the cart, clear of the tip band
       op = u < 0.1 ? u / 0.1 : u > 0.75 ? Math.max(0, (1 - u) / 0.25) : 1;
     } else if (mode.kind === 'wiggle') {
       // drag right, back, left, back (2 s loop): "put the finger down and move it"
