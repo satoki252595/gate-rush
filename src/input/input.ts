@@ -110,6 +110,7 @@ export class InputController {
   /** rearmFlick: ready() has been false since the last accepted flick */
   private flickArm = false;
   private rejT = -1e9;
+  private acceptT = -1e9;
   private hist: { t: number; x: number; y: number }[] = [];
   // rest detection (time based)
   private anchorX = 0;
@@ -286,8 +287,9 @@ export class InputController {
     }
     if (flickShape) {
       if (!this.flickUsed && cfg.ready()) {
-        this.flickPending = true; this.flickUsed = true; this.flickArm = false; this.onFever?.();
-      } else if (cfg.onFlickReject && now - this.rejT > 400) {
+        this.flickPending = true; this.flickUsed = true; this.flickArm = false; this.acceptT = now; this.onFever?.();
+      } else if (cfg.onFlickReject && now - this.rejT > 400 && now - this.acceptT > STEER.FLICK_MS + 150) {
+        // (the rest of an accepted stroke is not a refused flick)
         this.rejT = now;
         try { cfg.onFlickReject(); } catch { /* telemetry only */ }
       }

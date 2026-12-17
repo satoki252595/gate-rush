@@ -46,12 +46,12 @@ export function corridorDepth(z: number): number {
 }
 
 /** danger 0..1 (red vignette, pinch music, fort crew): only while the DRAWN edge is in the corridors AND moving down
- *  toward the fort (dz/dt > 0.05 u/s over the last second), or very deep (>= 70 % of the way); never in a winning push */
+ *  toward the fort (dz/dt > 0.12 u/s over the last second: a real collapse; a novice loss falls ~0.25 u/s), or very deep (>= 70 % of the way); never in a winning push */
 export function dangerOf(z: number, dzPerS: number): number {
   const d = corridorDepth(z);
   if (d <= 0.02) return 0;
   if (d >= 0.7) return d;
-  return dzPerS > 0.05 ? Math.min(1, 0.25 + d) : 0;
+  return dzPerS > 0.12 ? Math.min(1, 0.25 + d) : 0;
 }
 
 /** depth (u) of the red band behind the front: everything from the edge back to the castle wall (`avail`) at the start

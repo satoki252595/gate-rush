@@ -74,6 +74,8 @@ export class Game {
   private dangerOn = false;
   /** debug only: the sim does not advance in real time (screenshot runs step it with ff) */
   frozen = false;
+  /** debug only: the plan drives the input in real time */
+  auto = false;
   /** debug stage overrides of the current attempt (kept for retry / next) */
   params: Record<string, unknown> | undefined;
   readonly frames: { t: number; dt: number; cpu: number }[] = [];
@@ -238,13 +240,15 @@ export class Game {
     $('hint').classList.remove('on');
     this.audio.unlock();
     this.audio.startMusic();
-    if (!this.save.seen.aim) this.tip('ゆびを よこに うごかして ねらう', 3.2);
+    if (!this.save.seen.aim) this.tip('ゆびを よこに うごかして ねらう', 2.4);
   }
 
   private tick(): void {
     const ses = this.ses as Session3;
     const s = ses.s;
-    const inp = this.input.frame(DT, s.cx);
+    let inp = this.input.frame(DT, s.cx);
+    // debug autoplay: the human plan plays in real time with the full presentation (screenshot / overlap checks)
+    if (this.auto) { const a = brainAct(s, this.botMem, { ...BRAIN_DEFAULT, ...HUMAN_PLAN }); inp = { touch: a.touch, x: a.x, flick: a.pop }; }
     this.firing = inp.touch;
     this.ev.length = 0;
     ses.tick({ touch: inp.touch, x: inp.x, pop: inp.flick }, this.ev);
@@ -272,19 +276,23 @@ export class Game {
       if (s.st.goldArr > 0 && !this.save.seen.goldHit) { this.save.seen.goldHit = true; store.writeSave3(this.save); }
       const burning = v.corridors.findIndex((cv) => cv.glow.state === 'burning');
       let want = -1;
-      if (!this.save.seen.goldHit && burning >= 0 && v.corridors[burning].plug === 0) want = burning;
+      if (!this.save.seen.goldHit && burning >= 0 && v.corridors[burning].plug === 0 && v.cannon.corridor !== burning) want = burning;
       else if (!this.save.seen.dug && s.t >= 10 && v.corridors[0].plug > 0) want = 0;
       if (want !== this.ghostC) { this.ghostC = want; this.ghostT = 0; }
     }
-    // telemetry / coaching: the front at 30 s and 60 s, FEVER left full, squads left standing
+    this.track(s, v);
+    // the beat before an x999 release: the music holds its breath (only after a quiet spell of the big gate)
+    this.hushX999(ses, v);
+  }
+
+  /** telemetry / coaching per tick: the front at 30 s and 60 s, FEVER left full, squads left standing */
+  private track(s: Session3['s'], v: SimView): void {
     const T = this.tele;
     if (T.front30 === null && s.t >= 30) T.front30 = +s.f.toFixed(3);
     if (T.front60 === null && s.t >= 60) T.front60 = +s.f.toFixed(3);
     if (v.fever.ready) { if (T.readySince < 0) T.readySince = s.t; T.maxReadyIdleS = Math.max(T.maxReadyIdleS, s.t - T.readySince); }
     else T.readySince = -1;
     for (const cv of v.corridors) if (cv.squad && cv.squad.state !== 'announced') T.maxSquadStandS = Math.max(T.maxSquadStandS, cv.squad.standS);
-    // the beat before an x999 release: the music holds its breath (only after a quiet spell of the big gate)
-    this.hushX999(ses, v);
   }
 
   private hushX999(ses: Session3, v: SimView): void {
@@ -330,20 +338,20 @@ export class Game {
       case 'horn':
         a.sfx('surge_horn');
         this.tele.horns.push({ c: e.c, t: e.t, answerS: null });
-        if (!this.save.seen.horn) { this.save.seen.horn = true; store.writeSave3(this.save); this.tip('てきが くる ゲートを うて!', 3); }
+        if (!this.save.seen.horn) { this.save.seen.horn = true; store.writeSave3(this.save); this.tip('てきが くる ゲートを うて!', 2.4); }
         break;
       case 'squadStand': a.sfx('tempo_go'); break;
       case 'seized': a.sfx('line_break'); this.banner('warn', 'ゲートを とられた!', 1700); break;
       case 'squadClear': if (e.by === 'stream') a.sfx('lane_clear'); break;
       case 'glowFlicker':
-        if (!this.save.seen.glow) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip('ひかる ゲートに うつと ×3!', 3.2); }
+        if (!this.save.seen.glow) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
         break;
       case 'glowBurn': a.sfx('glow_burn', { frac: e.forS }); break;
       case 'feverReady':
         // ready must be impossible to miss without looking down: a short rising chime, the ring pulses, the top chip
         a.sfx('rally');
         this.readyBeep = 0;
-        if (!this.save.seen.fever) { this.tip('したに はじいて FEVER!', 4); }
+        if (!this.save.seen.fever) { this.tip('したに はじいて FEVER!', 2.8); }
         break;
       case 'feverPop':
         a.sfx('fever_start');
@@ -617,6 +625,7 @@ export class Game {
       this.ev.length = 0;
       ses.tick(inp, this.ev);
       const v = ses.view();
+      this.track(ses.s, v);
       for (const e of this.ev) { this.scene.onEvent(e, ses, v); if (e.type === 'win' || e.type === 'loss') this.direct(e, ses, v); }
       if (i % 3 === 2 || i === n - 1) this.scene.draw(ses, 1, 3 * DT, 3 * DT, { firing: true, started: true, danger: 0 });
     }
@@ -674,6 +683,7 @@ export function installDebug(g: Game): void {
     ff: (sec: number, mode?: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow') => { g.ff(sec, mode); return g.dbgState(); },
     lossTip: () => g.lossTip(),
     freeze: (on = true) => { g.frozen = !!on; },
+    autoplay: (on = true) => { g.auto = !!on; if (on && g.holding) g.input.touchedOnce = true; },
     rects: (o?: { cartX?: number; shake?: [number, number] }) => g.scene.rects(o),
     peakRects: () => g.scene.peakRects(),
     solver: () => g.scene.solver(),

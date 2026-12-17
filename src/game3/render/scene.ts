@@ -369,7 +369,7 @@ export class Scene3 {
     this.mouthEl[c] = el;
     const bar = el.querySelector('b') as HTMLElement;
     bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: inS * 1000, easing: 'linear', fill: 'forwards' });
-    this.placeLabel(el, c, 1.5);
+    this.placeLabel(el, c, 1.85);
   }
   /** a label centred on the corridor floor `dz` u in front of the arch (the mouth, where a squad will stand) */
   private placeLabel(el: HTMLElement, c: number, dz: number): void {
@@ -713,6 +713,12 @@ export class Scene3 {
     for (let g = 0; g < 3; g++) {
       const lift = this.swingT < 1 && this.typeFrom[g] !== this.typeTo[g] ? Math.sin(this.swingT * Math.PI) * 0.8 : 0;
       for (const o2 of w.gates.movers[g]) { o2.position.x = this.typeX[g]; }
+      // the stage 2 swing warning nudges the two swinging BOARDS toward each other (the glow lives on arch + halo)
+      if (this.swingFlash > 0 && g !== 2 && ses) {
+        const c = ses.s.type.indexOf(g);
+        const dir = c === 0 ? 1 : c === 1 ? -1 : 0;
+        w.gates.boards[g].position.x = this.typeX[g] + dir * 0.28 * Math.abs(Math.sin(this.swingFlash * 9));
+      }
       w.gates.arches[g].position.y = lift;
     }
     const gp = [0, 1, 2].map((c) => glowPhase(v.corridors[c].glow, tele, len));
@@ -731,7 +737,7 @@ export class Scene3 {
       w.gates.rings[g].uniforms.uOn.value = live || cv.queue > 0 ? 1 : 0;
       const ann = cv.squad && cv.squad.state === 'announced';
       w.gates.rings[g].uniforms.uWarn.value = ann ? 0.6 + 0.4 * Math.sin(this.rigT * 12) : halted ? 0.85 : 0;
-      const flash = this.swingFlash > 0 && g !== 2 ? (Math.sin(this.swingFlash * 18) > 0 ? 0.6 : 0) : 0;
+      const flash = this.swingFlash > 0 && g !== 2 ? 0.35 + 0.35 * Math.sin(this.swingFlash * 18) : 0;
       const dim = open ? 0 : 0.3;
       const seized = cv.squad && cv.squad.state === 'seized';
       // a squad in the mouth (any size) halts the gate: dark red arch, red bars across the mouth, a tag on the mouth
@@ -766,7 +772,7 @@ export class Scene3 {
       }
       // horn banner / seized tag follow the arch
       if (this.mouthEl[c] && !ann) { this.mouthEl[c]!.remove(); this.mouthEl[c] = null; }
-      if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 1.5);
+      if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 1.85);
       if (this.seizedEl[c]) this.placeLabel(this.seizedEl[c]!, c, 2.5);
       // the mouth tag: "とまった!" while a squad stands, "とられた!" once seized
       const tag = seized ? 'とられた!' : stopped ? 'とまった!' : null;

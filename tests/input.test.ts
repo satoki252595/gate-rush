@@ -557,7 +557,7 @@ describe('v3: FEVER again and again with the thumb held down (rearmFlick)', () =
       spendAndRefill(rig);
     }
     expect(rig.inp.down).toBe(true); // never lifted
-    expect(rejected).toBe(0);
+    expect(rejected).toBe(0); // the tail of an accepted stroke is not a refused flick
   });
 
   it('one stroke never fires twice: still ready (not yet spent) -> the same touch cannot pop again', () => {

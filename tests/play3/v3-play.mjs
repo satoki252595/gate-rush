@@ -29,7 +29,7 @@ async function playOut(page, W, H, opts = {}) {
   await page.mouse.move(fx, fy);
   await page.mouse.down();
   const t0 = Date.now();
-  let flicks = 0, moves = 0, lastTick = -1, frozen = 0, maxInFlight = 0, finale = null, pauseDone = !opts.pauseAt, hideDone = !opts.hideAt;
+  let flicks = 0, downs = 1, moves = 0, lastTick = -1, frozen = 0, maxInFlight = 0, finale = null, pauseDone = !opts.pauseAt, hideDone = !opts.hideAt;
   const checks = {};
   for (;;) {
     const s = await page.evaluate(() => {
@@ -55,7 +55,7 @@ async function playOut(page, W, H, opts = {}) {
       await sleep(150);
       const c = await page.evaluate(() => ({ mode: window.__dbg.state().mode, enabled: window.__dbg.input().enabled }));
       checks.pause = { paused: a.mode === 'paused' && a.screen === 'pause', inputOffWhilePaused: !a.enabled, frozen: b2 === a.tick, resumed: c.mode === 'play' && c.enabled };
-      await page.mouse.move(fx, fy); await page.mouse.down();
+      await page.mouse.move(fx, fy); await page.mouse.down(); downs++;
       continue;
     }
     // hidden / back: the page reports hidden (visibilitychange), then visible; the resume overlay waits for a tap
@@ -74,7 +74,7 @@ async function playOut(page, W, H, opts = {}) {
       await sleep(200);
       const c = await page.evaluate(() => ({ mode: window.__dbg.state().mode, enabled: window.__dbg.input().enabled }));
       checks.hidden = { hidden: a.mode === 'hidden', inputOff: !a.enabled, frozen: b2.tick === a.tick, overlay: b2.screen === 'hidden', resumedByTap: c.mode === 'play' && c.enabled };
-      await page.mouse.move(fx, fy); await page.mouse.down();
+      await page.mouse.move(fx, fy); await page.mouse.down(); downs++;
       continue;
     }
     // the novice (lose path): drags to the centre gate once and holds; never steers to a plug, a squad or the glow
@@ -86,13 +86,12 @@ async function playOut(page, W, H, opts = {}) {
       fx = nx; moves++;
     }
     if (!opts.novice && s.b.pop && s.ready) {
-      // the FEVER flick: 62 px down inside ~50 ms and the thumb lifts (the live input takes one flick per touch),
-      // then it comes back down where it was and keeps steering (relative drag: the re-grip does not move the cannon)
-      await page.mouse.move(fx, fy + 30); await page.mouse.move(fx, fy + 62);
-      await page.mouse.up();
+      // the FEVER flick (P2b): 70 px down inside ~50 ms with the thumb KEPT DOWN, then it creeps back up (no gesture);
+      // every FEVER of the run is popped inside one continuous touch unless pause / hidden made the thumb lift
+      await page.mouse.move(fx, fy + 35); await page.mouse.move(fx, fy + 70);
       flicks++;
-      await sleep(90);
-      await page.mouse.move(fx, fy); await page.mouse.down();
+      await sleep(60);
+      for (let k = 1; k <= 7; k++) { await page.mouse.move(fx, fy + 70 - k * 10); await sleep(45); }
     }
     if (opts.finaleAt && s.red < opts.finaleAt && !finale) {
       await page.evaluate(() => window.__dbg.stats()); // reset window: stats keep the last 5 s
@@ -102,7 +101,8 @@ async function playOut(page, W, H, opts = {}) {
     await sleep(70);
   }
   await page.mouse.up();
-  return { ms: Date.now() - t0, flicks, moves, maxInFlight, finale, checks };
+  const tele = await page.evaluate(() => window.__dbg.telemetry().slice(-1)[0] || null);
+  return { ms: Date.now() - t0, flicks, downs, moves, maxInFlight, finale, checks, rejectedFlicks: tele && tele.rejectedFlicks };
 }
 
 async function textCheck(page) {
