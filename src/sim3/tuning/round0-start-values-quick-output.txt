@@ -1,0 +1,180 @@
+
+=== STAGE 1 "Snow Break"  seeds 40 (planner rows 20), validation seeds 1000..; mass sweep x0.9 / x1.1
+best reflex script (picked on 30 seeds, 100% there): topup|x99@0|x999:s+0|def:never|pop:plug|minF0.35
+best open-loop schedule (picked on 30 seeds, 100% there): sched x20<0|cyc1/2|x999:s30|c0.8|pop:plug
+per-seed oracle over all 5824 reflex scripts (pick seeds): 100%
+bot                      win%  -10%  +10%  tWinMed  tMed lossMin  tMax  >90   A_end  gate%   x20   x99  x999 seiz pops
+nothing                    0%    0%    0%        -  22.0    21.1  22.8    0       0     0%     -     -     - 0.00 0.00
+hold-x20                   0%    3%    0%        -  58.0    40.4  73.4    0      11    94%   0.8     -     - 0.00 0.00
+hold-biggest               0%    0%    0%        -  22.0    21.1  27.5    0       0    33%     -     -  21.0 0.03 0.00
+dig-first                  0%    0%    0%        -  27.9    25.2  29.1    0       0    86%     -   7.1     - 0.00 0.00
+sweep-1                    0%    0%    0%        -  23.5    22.4  24.9    0       0    80%   1.9  23.6     - 0.00 0.00
+sweep-2                    0%    0%    0%        -  27.4    24.0  31.8    0     207    93%   2.9  20.7     - 0.72 0.00
+sweep-4                    0%    0%    0%        -  35.9    30.3  43.1    0     185    95%   4.9  16.1     - 1.13 0.00
+reactive                   0%    0%    0%        -  46.5    38.7  57.3    0       2    93%   7.4   7.1     - 0.00 0.00
+reactive-rings           100%  100%  100%     37.0  37.0       -  39.8    0    3422    98%   7.4   7.1  36.8 0.00 1.00
+biggest-open             100%  100%  100%     31.4  31.4       -  40.7    0    4622    99%   8.9   7.1  29.3 0.57 1.00
+x20-fever-x999             0%    3%    0%        -  58.0    40.4  73.4    0      11    94%   0.8     -     - 0.00 0.00
+x20-x99-fever-x999       100%  100%  100%     29.0  29.0       -  38.5    0    5311    98%   0.8  13.1  25.9 0.00 1.00
+best-script              100%  100%  100%     27.1  27.1       -  31.4    0    6064    99%  10.2   7.1  24.4 0.07 1.00
+best-schedule            100%  100%  100%     26.8  26.8       -  30.4    0    3758    99%   8.4   7.1     - 0.03 1.00
+planner                  100%  100%  100%     25.2  25.2       -  28.5    0    6287    99%   9.2   7.5  22.3 0.00 1.00
+human-0.35                60%   60%   60%     45.0  44.4    28.7  54.1    0    2769    96%   0.8  12.0  42.5 0.55 0.60
+human-0.8                 55%   55%   55%     44.5  41.7    28.1  59.9    0    2649    96%   0.8  12.7  41.0 0.50 0.53
+never-x99                 30%   30%   30%     44.8  51.0    27.4  66.0    0      17    94%   0.8     -  21.0 0.00 0.30
+never-x999-never-fever   100%  100%  100%     37.1  37.1       -  39.8    0    3278    98%   9.2   7.5     - 0.00 0.00
+never-defend             100%  100%  100%     25.2  25.2       -  28.5    0    6287    99%   9.2   7.5  22.3 0.00 1.00
+
+=== STAGE 2 "Swinging Gates"  seeds 40 (planner rows 20), validation seeds 1000..; mass sweep x0.9 / x1.1
+best reflex script (picked on 30 seeds, 100% there): topup|x99@0|x999:s+0|def:always|pop:plug|minF0
+best open-loop schedule (picked on 30 seeds, 100% there): sched x20<0|cyc1.5/2|x999:fever|c0.8|pop:plug
+per-seed oracle over all 5824 reflex scripts (pick seeds): 100%
+bot                      win%  -10%  +10%  tWinMed  tMed lossMin  tMax  >90   A_end  gate%   x20   x99  x999 seiz pops
+nothing                    0%    0%    0%        -  21.9    21.0  22.7    0       0     0%     -     -     - 0.00 0.00
+hold-x20                  57%   70%   50%     43.2  43.2    32.6  57.3    0    1727    97%   0.8  12.5     - 1.63 0.78
+hold-biggest               0%    0%    0%        -  22.0    21.0  25.0    0       0    25%     -     -  21.0 0.00 0.00
+dig-first                  0%    0%    0%        -  25.8    24.5  26.5    0       0    77%  22.4   8.0     - 0.00 0.00
+sweep-1                    0%    0%    0%        -  25.6    23.2  27.9    0       0    91%   1.9  12.9     - 0.45 0.00
+sweep-2                    0%    0%    0%        -  25.4    23.6  28.9    0       0    92%   2.9  14.9     - 0.47 0.00
+sweep-4                    0%    0%    0%        -  28.0    25.1  32.8    0     106    91%   4.9  25.1     - 0.90 0.00
+reactive                 100%  100%  100%     39.2  39.2       -  49.0    0    3111    98%   8.2   8.0  33.0 0.00 1.00
+reactive-rings           100%  100%  100%     40.5  40.5       -  46.8    0    4307    98%   8.2   8.0  38.6 0.00 1.00
+biggest-open              95%  100%   95%     48.8  49.1    56.1  60.1    0    2911    98%   9.7   8.0  47.7 1.13 0.72
+x20-fever-x999            78%   78%   75%     37.6  35.5    32.6  47.7    0    4487    98%   0.8  12.5  30.9 1.13 0.78
+x20-x99-fever-x999       100%  100%  100%     38.0  38.0       -  44.0    0    5737    98%   0.8  12.9  33.1 0.00 1.00
+best-script              100%  100%  100%     52.8  52.8       -  62.8    0    2637    97%  12.0   8.0  60.8 0.00 0.10
+best-schedule            100%  100%  100%     41.3  41.3       -  53.0    0    4201    98%   9.7   8.0  30.5 1.30 0.88
+planner                  100%  100%  100%     34.5  34.5       -  38.9    0    4550    98%  10.0   8.3  30.0 0.00 1.00
+human-0.35                30%   30%   30%     49.9  43.6    23.2  62.3    0     598    92%   0.8  12.9  44.7 0.57 0.28
+human-0.8                 23%   23%   23%     49.0  37.0    23.2  59.3    0     406    91%   0.8  13.5  45.7 0.60 0.23
+never-x99                100%  100%  100%     33.8  33.8       -  50.0    0    6225    97%   0.8  12.5  28.0 0.00 1.00
+never-x999-never-fever   100%  100%  100%     39.4  39.4       -  42.3    0    4327    98%  10.0   8.3     - 0.00 0.00
+never-defend              30%   30%   30%     40.5  40.2    34.1  48.0    0    1424    99%   9.9   8.3  35.1 1.55 0.30
+
+=== STAGE 3 "Giants' Gate"  seeds 40 (planner rows 20), validation seeds 1000..; mass sweep x0.9 / x1.1
+best reflex script (picked on 30 seeds, 100% there): topup|x99@0|x999:s40|def:always|pop:plug|minF0
+best open-loop schedule (picked on 30 seeds, 97% there): sched x20<0|cyc1.5/2|x999:fever|c0.8|pop:plug
+per-seed oracle over all 5824 reflex scripts (pick seeds): 100%
+bot                      win%  -10%  +10%  tWinMed  tMed lossMin  tMax  >90   A_end  gate%   x20   x99  x999 seiz pops
+nothing                    0%    0%    0%        -  21.4    20.1  22.0    0       0     0%     -     -     - 0.00 0.00
+hold-x20                   0%    0%    0%        -  47.5    37.0  58.1    0       0    92%   0.8     -     - 0.00 0.00
+hold-biggest               0%    0%    0%        -  21.4    20.1  22.0    0       0     0%     -     -     - 0.00 0.00
+dig-first                  0%    0%    0%        -  27.1    24.5  28.3    0      18    83%     -   8.1     - 0.00 0.00
+sweep-1                    0%    0%    0%        -  22.8    21.5  23.6    0       0    80%   1.9     -     - 0.05 0.00
+sweep-2                    0%    0%    0%        -  24.7    23.0  27.0    0       0    87%   2.9  21.2     - 0.57 0.00
+sweep-4                    0%    0%    0%        -  29.0    24.5  33.7    0      46    90%   4.9  16.9     - 1.00 0.00
+reactive                   0%    3%    5%        -  38.9    34.4  66.4    0       0    92%   8.4   8.1  44.0 0.00 0.10
+reactive-rings           100%  100%  100%     50.5  50.5       -  61.3    0    6269    97%   8.4   8.1  40.7 0.00 1.27
+biggest-open              18%   18%   18%     47.4  37.7    30.4  51.9    0     746    97%   9.9   8.1  36.2 1.10 0.30
+x20-fever-x999             0%    0%    0%        -  47.5    37.0  58.1    0       0    92%   0.8     -     - 0.00 0.00
+x20-x99-fever-x999       100%  100%  100%     43.3  43.3       -  57.8    0    8311    97%   0.8  14.1  33.4 0.00 1.70
+best-script              100%  100%  100%     38.4  38.4       -  52.2    0    7892    98%   9.9   8.1  32.8 0.00 1.07
+best-schedule             83%   88%   80%     52.6  52.6    35.2  57.2    0    5975    97%   9.9   8.1  38.9 1.65 1.05
+planner                  100%  100%  100%     44.2  44.2       -  51.3    0    7784    97%   9.7   8.3  34.5 0.15 1.15
+human-0.35                15%   15%   15%     56.2  38.7    23.1  57.1    0     511    92%   0.8  13.2  43.2 0.57 0.28
+human-0.8                  5%    8%    5%     57.6  36.5    23.3  57.6    0     367    92%   0.8  13.8  44.2 0.68 0.13
+never-x99                  0%    0%    0%        -  50.1    37.0  55.3    0       0    92%   0.8     -     - 0.00 0.00
+never-x999-never-fever    60%   55%   45%     69.6  70.7    67.0  78.9    0    4821    97%  10.0   8.3     - 0.00 0.00
+never-defend              40%   40%   40%     38.8  33.9    30.7  42.4    0     951    99%   9.9   8.3  26.5 1.10 0.40
+
+=== GATE ROWS (DIRECTION 6.2) ===
+PASS  S1 lazy nothing: 0%  (target <= 25%)
+PASS  S1 lazy hold-x20: 0%  (target <= 25%)
+PASS  S1 lazy hold-biggest: 0%  (target <= 25%)
+PASS  S1 lazy dig-first: 0%  (target <= 25%)
+PASS  S1 lazy sweep (best of 1/2/4 s dwell): 0%  (target <= 25%)
+FAIL  S1 lazy nearest-front reactive (best of 2 variants): 100%  (target <= 25%)
+FAIL  S1 lazy biggest-open: 100%  (target <= 25%)
+FAIL  S1 best fixed script, reflex grammar (strict reading): 100% fresh seeds  (target <= 25%)
+FAIL  S1 best fixed script, open-loop schedule (memorised-script reading): 100% fresh seeds  (target <= 25%)
+FAIL  S1 FEVER-blast row: x20 -> FEVER -> x999 (literal / repaired): 0% / 100%  (target <= 25% else fallback 3.8)
+FAIL  S1 planner never digs x99: 30%  (target <= 25%)
+INFO  S1 planner never digs x999 and never pops FEVER: 100%
+INFO  S1 planner never defends sorties: 100%
+PASS  S1 planner (best response): 100%  (target >= 90%)
+FAIL  S1 human model (0.35 s reader, 0.2 s lag, 25% slips): 60%  (target 75%+)
+PASS  S1 readers 0.35 s vs 0.8 s: 60% vs 55% (5 pts)  (target within 25 points)
+FAIL  S1 planner minus human: 40 pts  (target <= 35 points)
+FAIL  S1 planner median stage time: 25.2 s  (target 60-75 s)
+FAIL  S1 human median stage time: 44.4 s  (target 65-90 s)
+PASS  S1 no loss before 20 s (every bot, every seed): earliest loss 21.1 s  (target >= 20 s)
+PASS  S1 stage never above 90 s (planner + humans): 0 of 100 games  (target 0)
+INFO  S1 games above 90 s, all bots: 0 of 720
+PASS  S1 +-10% red mass: largest row move: 3 pts (hold-x20)  (target <= 20 points)
+FAIL  S1 par star only with x99 (planner / never-x99 reach par): 100% / 30%  (target never-x99 0%, planner > 50%)
+FAIL  S1 best route final A vs worst winning route: x99, FEVER x999 5987 (n84), x20+x999 3959 (n6), x20+x99 3278 (n20): x1.8  (target >= 2x)
+INFO  S1 first-attempt win (human model 0.35 s on fresh seeds): 60%
+PASS  S2 lazy nothing: 0%  (target <= 15%)
+FAIL  S2 lazy hold-x20: 57%  (target <= 15%)
+PASS  S2 lazy hold-biggest: 0%  (target <= 15%)
+PASS  S2 lazy dig-first: 0%  (target <= 15%)
+PASS  S2 lazy sweep (best of 1/2/4 s dwell): 0%  (target <= 15%)
+FAIL  S2 lazy nearest-front reactive (best of 2 variants): 100%  (target <= 15%)
+FAIL  S2 lazy biggest-open: 95%  (target <= 15%)
+FAIL  S2 best fixed script, reflex grammar (strict reading): 100% fresh seeds  (target <= 25%)
+FAIL  S2 best fixed script, open-loop schedule (memorised-script reading): 100% fresh seeds  (target <= 25%)
+FAIL  S2 FEVER-blast row: x20 -> FEVER -> x999 (literal / repaired): 78% / 100%  (target <= 25% else fallback 3.8)
+INFO  S2 planner never digs x99: 100%
+INFO  S2 planner never digs x999 and never pops FEVER: 100%
+INFO  S2 planner never defends sorties: 30%
+PASS  S2 planner (best response): 100%  (target >= 90%)
+FAIL  S2 human model (0.35 s reader, 0.2 s lag, 25% slips): 30%  (target 65%+)
+INFO  S2 readers 0.35 s vs 0.8 s: 30% vs 23%
+FAIL  S2 planner minus human: 70 pts  (target <= 35 points)
+FAIL  S2 planner median stage time: 34.5 s  (target 60-75 s)
+FAIL  S2 human median stage time: 43.6 s  (target 65-90 s)
+PASS  S2 no loss before 20 s (every bot, every seed): earliest loss 21.0 s  (target >= 20 s)
+PASS  S2 stage never above 90 s (planner + humans): 0 of 100 games  (target 0)
+INFO  S2 games above 90 s, all bots: 0 of 720
+PASS  S2 +-10% red mass: largest row move: 13 pts (hold-x20)  (target <= 20 points)
+PASS  S2 best route final A vs worst winning route: x20+x999 6225 (n20), x99, FEVER x999 4171 (n22), x20+x99 3259 (n65), x99, dug x999 2528 (n5): x2.5  (target >= 2x)
+INFO  S2 first-attempt win (human model 0.35 s on fresh seeds): 30%
+PASS  S3 lazy nothing: 0%  (target <= 15%)
+PASS  S3 lazy hold-x20: 0%  (target <= 15%)
+PASS  S3 lazy hold-biggest: 0%  (target <= 15%)
+PASS  S3 lazy dig-first: 0%  (target <= 15%)
+PASS  S3 lazy sweep (best of 1/2/4 s dwell): 0%  (target <= 15%)
+FAIL  S3 lazy nearest-front reactive (best of 2 variants): 100%  (target <= 15%)
+FAIL  S3 lazy biggest-open: 18%  (target <= 15%)
+FAIL  S3 best fixed script, reflex grammar (strict reading): 100% fresh seeds  (target <= 25%)
+FAIL  S3 best fixed script, open-loop schedule (memorised-script reading): 83% fresh seeds  (target <= 25%)
+FAIL  S3 FEVER-blast row: x20 -> FEVER -> x999 (literal / repaired): 0% / 100%  (target <= 25% else fallback 3.8)
+INFO  S3 planner never digs x99: 0%
+FAIL  S3 planner never digs x999 and never pops FEVER: 60%  (target <= 20%)
+FAIL  S3 planner never defends sorties: 40%  (target <= 20%)
+PASS  S3 planner (best response): 100%  (target >= 85%)
+FAIL  S3 human model (0.35 s reader, 0.2 s lag, 25% slips): 15%  (target 55%-70%)
+INFO  S3 readers 0.35 s vs 0.8 s: 15% vs 5%
+FAIL  S3 planner minus human: 85 pts  (target <= 35 points)
+FAIL  S3 planner median stage time: 44.2 s  (target 60-75 s)
+FAIL  S3 human median stage time: 38.7 s  (target 65-90 s)
+PASS  S3 no loss before 20 s (every bot, every seed): earliest loss 20.1 s  (target >= 20 s)
+PASS  S3 stage never above 90 s (planner + humans): 0 of 100 games  (target 0)
+INFO  S3 games above 90 s, all bots: 0 of 720
+PASS  S3 +-10% red mass: largest row move: 15 pts (never-x999-never-fever)  (target <= 20 points)
+FAIL  S3 best route final A vs worst winning route: x99, FEVER x999 7820 (n66), x20+x99 5066 (n12): x1.5  (target >= 2x)
+INFO  S3 first-attempt win (human model 0.35 s on fresh seeds): 15%
+PASS  S0 determinism (same seed, same hash; worker == in-process): 18 replays, pooled 55a16d79 vs local 55a16d79  (target all equal)
+
+=== MEASUREMENTS ===
+S1 planner: seconds between changes of what it does: median -, p25 -, p75 -; changes per 10 s 0.0
+S1 final army A (median, wins): planner 6287, human 3568; peak A planner 6290
+S1 first x20 / x99 / x999 (median s): planner 9.2 / 7.5 / 22.3; human 0.8 / 12.0 / 42.5
+S1 share of kills by gate bodies (army): planner 99%, human 96%
+S1 x999 opened by FEVER blast (planner): 100%; seized gates per game 0.0; FEVER pops 1.0
+S1 planner decision mix: plan 100%
+S2 planner: seconds between changes of what it does: median -, p25 -, p75 -; changes per 10 s 0.0
+S2 final army A (median, wins): planner 4550, human 3889; peak A planner 4550
+S2 first x20 / x99 / x999 (median s): planner 10.0 / 8.3 / 30.0; human 0.8 / 12.9 / 44.7
+S2 share of kills by gate bodies (army): planner 98%, human 92%
+S2 x999 opened by FEVER blast (planner): 100%; seized gates per game 0.0; FEVER pops 1.0
+S2 planner decision mix: plan 100%
+S3 planner: seconds between changes of what it does: median 11.1, p25 11.1, p75 11.1; changes per 10 s 0.0
+S3 final army A (median, wins): planner 7784, human 6556; peak A planner 7789
+S3 first x20 / x99 / x999 (median s): planner 9.7 / 8.3 / 34.5; human 0.8 / 13.2 / 43.2
+S3 share of kills by gate bodies (army): planner 97%, human 92%
+S3 x999 opened by FEVER blast (planner): 100%; seized gates per game 0.1; FEVER pops 1.1
+S3 planner decision mix: plan 100%
+
+29 PASS, 34 FAIL  (37 s)
+FAILED: S1 lazy nearest-front reactive (best of 2 variants); S1 lazy biggest-open; S1 best fixed script, reflex grammar (strict reading); S1 best fixed script, open-loop schedule (memorised-script reading); S1 FEVER-blast row: x20 -> FEVER -> x999 (literal / repaired); S1 planner never digs x99; S1 human model (0.35 s reader, 0.2 s lag, 25% slips); S1 planner minus human; S1 planner median stage time; S1 human median stage time; S1 par star only with x99 (planner / never-x99 reach par); S1 best route final A vs worst winning route; S2 lazy hold-x20; S2 lazy nearest-front reactive (best of 2 variants); S2 lazy biggest-open; S2 best fixed script, reflex grammar (strict reading); S2 best fixed script, open-loop schedule (memorised-script reading); S2 FEVER-blast row: x20 -> FEVER -> x999 (literal / repaired); S2 human model (0.35 s reader, 0.2 s lag, 25% slips); S2 planner minus human; S2 planner median stage time; S2 human median stage time; S3 lazy nearest-front reactive (best of 2 variants); S3 lazy biggest-open; S3 best fixed script, reflex grammar (strict reading); S3 best fixed script, open-loop schedule (memorised-script reading); S3 FEVER-blast row: x20 -> FEVER -> x999 (literal / repaired); S3 planner never digs x999 and never pops FEVER; S3 planner never defends sorties; S3 human model (0.35 s reader, 0.2 s lag, 25% slips); S3 planner minus human; S3 planner median stage time; S3 human median stage time; S3 best route final A vs worst winning route
