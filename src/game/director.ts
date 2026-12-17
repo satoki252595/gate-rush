@@ -217,6 +217,8 @@ export class Director {
         a.sfx('line_break');
         if (!prefersReducedMotion()) r.fx.shake(0.2, 0.3);
         h.lineFly(e.lane, e.z, e.cost);
+        // R2.1: name the reason at the lane, so a first-time player connects the lost heart with the line
+        h.lanePop(`とっぱ! ♥-${e.cost}`, e.lane, 'red');
         break;
       case 'surge':
         a.sfx('surge_horn');
