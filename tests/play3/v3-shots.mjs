@@ -37,6 +37,8 @@ for (const size of sizes) {
   const settle = (ms = 450) => page.waitForTimeout(ms);
   await shot('01-title');
   // ---- stage 1 (win override for the later beats)
+  // the sim only advances through ff (deterministic runs: no real-time ticks without a finger between the beats)
+  await page.evaluate(() => window.__dbg.freeze(true));
   await page.evaluate((p) => window.__dbg.startStage(1, 1101, true, p), WIN);
   await settle(700);
   await shot('02-s1-start');
@@ -75,6 +77,7 @@ for (const size of sizes) {
   await page.evaluate((p) => window.__dbg.startStage(3, 3301, false, p), WIN);
   r = await ffUntil(() => { const v = window.__dbg.state().sim; return v.t > 14; }, 20, 0.5);
   await settle(300); await shot('16-s3'); log.push([size, 's3', r.ok]);
+  await page.evaluate(() => window.__dbg.startStage(3, 3303, false, { R0: 8000, Fr: 300, guard: 800 }));
   r = await ffUntil(() => { const v = window.__dbg.state().sim; return v.red.guardRevealed; }, 120, 0.5);
   await settle(300); await shot('17-s3-guard'); log.push([size, 'guard', r.ok]);
   log.push([size, 'errors', errs.length, errs.slice(0, 3)]);

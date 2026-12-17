@@ -60,6 +60,8 @@ export class Game {
   private botMem: BrainMem = newMem();
   private tipT = 0;
   private lastOverrunWarn = -99;
+  /** debug only: the sim does not advance in real time (screenshot runs step it with ff) */
+  frozen = false;
   /** debug stage overrides of the current attempt (kept for retry / next) */
   params: Record<string, unknown> | undefined;
   readonly frames: { t: number; dt: number; cpu: number }[] = [];
@@ -414,7 +416,7 @@ export class Game {
     let simDt = 0;
     if (ses && this.mode === 'play') {
       if (this.holding && this.input.touchedOnce) this.startPlay();
-      if (!this.holding && !ses.over) {
+      if (!this.holding && !ses.over && !this.frozen) {
         let scale = 1;
         if (this.scene.hitstop > 0) { this.scene.hitstop -= dtR; scale = 0; }
         this.acc += dtR * scale;
@@ -553,6 +555,7 @@ export function installDebug(g: Game): void {
     save: () => store.loadSave3(),
     bot: () => g.bot(),
     ff: (sec: number) => { g.ff(sec); return g.dbgState(); },
+    freeze: (on = true) => { g.frozen = !!on; },
     rects: (o?: { cartX?: number; shake?: [number, number] }) => g.scene.rects(o),
     peakRects: () => g.scene.peakRects(),
     solver: () => g.scene.solver(),
