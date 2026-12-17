@@ -303,7 +303,7 @@ export function step(s, inp) {
 
   // 6. sorties: horn + banner `warn` s early at the open gate with the highest output in the last 8 s
   const so = p.sortie;
-  if (so) {
+  if (so && !(so.max != null && s.st.sorties >= so.max)) { // `max` (stage 0): no strikes after that many squads stood
     if (s.annC < 0 && tick >= s.sNext - secT(so.warn)) {
       let best = -1, bv = -1;
       for (const c of [1, 0, 2]) { // ties go to the centre

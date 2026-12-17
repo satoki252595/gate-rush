@@ -7,7 +7,7 @@ contract: the SHAPE below is settled; numbers (stage data, constants) may still 
 ```js
 import { createStage, step, view, result, cloneState, stateHash, HZ, CX, K0 } from './sim3/sim.js';
 
-const s = createStage(stageId /* 1..3 */, seed /* int32, a fresh one per attempt */, { events: true });
+const s = createStage(stageId /* 0..3 */, seed /* int32, a fresh one per attempt */, { events: true });
 // every 1/30 s (HZ = 30), exactly once per tick, in order:
 step(s, { touch, x, pop });   // mutates s; returns s. Pure and deterministic: same seed + same inputs = same game.
 for (const e of s.ev) { /* this tick's events, section 4 (a new array every step) */ }
@@ -16,6 +16,11 @@ if (s.over) { const r = result(s); }   // section 5
 ```
 - `createStage(stageId, seed, opts)`: `opts.events` (default `true`) turns the event list on; `opts.params` replaces the
   stage table (tests, tuning), `opts.K` overrides constants. Bots and CI run with `events: false` (same game, see test).
+- Stage ids: **0 is the practice stage "れんしゅう", the entry for a first-time player** (P1e): same rules, gates,
+  `view()`, events and `result()` as the others; draw it like stage 1 (noon snow, `STAGES[0].look` = 1). A weak castle,
+  a 3 s left plug, at most two small sorties after 25 s with a 6 s horn, a 4 s glow, a fast FEVER meter. `PRACTICE_STAGE`
+  (= 0) is exported from `stages.js`; `STAGE_IDS` stays `[1, 2, 3]` (the campaign). Id 0 is falsy: test `stageId === 0`,
+  not `!stageId`. Its own table: `npm run sim3:practice`.
 - `cloneState(s)`: an independent copy (for replays, a "what if"); `stateHash(s)`: a 32-bit hex string of the state.
 - Interpolate on the render side between two `view()`s if you draw at 60 Hz; the sim only runs at 30 Hz.
 - Hold-to-start: the sim starts moving on the first `step`; do not call `step` before the player holds.
