@@ -47,6 +47,10 @@ function swBuildPlugin(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [swBuildPlugin()],
-  build: { outDir: 'dist', sourcemap: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
+  build: {
+    outDir: 'dist', sourcemap: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
+    // v3 P0: the throwaway diorama prototype is a second page; the game entry is unchanged
+    rollupOptions: { input: { main: 'index.html', proto: 'proto.html' } },
+  },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

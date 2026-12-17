@@ -9,3 +9,4 @@ qa-out/
 *.mov
 src/sim/last-ci-output.txt
 src/sim/results.json
+/.scratch/
