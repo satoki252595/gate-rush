@@ -12,7 +12,7 @@ import { STAGES } from './stages.js';
 export const DT = 1 / 30;
 export const K = {
   RIM: 16.5, BREACH: 2.0, SPRINT: 6.0, GATE_Z: 3.8, GATE_HW: 1.3, PUSH: 30,
-  BODY_SPEED: 11, SPAWN_Z: 1.2, FIRE_RATE: 8, FEVER_FIRE: 1.5, FEVER_DUR: 7.0, FEVER_AUTO: 8.0,
+  BODY_SPEED: 11, SPAWN_Z: 1.2, FIRE_RATE: 8, FEVER_FIRE: 1.5, FEVER_DUR: 6.0, FEVER_AUTO: 8.0,
   FEVER_STOMP_FRAC: 0.03, FEVER_STOMP_PUSH: 4, CAP_BODIES: 1800, BLEED_PERIOD: 1.2,
   OVERKILL_SPILL: 0.5, SPILL_CAP: 300, GRACE_TICKS: 6, X_MAX: 5.6, CANNON_VMAX: 22, SMOOTH: 0.06,
   PICK_MASS: 1.08, SURGE_MULT: 1.8, SURGE_DUR: 5, HARD_END: 200,
@@ -21,6 +21,69 @@ export const K = {
 // The three shipped Snowpack picks are pure gifts (no enemy-mass compensation): with any mass cost they lowered
 // the casual win rate (balance QA v2 r1). pickMass still applies to the unshipped CI picks (slow / sharp / lucky).
 const FREE_PICKS = new Set(['rapid', 'thick', 'frost']);
+
+// M3 UNEVEN PRESSURE: per-run lane tempo waves from a SEPARATE stream (never rnd(s), so body jitter is unchanged)
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makeWaves(seed, tp, p) {
+  if (!tp) return [{ T: 0, v: [1, 1, 1, 1] }];
+  const r = mulberry32((seed ^ 0x5bd1e995) >>> 0);
+  // hold-demand of a lane ~ mass / gate multiplier; a wave keeps the demand-weighted mean tempo inside its band
+  const D = p.m0.map((m, i) => m / p.N[i]), DT_ = D.reduce((a, b) => a + b, 0);
+  const demand = (v) => v.reduce((a, x, i) => a + x * D[i], 0) / DT_;
+  const perm = (band, wmin) => {
+    let best = null, bd = 9;
+    for (let g = 0; g < 80; g++) {
+      const a = tp.vec.slice();
+      for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      // a lane behind walls (or a boss lane) never sleeps: waiting it out must not be a plan
+      if (wmin && a.some((x, i) => x < wmin && (p.walls[i].length || p.boss.includes(i)))) continue;
+      const d = demand(a);
+      if (!band || (d >= band[0] && d <= band[1])) return a;
+      const e = Math.min(Math.abs(d - band[0]), Math.abs(d - band[1]));
+      if (e < bd) { bd = e; best = a; }
+    }
+    return best;
+  };
+  // wave 0 and every even wave: calm (tp.band). odd waves (when tp.hot is set): a short RUSH pulse (tp.hot.band, tp.hot.per)
+  const w = [{ T: 0, v: perm(tp.band, tp.wall0), hot: false }];
+  let T = tp.t0;
+  while (T < K.HARD_END + 10) {
+    const hot = !!tp.hot && w.length % 2 === 1;
+    let v = perm(hot ? tp.hot.band : tp.band, tp.wallMin);
+    for (let g = 0; g < 8 && v.every((x, i) => x === w[w.length - 1].v[i]); g++) v = perm(hot ? tp.hot.band : tp.band, tp.wallMin);
+    w.push({ T, v, hot });
+    const per = hot ? tp.hot.per : tp.per;
+    T += per[0] + (per[1] - per[0]) * r();
+  }
+  return w;
+}
+// actual lane speed multipliers at time t, and the multipliers the lane clock shows (the next wave is shown `ann` s early)
+function tempoAt(s, t) {
+  const W = s.waves;
+  let k = 0;
+  while (k + 1 < W.length && W[k + 1].T <= t) k++;
+  const tp = s.p.tempo;
+  const cur = W[k].v;
+  let act = cur;
+  if (k > 0 && t < W[k].T + tp.ramp) { const u = (t - W[k].T) / tp.ramp, pv = W[k - 1].v; act = cur.map((c, i) => pv[i] + (c - pv[i]) * u); }
+  const nx = W[k + 1];
+  const show = nx && t >= nx.T - tp.ann ? nx.v : (k > 0 && t < W[k].T + tp.ramp ? cur : act);
+  // RAGE: the whole horde marches as one again (tempo fades out over the tp.fade s before p.tr), so no lane can be waited out
+  if (t > s.p.tr - tp.fade) {
+    const u = Math.min(1, (t - (s.p.tr - tp.fade)) / tp.fade);
+    act = act.map((a) => a + (1 - a) * u); const sh = show.map((a) => a + (1 - a) * u);
+    return { act, show: sh, next: u >= 1 ? 0 : (nx && t >= nx.T - tp.ann ? nx.T - t : 0) };
+  }
+  return { act, show, next: nx && t >= nx.T - tp.ann ? nx.T - t : 0 };
+}
+const ONE = [1, 1, 1, 1];
 
 export const laneCentre = (i) => -4.5 + 3 * i;
 export const laneOf = (x) => Math.max(0, Math.min(3, Math.floor((x + 6) / 3)));
@@ -43,7 +106,7 @@ export function createStage(stageId, seed, picks = [], opts = {}) {
   const m0 = p.m0.map((v) => Math.round(v * massMul));
   const lucky = pk.has('lucky') && p.jp && p.jp.M <= 99 ? 2 : 0;
   const s = {
-    stageId, p, seed, rs: seed | 0, tick: 0, t: 0, over: false, win: false, reason: null,
+    stageId, p, seed, waves: makeWaves(seed, p.tempo, p), tmAct: ONE, tmShow: ONE, tmNext: 0, rs: seed | 0, tick: 0, t: 0, over: false, win: false, reason: null,
     fr: K.FIRE_RATE + (pk.has('rapid') ? 0.5 : 0),
     vr: p.vr * (pk.has('slow') ? 0.92 : 1),
     digMul: pk.has('sharp') ? 1.5 : 1,
@@ -67,9 +130,16 @@ export function createStage(stageId, seed, picks = [], opts = {}) {
       heartsLost: 0, feverStarts: 0, divLost: 0, wallBreak: [], jpOpenT: null, deliveredAt30: 0,
     },
   };
+  if (p.tempo) { const q = tempoAt(s, 0); s.tmAct = q.act; s.tmShow = q.show; s.tmNext = q.next; }
   updatePeaks(s);
   return s;
 }
+
+// last stand needs the lane's walls broken (an un-dug lane has nothing to rally behind)
+const lsOk = (s, L) => !s.p.ls.dug || L.walls.every((w) => w.hp <= 0);
+// last stand: a front inside the line (or breached) is rallying; the HUD flashes the lane
+export const lastStand = (s, i) => { const L = s.lanes[i]; const ls = s.p.ls; return !!ls && !L.cleared && L.f <= ls.line; };
+export const rallied = (s, i) => { const L = s.lanes[i]; const ls = s.p.ls; return !!ls && !L.cleared && L.f <= ls.line && (L.rally || 0) >= ls.need; };
 
 export function redMult(s) {
   const t = s.t, p = s.p;
@@ -83,7 +153,7 @@ export function redMult(s) {
 export function tbOf(s, i, mult) {
   const L = s.lanes[i];
   if (L.cleared) return Infinity;
-  const v = s.vr * (mult == null ? redMult(s) : mult);
+  const v = s.vr * (mult == null ? redMult(s) : mult) * s.tmShow[i];
   const f = L.f;
   if (f <= K.BREACH) return 0;
   return f > K.SPRINT ? (f - K.SPRINT) / v + 4 / (2 * v) : (f - K.BREACH) / (2 * v);
@@ -126,14 +196,17 @@ function clearLane(s, L) {
 }
 
 function damageLane(s, L, amount, r) {
-  const d = Math.min(amount, L.m);
+  const ls = s.p.ls;
+  const on = ls && L.f <= ls.line && (L.rally || 0) >= ls.need && lsOk(s, L);
+  const dm = on ? ls.dmg : 1, pm = on ? ls.push : 1;
+  const d = Math.min(amount * dm, L.m);
   if (d <= 0) return 0;
   L.m -= d;
-  L.f = Math.min(K.RIM, L.f + (K.PUSH * d) / L.m0);
+  L.f = Math.min(K.RIM, L.f + (K.PUSH * d * pm) / (L.m0 * dm));
   s.stats.delivered += d;
   s.stats.feverExtra += d * (1 - r);
   if (L.m <= 1e-6) clearLane(s, L);
-  return d;
+  return d / dm;
 }
 
 function hitFront(s, laneIdx, w, r) {
@@ -254,6 +327,15 @@ export function step(s, input) {
       s.stats.shots++;
     }
   } else s.fireAcc = 0;
+  // 3b rally: seconds of continuous fire into one lane (only matters for a lane inside its last-stand line)
+  if (p.ls) {
+    const cl = laneOf(c.x);
+    for (let i = 0; i < 4; i++) {
+      const L = s.lanes[i];
+      if (i === cl && firing) L.rally = Math.min(p.ls.need + 1, (L.rally || 0) + DT);
+      else L.rally = Math.max(0, (L.rally || 0) - DT * p.ls.decay);
+    }
+  }
   // 4 bodies (id order == array order)
   const bodies = s.bodies, out = [];
   for (let i = 0; i < bodies.length; i++) {
@@ -292,15 +374,29 @@ export function step(s, input) {
   }
   // 7 red advance
   const mult = redMult(s);
-  for (const L of s.lanes) {
+  if (p.tempo) { const q = tempoAt(s, t); s.tmAct = q.act; s.tmShow = q.show; s.tmNext = q.next; }
+  for (let i = 0; i < 4; i++) {
+    const L = s.lanes[i];
     if (L.cleared) continue;
-    L.f -= s.vr * mult * (L.f <= K.SPRINT ? 2 : 1) * DT;
+    L.f -= s.vr * mult * s.tmAct[i] * (L.f <= K.SPRINT ? 2 : 1) * (p.ls && L.f <= p.ls.line && (L.rally || 0) >= p.ls.need && lsOk(s, L) ? (p.ls.slow == null ? 1 : p.ls.slow) : 1) * DT;
     if (L.f > K.RIM) L.f = K.RIM;
     if (L.f < 0) L.f = 0;
   }
   // 8 breach / hearts
+  const ls = p.ls;
   for (const L of s.lanes) {
-    if (!L.cleared && L.f <= K.BREACH) { s.hearts -= DT / K.BLEED_PERIOD; s.stats.heartsLost += DT / K.BLEED_PERIOD; }
+    if (L.cleared) continue;
+    if (ls && ls.entry) {
+      // LAST STAND entry: the front crossing the line costs `entry` hearts (the wall cracks), at most once per `cool` s per lane
+      if (L.f <= ls.line && !L.inLs) { L.inLs = true; if (t >= (L.lsCool || 0)) { s.hearts -= ls.entry; s.stats.heartsLost += ls.entry; L.lsCool = t + ls.cool; } }
+      else if (L.f > ls.line + 1) L.inLs = false;
+    }
+    if (L.f <= K.BREACH) {
+      if (!L.bt && ls && ls.bite) { s.hearts -= ls.bite; s.stats.heartsLost += ls.bite; }
+      L.bt = (L.bt || 0) + DT;
+      const b = DT / K.BLEED_PERIOD * (ls && L.bt <= ls.grace ? ls.bleed : 1);
+      s.hearts -= b; s.stats.heartsLost += b;
+    } else L.bt = 0;
   }
   if (s.tick === 900) s.stats.deliveredAt30 = s.stats.delivered;
   updatePeaks(s);

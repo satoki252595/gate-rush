@@ -97,7 +97,7 @@ export function competentCore(o) {
       const digTime = wallHp(l) / (s.fr * nEff(s, D) * s.digMul);
       const others = lv.filter((i) => i !== D);
       const minOther = others.length ? Math.min(...others.map((i) => tbs[i])) : Infinity;
-      const v = s.vr * mult * (l.f <= K.SPRINT ? 2 : 1);
+      const v = s.vr * mult * s.tmShow[D] * (l.f <= K.SPRINT ? 2 : 1);
       const reach = (l.f - topZ) / v;               // time until the wall is overrun
       const feasible = reach > digTime + 0.5;
       if (feasible && (minOther > digTime + o.slack || (st.digging && minOther > o.digAbort) || !others.length)) {
