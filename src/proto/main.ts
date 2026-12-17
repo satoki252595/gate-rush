@@ -5,8 +5,8 @@ import { shared } from '../render/materials';
 import { Particles, PK } from '../render/particles';
 import { InputController } from '../input/input';
 import {
-  solve, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, GATE_Z, BOARD_W, BOARD_H, BOARD_Y, BOARD_Z, BOARD_TILT,
-  CASTLE_Z, CASTLE_TOP, COURT_NEAR, INNER_HALF, PLUG_Z0, SHAKE_MAX, DIV_X, CORR_NEAR, type Solution,
+  solve, evaluate, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, GATE_Z, BOARD_W, BOARD_H, BOARD_Y, BOARD_Z, BOARD_TILT,
+  CASTLE_Z, CASTLE_TOP, COURT_NEAR, POST_H, INNER_HALF, PLUG_Z0, SHAKE_MAX, DIV_X, CORR_NEAR, type Solution,
 } from './layout';
 import { buildFloor, buildSkyCard, buildScenery, buildWalls, buildCastle, COL } from './art';
 import { buildGates, Plugs, GATE_COL } from './gates';
@@ -194,6 +194,7 @@ function resetWorld() {
   hitstop = 0; fireAcc = 0; feedBump = [0, 0, 0];
   shakes = []; punch.t = punch.dur; dollyE.t = dollyE.dur;
   for (const el of Array.from(labels.children)) el.remove();
+  popLive.fill(0);
 }
 const plugInit = plugs.plugs.map((p) => p.cubes.map((c) => ({ ...c })));
 function plugsReset() {
@@ -210,13 +211,19 @@ function projectPx(v: THREE.Vector3, cam: THREE.Camera = camera): { x: number; y
 
 // ---------------------------------------------------------------------------------------------------
 // DOM labels (pops, banners)
+const popLive = [0, 0, 0];
 function pop(gate: number, text: string, big = false) {
   if (fastForward) return;
+  // one live pop per gate (they never stack into '+2+20')
+  const nowMs = performance.now();
+  if (nowMs < popLive[gate]) return;
+  popLive[gate] = nowMs + (big ? 1100 : 640);
   const el = document.createElement('div');
   el.className = 'pop g' + gate;
   el.textContent = text;
   labels.appendChild(el);
-  const p = projectPx(new THREE.Vector3(CORR_X[gate] + (Math.random() - 0.5) * 1.2, 1.2, GATE_Z - 1.0));
+  // starts on the arch crown and floats up (the clash zone just beyond stays readable)
+  const p = projectPx(new THREE.Vector3(CORR_X[gate] + (Math.random() - 0.5) * 1.4, POST_H + 1.2, GATE_Z));
   const w = el.offsetWidth || 40;
   const x0 = Math.max(4, Math.min(pageW - w - 4, p.x - w / 2));
   const y0 = p.y - 10;
@@ -224,10 +231,10 @@ function pop(gate: number, text: string, big = false) {
   const s = big ? 1.25 : 1;
   el.animate([
     { transform: `translate(${x0}px, ${y0}px) scale(${0.6 * s})`, opacity: 0 },
-    { transform: `translate(${x0}px, ${y0 - 12}px) scale(${1.15 * s})`, opacity: 1, offset: 0.18 },
-    { transform: `translate(${x0}px, ${y0 - 30}px) scale(${s})`, opacity: 1, offset: 0.7 },
-    { transform: `translate(${x0}px, ${y0 - 40}px) scale(${s})`, opacity: 0 },
-  ], { duration: big ? 1100 : 800, easing: 'ease-out' }).onfinish = () => el.remove();
+    { transform: `translate(${x0}px, ${y0 - 8}px) scale(${1.15 * s})`, opacity: 1, offset: 0.18 },
+    { transform: `translate(${x0}px, ${y0 - 22}px) scale(${s})`, opacity: 1, offset: 0.7 },
+    { transform: `translate(${x0}px, ${y0 - 30}px) scale(${s})`, opacity: 0 },
+  ], { duration: big ? 1100 : 640, easing: 'ease-out' }).onfinish = () => el.remove();
 }
 function banner(kind: string, text: string, dur: number) {
   if (fastForward) return;
@@ -457,13 +464,13 @@ function hud(dt: number) {
 
 // ---------------------------------------------------------------------------------------------------
 // frame loop + stats
-const frames: { t: number; dt: number }[] = [];
+const frames: { t: number; dt: number; cpu: number }[] = [];
 let lastNow = performance.now();
 function frame(now: number) {
+  const cpu0 = performance.now();
   requestAnimationFrame(frame);
   const dtR = Math.min(0.1, (now - lastNow) / 1000);
   lastNow = now;
-  frames.push({ t: now, dt: dtR * 1000 });
   while (frames.length && frames[0].t < now - 5000) frames.shift();
   time.value += dtR;
   if (started && !paused) {
@@ -483,6 +490,8 @@ function frame(now: number) {
   applyRig(paused ? 0 : dtR, camera);
   hud(dtR);
   gl.render(scene, camera);
+  // frame interval + CPU work of this frame (script, crowds, buffer uploads, draw submission; GPU time not included)
+  frames.push({ t: now, dt: dtR * 1000, cpu: performance.now() - cpu0 });
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -538,7 +547,7 @@ function rects(opts: { cartX?: number; shake?: [number, number] } = {}) {
     const top = projectPx(boardPt(gx, 0, BOARD_H / 2 - tx.top * BOARD_H), cam), bot = projectPx(boardPt(gx, 0, BOARD_H / 2 - tx.bot * BOARD_H), cam);
     return { gate: ['x99', 'x20', 'x999'][i], ...r, textPx: Math.round((bot.y - top.y) * 10) / 10 };
   });
-  const castleTop = [new THREE.Vector3(0, CASTLE_TOP, CASTLE_Z - 1.3), new THREE.Vector3(-6.35, 5.5, CASTLE_Z - 0.75), new THREE.Vector3(6.35, 5.5, CASTLE_Z - 0.75), new THREE.Vector3(0, CASTLE_TOP + 0.62, CASTLE_Z - 1.3)];
+  const castleTop = [new THREE.Vector3(0, CASTLE_TOP, CASTLE_Z - 1.3), new THREE.Vector3(-5.95, 5.5, CASTLE_Z - 0.75), new THREE.Vector3(5.95, 5.5, CASTLE_Z - 0.75), new THREE.Vector3(0, CASTLE_TOP + 0.62, CASTLE_Z - 1.3)];
   const castleR = rect([...castleTop, new THREE.Vector3(-7.9, 0, CASTLE_Z), new THREE.Vector3(7.9, 0, CASTLE_Z)], cam);
   const court = rect([new THREE.Vector3(-INNER_HALF, 0, COURT_NEAR), new THREE.Vector3(INNER_HALF, 0, COURT_NEAR), new THREE.Vector3(-INNER_HALF, 0, CASTLE_Z), new THREE.Vector3(INNER_HALF, 0, CASTLE_Z)], cam);
   const ppu = (z: number) => { const a = projectPx(new THREE.Vector3(-0.5, 0, z), cam), b = projectPx(new THREE.Vector3(0.5, 0, z), cam); return Math.round((b.x - a.x) * 100) / 100; };
@@ -559,6 +568,7 @@ function stats() {
   const info = gl.info.render;
   return {
     frameMs: { median: +median(dts).toFixed(2), p95: +pct(dts, 0.95).toFixed(2), n: dts.length, fpsMedian: +(1000 / Math.max(1e-3, median(dts))).toFixed(1) },
+    cpuMs: { median: +median(frames.map((f) => f.cpu)).toFixed(2), p95: +pct(frames.map((f) => f.cpu), 0.95).toFixed(2) },
     calls: info.calls, tris: info.triangles,
     bodies: {
       red: { hero: red.heroDrawn, impostor: red.impDrawn, densityField: 1, counted: st.R },
@@ -584,8 +594,9 @@ function stats() {
     for (const cx of [-CANNON_TRAVEL, CANNON_TRAVEL]) for (const sx of [-1, 1]) for (const sy of [-1, 1]) out.push(rects({ cartX: cx, shake: [sx * SHAKE_MAX, sy * SHAKE_MAX * 0.75] }));
     return out;
   },
-  state: () => ({ t: tS, started, paused, cartX: cart.x, manual, R: st.R, A: st.A, targetX: input.targetX }),
+  state: () => ({ t: tS, started, paused, cartX: cart.x, manual, R: st.R, A: st.A, targetX: input.targetX, dent: red.dent, front: red.front, frontC: red.frontAt(0) }),
   start: () => { if (!started) start(); },
+  solver: (p?: number, f?: number, D?: number, tz?: number) => ({ textFrac, text: gates.text, sol, ev: evaluate(p ?? sol.pitch, f ?? sol.fov, D ?? sol.D, tz ?? sol.tz, pageW, pageH, textFrac) }),
 };
 
 layout(true);

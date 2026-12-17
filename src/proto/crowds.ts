@@ -259,7 +259,7 @@ export class RedHorde {
   update(R: number, time: number, contact: number, dentTarget: number[] = [0, 0, 0], dt = 1 / 60, heroRows = 15): void {
     const F = RedHorde.frontFor(R);
     this.front = F;
-    for (let g = 0; g < 3; g++) this.dent[g] += (dentTarget[g] - this.dent[g]) * Math.min(1, dt * 0.9);
+    for (let g = 0; g < 3; g++) this.dent[g] += (dentTarget[g] - this.dent[g]) * Math.min(1, dt * 1.5);
     const um = (this.density.material as THREE.ShaderMaterial).uniforms;
     um.uFront.value = R > 0 ? F - 0.15 : -99;
     (um.uDent.value as THREE.Vector3).set(this.dent[0], this.dent[1], this.dent[2]);
@@ -353,8 +353,8 @@ export class BlueArmy {
     this.imp = new Impostors(tex, CAP.blueImp, 1.0, 0.75, { freq: 12, amp: 0.1 }, '#FFC93C');
     root.add(this.hero.group, this.mid.group, this.imp.mesh);
     // layer 0: courtyard + gate row strip; upper layers offset by half a cell
-    for (let layer = 0; layer < 4; layer++) {
-      const off = layer % 2 ? DX / 2 : 0;
+    for (let layer = 0; layer < 5; layer++) {
+      const off = layer === 4 ? DX / 2 : layer % 2 ? DX / 2 : 0;
       let row = 0;
       for (let z = GATE_Z + 0.25 - (layer ? DZ / 2 : 0); z >= RED_BACK - 0.2; z -= DZ, row++) {
         const roff = row % 2 ? DX / 2 : 0;
@@ -364,7 +364,7 @@ export class BlueArmy {
           for (let g = 0; g < 3; g++) { const d = Math.abs(x - CORR_X[g]); if (d < gd) { gd = d; gate = g; } }
           // near the gate row, keep the corridor mouths clear of the inner wall pillars
           if (z > GATE_Z - 0.25 && Math.abs(Math.abs(x) - 2.15) < 0.55) continue;
-          this.slots.push({ x: x + (this.rand() - 0.5) * 0.08, y: layer * 0.3, z: z + (this.rand() - 0.5) * 0.06, layer, order: 0, agent: -1, gate });
+          this.slots.push({ x: x + (this.rand() - 0.5) * 0.08, y: layer === 4 ? 0.1 : layer * 0.3, z: z + (this.rand() - 0.5) * 0.06, layer, order: 0, agent: -1, gate });
         }
       }
     }
@@ -374,7 +374,8 @@ export class BlueArmy {
     idx.forEach((si, o) => { this.slots[si].order = o; this.order.push(si); });
     // per-mouth orders: each pouring gate grows its own clump (a half-disc around the mouth)
     for (let g = 0; g < 3; g++) {
-      const sg = (q: BSlot) => q.layer * 1000 + Math.hypot((q.x - CORR_X[g]) * 0.8, q.z - (GATE_Z + 0.1));
+      // grown from just beyond the board top (the strip right behind the boards is hidden from the camera)
+      const sg = (q: BSlot) => q.layer * 1000 + Math.hypot((q.x - CORR_X[g]) * 0.75, (q.z - (GATE_Z - 1.9)) * 0.8) + (q.z > GATE_Z - 0.55 ? 4 : 0);
       this.gOrder.push(this.slots.map((_, i) => i).sort((p, q) => sg(this.slots[p]) - sg(this.slots[q])));
     }
   }
@@ -405,6 +406,7 @@ export class BlueArmy {
     const d = s.z - this.frontOf(s.x); // distance in front of the red front (positive)
     if (d < BLUE_GAP) return false;
     if (s.layer === 0) return true;
+    if (s.layer === 4) return this.flood;
     const crest = [99, 2.6, 1.4, 0.7][s.layer];
     return d < crest + BLUE_GAP;
   }
@@ -468,7 +470,7 @@ export class BlueArmy {
     this.losses.length = 0;
     this.arrivals.length = 0;
     for (let k = 0; k <= 64; k++) this.frontTab[k] = redAlive ? frontAt(-6.5 + (13 * k) / 64) : -99;
-    const layers = A < 700 ? 1 : A < 2600 ? 2 : 4;
+    const layers = A < 700 ? 1 : A < 2600 ? 2 : 5;
     const target = BlueArmy.drawnFor(A);
     // 1. agents whose slot became invalid die (front contact) or are freed
     let alive = 0;
@@ -513,22 +515,7 @@ export class BlueArmy {
       this.spawnInto(si, g);
       alive++; budget--;
     }
-    // 5. field full: pull bodies from the back of the order into better free slots (the crowd advances)
-    let lastOcc = this.order.length - 1;
-    let moved = 0;
-    for (let k = 0; k < this.order.length && moved < 10; k++) {
-      const si = this.order[k];
-      const s = this.slots[si];
-      if (s.agent >= 0 || !this.valid(s, layers)) continue;
-      while (lastOcc > k && this.slots[this.order[lastOcc]].agent < 0) lastOcc--;
-      if (lastOcc <= k) break;
-      const from = this.slots[this.order[lastOcc]];
-      const a = this.agents[from.agent];
-      const pos: [number, number, number] = [a.x, a.y, a.z];
-      this.kill(from.agent, false);
-      this.spawnInto(si, from.gate, pos);
-      moved++;
-    }
+    // (no reshuffling: the vacated field is refilled by new arrivals and the front churn, so clumps keep their shape)
     this.armyDrawn = alive;
     // 5. integrate agents, assign tiers
     let nh = 0, nm = 0, ni = 0;
@@ -554,7 +541,7 @@ export class BlueArmy {
       const rate = nearFront ? 1.6 : 1;
       if ((arriving || nearFront || (s.layer === 0 && s.z > GATE_Z - 1.0)) && nh < CAP.blueHero) {
         this.hero.set(nh++, a.x, a.y, a.z, BLUE_SCALE, a.ph, 0, 0, 1, rate);
-      } else if (s.layer <= 1 && nm < CAP.blueMid) {
+      } else if (!this.flood && s.layer <= 1 && nm < CAP.blueMid) {
         this.mid.set(nm++, a.x, a.y, a.z, BLUE_SCALE, a.ph, 0, 0, 1, rate);
       } else if (ni < CAP.blueImp) {
         this.imp.set(ni++, a.x, a.y, a.z, BLUE_SCALE, a.ph, 0);

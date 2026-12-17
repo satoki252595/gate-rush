@@ -46,14 +46,11 @@ function boardTexture(i: number): { tex: THREE.CanvasTexture; textFrac: number; 
   x.globalAlpha = 0.35; x.fillStyle = '#FFFFFF';
   rr(x, m + 34, m + 26, TW - 2 * m - 68, (TH - 2 * m) * 0.26, 18); x.fill();
   x.globalAlpha = 1;
-  // studs
-  x.fillStyle = '#FFFFFF';
-  for (const sx of [m + 40, TW - m - 40]) for (const sy of [TH / 2]) { x.beginPath(); x.arc(sx, sy, 9, 0, Math.PI * 2); x.fill(); }
   // numeral: as big as fits
   const label = GATE_LABEL[i];
   let size = 170;
   x.font = `900 ${size}px ${FONT}`;
-  const maxW = TW - 2 * m - 110;
+  const maxW = TW - 2 * m - 62;
   let w = x.measureText(label).width;
   if (w > maxW) { size = Math.floor((size * maxW) / w); x.font = `900 ${size}px ${FONT}`; w = x.measureText(label).width; }
   x.textAlign = 'center';

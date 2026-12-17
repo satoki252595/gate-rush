@@ -49,7 +49,7 @@ export const PLUG_Z1 = -0.55;
 
 /** courtyard (walled) and the red carpet */
 export const COURT_NEAR = -1.55;
-export const RED_FRONT0 = -3.6;
+export const RED_FRONT0 = -3.85;
 export const RED_BACK = -9.25;
 export const CASTLE_Z = -9.75; // front face of the rampart
 export const CASTLE_TOP = 6.5; // centre roof tip (castle max 6.5 u high)
@@ -160,12 +160,14 @@ export function solve(W: number, H: number, textFrac = TEXT_FRAC_EST): Solution 
   for (const pitch of [64, 65, 66]) {
     for (const fov of [30, 32, 34]) {
       let best: C | null = null;
+      let least: C | null = null;
       const scan = (D0: number, D1: number, dD: number, z0: number, z1: number, dz: number) => {
         for (let D = D0; D <= D1 + 1e-9; D += dD) {
           for (let tz = z0; tz <= z1 + 1e-9; tz += dz) {
             const e = evaluate(pitch, fov, D, tz, W, H, textFrac);
             const c = { pitch, fov, D, tz, e };
             if (!bestV || e.v < bestV.e.v - 1e-6) bestV = c;
+            if (!least || e.v < least.e.v - 1e-6) least = c;
             if (e.v > 1e-6) continue;
             const s = Math.min(e.sCannon, e.sGate);
             if (!best || s > Math.min(best.e.sCannon, best.e.sGate) + 1e-9) best = c;
@@ -173,11 +175,10 @@ export function solve(W: number, H: number, textFrac = TEXT_FRAC_EST): Solution 
         }
       };
       scan(20, 95, 1, -6, 6, 0.25);
-      if (best) {
-        const b = best as C;
-        scan(Math.max(20, b.D - 1.5), b.D + 1.5, 0.1, b.tz - 0.5, b.tz + 0.5, 0.02);
-        cands.push(best as C);
-      }
+      // refine around the best feasible point, or (thin feasible band) around the least-violating one
+      const seedC = (best ?? least) as C | null;
+      if (seedC) scan(Math.max(20, seedC.D - 1.5), seedC.D + 1.5, 0.1, seedC.tz - 0.5, seedC.tz + 0.5, 0.02);
+      if (best) cands.push(best as C);
     }
   }
   if (cands.length) {

@@ -67,8 +67,13 @@ export class Cart {
     const shell: THREE.BufferGeometry[] = [];
     const chassis = xf(roundBox(1.46, 0.6, 1.4, 2, 0.32), { p: [0, 0.62, 0.05] });
     parts.push(paint(chassis, COL.blue, '#1B3E9E')); shell.push(chassis);
-    const trim = xf(roundBox(1.56, 0.16, 1.5, 2, 0.45), { p: [0, 0.95, 0.05] });
-    parts.push(paint(trim, '#F8FAFC', '#B9C6DE')); shell.push(trim);
+    // blue deck (what the 64 deg camera sees) framed by a thin white rim (v1: blue body, white trim)
+    const deck = xf(roundBox(1.4, 0.1, 1.34, 2, 0.4), { p: [0, 0.93, 0.05] });
+    parts.push(paint(deck, '#3B7BF5', '#1E40AF'));
+    for (const [w, d, x0, z0] of [[1.6, 0.14, 0, 0.78], [1.6, 0.14, 0, -0.68], [0.14, 1.5, 0.79, 0.05], [0.14, 1.5, -0.79, 0.05]] as const) {
+      const rim = xf(roundBox(w, 0.16, d, 1, 0.45), { p: [x0, 0.97, z0] });
+      parts.push(paint(rim, '#F8FAFC', '#B9C6DE')); shell.push(rim);
+    }
     const skirt = xf(roundBox(1.3, 0.14, 1.2, 1, 0.4), { p: [0, 0.3, 0.05] });
     parts.push(paint(skirt, '#1E40AF', '#14234B'));
     // gold star on the back (camera side) + gold corner studs
@@ -146,11 +151,12 @@ export class Cart {
     const tail = xf(roundBox(0.14, 0.34, 0.05, 1, 0.3), { r: [0.4, 0.3, 0.3], p: [0.2, 1.42, 0.3] });
     sp.push(paint(tail, PAL.red, PAL.redSh));
     // blue knit cap with a white brim and pom-pom (the crew's hat)
-    const capg = xf(new THREE.SphereGeometry(0.3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), { s: [1, 0.95, 1], r: [-0.35, 0, 0.12], p: [0.02, 2.0, -0.06] });
+    // crew cap pushed far back (the face, tipped up, stays free): blue cap on the back of the head + white pom
+    const capg = xf(new THREE.SphereGeometry(0.33, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), { s: [1, 0.8, 1], r: [-1.05, 0, 0.1], p: [0.02, 1.88, -0.1] });
     sp.push(paint(capg, COL.blue, '#1B3E9E')); ssh.push(capg);
-    const brim = xf(new THREE.TorusGeometry(0.29, 0.06, 5, 16), { r: [Math.PI / 2 - 0.35, 0.12, 0], p: [0.02, 2.0, -0.04] });
+    const brim = xf(new THREE.TorusGeometry(0.31, 0.06, 5, 16), { r: [Math.PI / 2 - 1.05, 0.1, 0], p: [0.02, 1.92, -0.04] });
     sp.push(paint(brim, PAL.white, PAL.whiteSh));
-    const pom = xf(new THREE.SphereGeometry(0.1, 7, 5), { p: [0.06, 2.28, -0.18] });
+    const pom = xf(new THREE.SphereGeometry(0.11, 7, 5), { p: [0.04, 1.98, -0.44] });
     sp.push(paint(pom, PAL.white, PAL.whiteSh)); ssh.push(pom);
     // buttons
     for (const by of [1.32, 1.14]) sp.push(paint(xf(new THREE.SphereGeometry(0.05, 6, 4), { p: [0, by, 0.4] }), COL.navy, COL.navy));
@@ -169,13 +175,13 @@ export class Cart {
     this.faceTex = makeFaceAtlas();
     this.faceTex.repeat.set(0.25, 0.5);
     const fg = new THREE.SphereGeometry(0.346, 18, 12, Math.PI / 2 - 0.85, 1.7, Math.PI / 2 - 0.8, 1.6);
-    xf(fg, { r: [-(40 * Math.PI) / 180, 0, 0] });
+    xf(fg, { r: [-(56 * Math.PI) / 180, 0, 0] });
     xf(fg, { p: [0, 1.84, 0] });
     const face = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: this.faceTex, transparent: true, depthWrite: false }));
     face.renderOrder = 3;
     this.gunner.add(face);
     this.gunner.position.set(0.3, 0, 0.42);
-    this.gunner.scale.setScalar(0.92);
+    this.gunner.scale.setScalar(1.0);
     this.body.add(this.gunner);
     this.setFace('normal');
 

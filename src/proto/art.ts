@@ -74,19 +74,17 @@ export function buildFloor(): THREE.Mesh {
   for (const sx of [-1, 1]) {
     const a = X(sx < 0 ? -INNER_HALF : DIV_X + DIV_T / 2), b = X(sx < 0 ? -DIV_X - DIV_T / 2 : INNER_HALF);
     x.fillStyle = '#F4F8FE'; x.fillRect(a, Z(GATE_Z - 0.3), b - a, Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
-    x.strokeStyle = 'rgba(150,175,215,0.35)'; x.lineWidth = 2;
+    x.strokeStyle = 'rgba(150,175,215,0.16)'; x.lineWidth = 2;
     for (let wz = GATE_Z; wz < CORR_NEAR; wz += 1.1) { x.beginPath(); x.moveTo(a, Z(wz)); x.lineTo(b, Z(wz)); x.stroke(); }
     for (let wx = 0; wx < 4; wx++) { const px = a + ((b - a) * wx) / 3; x.beginPath(); x.moveTo(px, Z(GATE_Z)); x.lineTo(px, Z(CORR_NEAR)); x.stroke(); }
   }
   // plaza: rail track for the cart + soft aim marks under each corridor
-  x.strokeStyle = 'rgba(120,145,190,0.55)'; x.lineWidth = 3;
+  x.strokeStyle = 'rgba(120,145,190,0.4)'; x.lineWidth = 3;
   for (const dz of [-0.55, 0.55]) { x.beginPath(); x.moveTo(X(-6.1), Z(CANNON_Z + dz)); x.lineTo(X(6.1), Z(CANNON_Z + dz)); x.stroke(); }
-  x.strokeStyle = 'rgba(120,145,190,0.3)'; x.lineWidth = 2;
+  x.strokeStyle = 'rgba(120,145,190,0.18)'; x.lineWidth = 2;
   for (let wx = -6; wx <= 6.01; wx += 0.5) { x.beginPath(); x.moveTo(X(wx), Z(CANNON_Z - 0.62)); x.lineTo(X(wx), Z(CANNON_Z + 0.62)); x.stroke(); }
   const aims: [number, string][] = [[CORR_X[0], 'rgba(251,191,36,0.22)'], [CORR_X[1], 'rgba(56,189,248,0.22)'], [CORR_X[2], 'rgba(167,139,250,0.22)']];
-  for (const [ax, colr] of aims) {
-    x.fillStyle = colr; x.beginPath(); x.ellipse(X(ax), Z(CORR_NEAR + 0.75), 1.5 * PPU, 0.45 * PPU, 0, 0, Math.PI * 2); x.fill();
-  }
+  void aims;
   // soft wall shadows (light from the right: shadows fall to -x and a little toward the camera)
   const shadowStrip = (wx0: number, wx1: number, wz0: number, wz1: number) => {
     const gr = x.createLinearGradient(X(wx1), 0, X(wx0), 0);
@@ -415,9 +413,9 @@ export function buildCastle(): Castle {
   const flagMats: ToonMaterial[] = [];
   const defs: [number, number, number, number, number, number][] = [
     // x, z, radius, body h, roof h, roof r
-    [-6.35, CASTLE_Z - 0.75, 1.02, 3.35, 1.85, 1.3],
+    [-5.95, CASTLE_Z - 0.75, 1.02, 3.35, 1.85, 1.3],
     [0, CASTLE_Z - 1.3, 1.3, 4.0, CASTLE_TOP_ROOF(4.0), 1.62],
-    [6.35, CASTLE_Z - 0.75, 1.02, 3.35, 1.85, 1.3],
+    [5.95, CASTLE_Z - 0.75, 1.02, 3.35, 1.85, 1.3],
   ];
   for (const [tx, tz, r, h, rh, rr2] of defs) {
     const t = tower(r, h, rh, rr2);
