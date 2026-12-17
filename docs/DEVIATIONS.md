@@ -110,3 +110,15 @@ a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below th
 | 13.1 blue soldier faces forward (-Z) | Blue faces tip up and look at the camera (+Z), cap pushed back | Seen from behind the eyes were never visible; 20-30 px soldiers need the eyes on the visible face |
 | 13.1 gate = posts + beam | Posts + arch + lintel + snow crown, stone-tinted frame; floor glow becomes a threshold mat | The plate hid the posts; gates read as a sign row, not arches |
 | 13.2 courtyard emblem (fort) | Removed (kept the brick deck) | It sat at the page bottom, half behind the Safari toolbar |
+
+## R2 tension (M3) presentation
+| Item | What the player sees / hears | Notes |
+|---|---|---|
+| Tempo glyph (HUD) | Lane-clock segment: bold red double chevron (rush, tmAct >= 1.6) or "zzz" (sleep, < 0.6) above the bar; the UPCOMING wave blinks during the 3 s announcement | Thresholds in `events.ts` (RUSH_AT / SLEEP_AT); horn + drum roll `tempo_horn` once per wave if a lane newly rushes, `tempo_go` when it lands |
+| Tempo in the world | Rushing slab: march bob ~2x, 2.2x dust, white speed streaks; sleeping: slow bob, drifting "z" particles; floor down-chevrons ahead of the lane that will rush (3 s) | Bob phase accumulated per lane on the CPU (`horde.ts lanePh`) so tempo changes never scramble the phase. Arrows are hidden when the front is within ~7 u of the gate row (clock, pill and 「はやいぞ!」 carry the cue instead) |
+| 「はやいぞ!」 | First newly-rushing announcement of each stage, popped over that lane's front on the slot board | x clamped on screen (lane 4 sits at the edge) |
+| LAST STAND line | Dashed floor decal at `ls.line` (blue idle, pulsing red in last stand, gold rallied, cracked/dim when broken) + curb posts only in the 0.1 u lane gaps | Floor decal, no depth write: walls, plates and soldiers always draw over it |
+| Rally ring | Ring around the lane pill: empty red track in last stand, fills gold with held fire, solid gold + glint + 「はねかえせ!」 + chime when RALLIED | Not shown for a lane with un-dug walls (it cannot rally); the hint 「うちつづけて!」 is one-time (seenHints `stand`) |
+| Entry cost (S4/S5) | Segment breaks (snow burst, shake, thud + alarm), red -1 heart flies from the break to the hearts; the existing heart-lost feedback plays on the same tick; segment stays cracked until the sim re-arms (front > line + 1). One-time hint 「せんを こえると ♥-1」 (`line`) | The flying heart is an icon-only transient, not a label slot, so it can cross plates for 0.9 s |
+| Events / debug | `tempoAnnounce`, `tempoChange`, `lastStandEnter/Exit`, `rallied`, `lineBreak`; `__dbg.state()` lanes carry tempo, tempoShow, lastStand, rally, rallied, broken | tests/m3-presentation.test.ts; evidence: tests/render/m3-evidence.mjs |
+| Reduced motion | No line-pulse, no arrow scroll/blink, no break shake | CSS animations already collapse under the media query |

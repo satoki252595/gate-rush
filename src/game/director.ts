@@ -14,6 +14,10 @@ export interface DirectorHooks {
   firstFeverReady(): void;
   /** small SOLD OUT stamp on the jackpot gate itself after `delay` s (keeps the flood visible) */
   soldOut(lane: number, delay: number): void;
+  /** M3: a short pop over the front of `lane` (placed on the label slot board, never over plates / pills) */
+  lanePop(text: string, lane: number, style: 'gate' | 'div' | 'plus' | 'big' | 'gold' | 'red'): void;
+  /** M3: a red 「-1」 heart rising from the broken line of `lane` and flying to the hearts */
+  lineFly(lane: number, z: number, cost: number): void;
 }
 
 export class Director {
@@ -38,6 +42,7 @@ export class Director {
   private nextRegenHum = 0;
   private feverReadySeen = false;
   private rageShown = false;
+  private rushShown = false;
   danger = false;
   ready = false;
   regen = false;
@@ -56,6 +61,7 @@ export class Director {
     this.lastDivPop = [-9, -9, -9, -9];
     this.lastDivAny = -9;
     this.rageShown = false;
+    this.rushShown = false;
     this.danger = this.ready = this.regen = this.heartsLow = false;
   }
 
@@ -186,6 +192,31 @@ export class Director {
         this.setFace('hurt', 0.4);
         h.heartPop();
         h.edgePulse('red');
+        break;
+      case 'tempoAnnounce':
+        // one cue per wave, only when a lane WILL newly rush (a sleeper alone is a quiet change)
+        if (e.rush.length) {
+          a.sfx('tempo_horn');
+          // the first rush of each stage gets the words, over the front of that lane
+          if (!this.rushShown) { this.rushShown = true; h.lanePop('はやいぞ!', e.rush[0], 'red'); }
+        }
+        break;
+      case 'tempoChange':
+        if (e.rush.length) a.sfx('tempo_go');
+        break;
+      case 'lastStandEnter':
+        a.sfx('ls_warn');
+        break;
+      case 'rallied':
+        a.sfx('rally');
+        h.lanePop('はねかえせ!', e.lane, 'gold');
+        break;
+      case 'lineBreak':
+        // the break itself: crack + thud + alarm, a short shake (not under reduced motion); the heart loss that follows in
+        // the same tick plays the existing heart-lost feedback (sting, hurt face, HUD pop, red edge)
+        a.sfx('line_break');
+        if (!prefersReducedMotion()) r.fx.shake(0.2, 0.3);
+        h.lineFly(e.lane, e.z, e.cost);
         break;
       case 'surge':
         a.sfx('surge_horn');

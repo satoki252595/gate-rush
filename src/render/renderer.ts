@@ -24,6 +24,7 @@ import { FeverShow } from './fever-show';
 import { prefersReducedMotion } from './motion';
 import { Aim } from './aim';
 import { Ambient } from './stage-dressing';
+import { LastStandLine, TempoMarks } from './last-stand';
 import { PlateAtlas } from './textures';
 import { disposeTree } from './dispose';
 import type { RenderView } from '../game/types';
@@ -104,6 +105,14 @@ export class GameRenderer {
   private firstDiv = true;
   private dustAcc = [0, 0, 0, 0];
   private regenAcc = 0;
+  // R2 M3 presentation: floor line + announcement arrows, march phase per lane (bob speed follows the tempo), emit accumulators
+  private lsLine: LastStandLine | null = null;
+  private readonly marks = new TempoMarks(prefersReducedMotion());
+  private lanePh = [0, 0, 0, 0];
+  private glint = [0, 0, 0, 0];
+  private streakAcc = [0, 0, 0, 0];
+  private zAcc = [0, 0, 0, 0];
+  private sparkAcc = [0, 0, 0, 0];
   private breachAcc = 0;
   private lastGateFx = [0, 0, 0, 0];
   private lastPushFx = [0, 0, 0, 0];
@@ -160,6 +169,7 @@ export class GameRenderer {
     this.scene.add(this.overlay.mesh);
     this.feverShow = new FeverShow(this.scene, this.overlay, this.cannon, this.particles);
     this.scene.add(this.stageRoot);
+    this.scene.add(this.marks.group);
   }
 
   // ------------------------------------------------------------------------------------------------
@@ -207,6 +217,9 @@ export class GameRenderer {
     if (moving && params.moving) {
       this.stageRoot.add(buildRail(params.moving.amp, params.moving.hw, [0, 1, 2, 3].map(laneCentre), dz(ARENA.GATE_Z)));
     }
+    this.lsLine = params.ls ? new LastStandLine(params.ls.line, prefersReducedMotion()) : null;
+    if (this.lsLine) this.stageRoot.add(this.lsLine.group);
+    this.lanePh = [0, 0, 0, 0]; this.glint = [0, 0, 0, 0];
     this.jackpots = [null, null, null, null];
     if (params.jp) {
       const j = new JackpotGate(this.atlas, shared.uTime, params.jp.M, params.jp.ch);
@@ -317,6 +330,18 @@ export class GameRenderer {
       t: this.time,
     });
 
+    // ---- M3 floor presentation: the last-stand line, tempo arrows, march phase (bob speed follows the lane tempo), glint
+    this.lsLine?.update(dt, v, this.time);
+    this.marks.update(dt, v, this.drawnF, this.time);
+    for (let i = 0; i < 4; i++) {
+      const tm = L[i].tm;
+      // 1 = the old march; fast lanes bob ~2x, sleeping lanes ~0.35x (a bounded curve, not the raw x3.5 / x0.1)
+      const k = tm >= 1 ? 1 + 0.4 * Math.min(2.5, tm - 1) : Math.max(0.3, Math.pow(tm, 0.5));
+      this.lanePh[i] += dt * 3 * Math.PI * k * (this.drawnF[i] <= ARENA.SPRINT ? 2 : 1);
+      const gk = L[i].rallied && !L[i].cleared ? 0.6 + 0.4 * Math.sin(this.time * 14) : 0;
+      this.glint[i] = this.glint[i] + (gk - this.glint[i]) * Math.min(1, dt * 12);
+    }
+
     // ---- gates (lv.N already includes the FEVER boost)
     if (this.gates) {
       const gd = [];
@@ -371,7 +396,7 @@ export class GameRenderer {
     for (const hs of this.holes) for (let k = hs.length - 1; k >= 0; k--) { hs[k].t -= dt; if (hs[k].t <= 0) hs.splice(k, 1); }
     const regen = L.map((l) => (l.regen ? 0.5 + 0.5 * Math.sin(this.time * 6) : 0));
     this.hordeInfo = layoutHorde(this.crowds.redF, this.crowds.redB, L, this.drawnF, {
-      q, zMax: this.loseT >= 0 ? 40 : ARENA.BACKDROP_Z + 0.4, holes: this.holes, regen, flood: this.loseT >= 0, knock: this.followers.knock, knockRanks: KNOCK_RANKS,
+      q, zMax: this.loseT >= 0 ? 40 : ARENA.BACKDROP_Z + 0.4, holes: this.holes, regen, flood: this.loseT >= 0, knock: this.followers.knock, knockRanks: KNOCK_RANKS, lanePh: this.lanePh, glint: this.glint,
     });
     layoutBanners(this.crowds.banner, this.crowds.boss, L, this.drawnF, q, ARENA.BACKDROP_Z + 0.2, this.params.boss ?? []);
     const surgeK = v.surge ? 0.18 + 0.1 * Math.sin(this.time * 9) : 0;
@@ -517,7 +542,30 @@ export class GameRenderer {
       const f = this.drawnF[i];
       // red march dust: a puff every 2nd step (3 Hz steps; doubled in the sprint zone)
       if (playing && !v.over) {
-        this.dustAcc[i] += dt * (f <= ARENA.SPRINT ? 3 : 1.5);
+        const rushing = l.tm >= 1.6, sleeping = l.tm < 0.6;
+        this.dustAcc[i] += dt * (f <= ARENA.SPRINT ? 3 : 1.5) * (rushing ? 2.2 : sleeping ? 0.4 : 1);
+        // rushing lane: speed streaks racing down the lane in front of the slab; sleeping lane: a few drifting z
+        if (rushing) {
+          this.streakAcc[i] += dt * 16;
+          while (this.streakAcc[i] >= 1) {
+            this.streakAcc[i] -= 1;
+            P.spawn({ x: laneCentre(i) + (Math.random() - 0.5) * 2.6, y: 0.35, z: dz(f + 0.3 + Math.random() * 1.4), vz: 7, life: 0.28, size: 0.55, color: '#FFFFFF', alpha: 0.75, kind: PK.Needle });
+          }
+        } else if (sleeping) {
+          this.zAcc[i] += dt * 1.3;
+          while (this.zAcc[i] >= 1) {
+            this.zAcc[i] -= 1;
+            P.spawn({ x: laneCentre(i) + (Math.random() - 0.5) * 2.0, y: groundY(f) + 1.0, z: dz(f + 0.7 + Math.random() * 1.2), vy: 0.8, life: 1.4, size: 0.52, color: '#DDF1FF', kind: PK.Zzz, sway: 0.25, fadeIn: 0.2 });
+          }
+        }
+        // rallied lane: gold sparkles jumping off the front rank
+        if (l.rallied) {
+          this.sparkAcc[i] += dt * 14;
+          while (this.sparkAcc[i] >= 1) {
+            this.sparkAcc[i] -= 1;
+            P.spawn({ x: laneCentre(i) + (Math.random() - 0.5) * 2.6, y: 0.5, z: dz(f + 0.3 + Math.random()), vy: 1.8 + Math.random(), vz: 0.6, g: 3, life: 0.5, size: 0.3, color: Math.random() < 0.5 ? PAL.gold : '#FFF1B0', kind: PK.Spark });
+          }
+        }
         if (this.dustAcc[i] >= 1) {
           this.dustAcc[i] -= 1;
           for (let k = 0; k < 3; k++) {
@@ -768,6 +816,26 @@ export class GameRenderer {
         P.burst(12, { x: laneCentre(e.lane), y: 0.8, z: dz(ARENA.FORT_Z) + 0.3, g: 9, life: 0.9, size: 0.26, color: PAL.snow, kind: PK.Chunk, spin: 8 }, 3, 1.4);
         break;
       }
+      case 'lineBreak': {
+        // the rope segment bursts: snow + ice chips from the line, a dust ring
+        const x = laneCentre(e.lane), zz = dz(e.z);
+        for (let k = 0; k < 22; k++) {
+          P.spawn({ x: x + (Math.random() - 0.5) * 2.8, y: 0.2 + Math.random() * 0.4, z: zz + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 3.5, vz: (Math.random() - 0.3) * 3, g: 10, life: 0.9, size: 0.2 + Math.random() * 0.18, color: k % 4 ? PAL.snow : '#FF6B5E', kind: PK.Chunk, spin: 10 });
+        }
+        P.burst(8, { x, y: 0.3, z: zz, life: 0.7, size: 0.9, grow: 1.9, color: '#FFFFFF', kind: PK.Puff, alpha: 0.85, drag: 2 }, 2.4, 0.4, 1.2);
+        break;
+      }
+      case 'rallied': {
+        const x = laneCentre(e.lane), f = this.drawnF[e.lane];
+        P.burst(18, { x, y: 0.6, z: dz(f + 0.4), life: 0.8, size: 0.34, color: PAL.gold, kind: PK.Spark, drag: 1, g: 2 }, 3.6, 1.2, 1.2);
+        P.burst(6, { x, y: 0.4, z: dz(f + 0.3), life: 0.5, size: 0.9, grow: 1.8, color: '#FFF1B0', kind: PK.Puff, alpha: 0.7, drag: 2 }, 1.6, 0.4);
+        break;
+      }
+      case 'tempoChange': {
+        // the wave takes hold: a puff of dust along the front of each lane that now rushes
+        for (const i of e.rush) P.burst(6, { x: laneCentre(i), y: 0.2, z: dz(this.drawnF[i] + 0.3), life: 0.7, size: 0.7, grow: 1.8, color: '#EAE2DA', kind: PK.Puff, alpha: 0.7, drag: 2 }, 2.2, 0.3, 1.3);
+        break;
+      }
       case 'heartLost':
         this.cannon.hurt();
         break;
@@ -790,6 +858,9 @@ export class GameRenderer {
       case 'feverEnd':
       case 'breachEnd':
       case 'laneTier':
+      case 'tempoAnnounce':
+      case 'lastStandEnter':
+      case 'lastStandExit':
       default:
         break;
     }
@@ -829,5 +900,8 @@ export class GameRenderer {
 
   /** debug: what the aim beam lands in ('gate' | 'good' | 'div' | 'bypass') */
   aimLands(): string { return this.aim.lands; }
+
+  /** debug: M3 floor state (line states per lane, arrows drawn) */
+  m3Debug(): { line: number[][] | null; arrows: number } { return { line: this.lsLine ? this.lsLine.debug() : null, arrows: this.marks.shown }; }
 }
 

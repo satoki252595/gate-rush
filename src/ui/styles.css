@@ -147,6 +147,23 @@
 .gr-seg[data-t="2"] .gr-seg-num { color: #FFD0CB; }
 .gr-seg[data-t="c"] { opacity: .5; }
 .gr-seg[data-t="c"] .gr-seg-fill { display: none; }
+/* M3 tempo glyph on the lane-clock segment: a bold red double chevron (rushing) or a small "zzz" (sleeping); the
+   UPCOMING wave blinks on the segment during the 3 s announcement */
+.gr-seg-tm { position: absolute; right: 2px; top: -15px; height: 18px; min-width: 18px; display: none; pointer-events: none; z-index: 3; }
+.gr-seg-tm:not([data-tm=""]) { display: flex; align-items: center; justify-content: center; }
+.gr-seg-tm svg { width: 20px; height: 20px; filter: drop-shadow(0 1.5px 0 rgba(20, 35, 75, .7)); }
+.gr-seg-tm[data-tm^="1"] svg { animation: gr-rushpulse .5s ease-in-out infinite alternate; }
+.gr-seg-tm[data-tm^="2"] { gap: 0; font-size: 11px; line-height: 1; }
+.gr-seg-tm[data-tm^="2"] b {
+  color: #DDF1FF; font-weight: 900; -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill;
+  animation: gr-zz 1.6s ease-in-out infinite;
+}
+.gr-seg-tm[data-tm^="2"] b:nth-child(2) { font-size: 13px; animation-delay: .2s; }
+.gr-seg-tm[data-tm^="2"] b:nth-child(3) { font-size: 15px; animation-delay: .4s; }
+.gr-seg-tm[data-tm$="a"] { animation: gr-annblink .3333s steps(2, jump-none) infinite; }
+@keyframes gr-rushpulse { from { transform: translateY(-1px) scale(1); } to { transform: translateY(2px) scale(1.18); } }
+@keyframes gr-zz { 0%, 100% { transform: translateY(0); opacity: .75; } 50% { transform: translateY(-2px); opacity: 1; } }
+@keyframes gr-annblink { from { opacity: 1; } to { opacity: .15; } }
 @keyframes gr-glow { 0%, 100% { opacity: 0; } 50% { opacity: .6; } }
 @keyframes gr-warn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
 @keyframes gr-danger { from { transform: scale(1); } to { transform: scale(1.22); } }
@@ -176,6 +193,25 @@
   border-radius: 50%; background: var(--red); box-shadow: 0 0 0 1.5px var(--red-ol);
 }
 .gr-pill-v { padding-left: 6px; }
+/* M3 rally ring around the lane pill: an empty red track while the lane is in LAST STAND, filling gold with the held
+   fire, solid gold + glow when RALLIED. Pure border ring (conic fill masked to a 4 px band), no layout impact. */
+.gr-ring {
+  display: none; position: absolute; inset: -5px; border-radius: 22px; padding: 3px; pointer-events: none; --rally: 0;
+  background: conic-gradient(from 0deg, #FFD23C calc(var(--rally) * 1turn), rgba(255, 70, 60, .6) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.gr-pill.is-ls .gr-ring, .gr-pill.is-rallied .gr-ring { display: block; }
+.gr-pill.is-ls .gr-ring { animation: gr-ringpulse .5s ease-in-out infinite alternate; }
+.gr-pill.is-rallied .gr-ring { background: #FFC93C; filter: drop-shadow(0 0 5px rgba(255, 210, 60, .95)); animation: gr-ringgold .4s ease-in-out infinite alternate; }
+@keyframes gr-ringpulse { from { opacity: .55; } to { opacity: 1; } }
+@keyframes gr-ringgold { from { transform: scale(1); } to { transform: scale(1.07); } }
+.gr-fly {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 1px; white-space: nowrap; pointer-events: none;
+  font-size: 22px; line-height: 1; color: #FF4A3E; -webkit-text-stroke: 6px #fff; paint-order: stroke fill;
+}
+.gr-fly-ico { width: 24px; height: 24px; color: #E5352B; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 1px 0 #7A130E); }
+.gr-fly-ico svg { width: 100%; height: 100%; fill: currentColor; }
 .gr-pill-regen { display: none; position: absolute; right: -9px; top: -11px; width: 20px; height: 20px; }
 .gr-pill.is-regen .gr-pill-regen { display: block; animation: gr-bob .5s ease-in-out infinite alternate; }
 .gr-pill.is-regen .gr-pill-in { animation: gr-regen 1s ease-in-out infinite; }

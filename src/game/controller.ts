@@ -5,7 +5,7 @@ import { STAGES } from '../sim/stages.js';
 import type { Pick } from '../sim/sim';
 import { Session } from './session';
 import { Director } from './director';
-import type { GameEvent } from './events';
+import { tempoClass, type GameEvent } from './events';
 import type { AudioLike, RendererLike, SoundStatus, StartOptions } from './types';
 import { InputController } from '../input/input';
 import { solveCamera, travelPerU, projectSim, type CameraSolution } from '../render/camera';
@@ -74,6 +74,7 @@ class Game {
   private wasPlayingBeforeHide = false;
   private regenHinted = false;
   private labelsCleared = false;
+  private standLane = 0;
 
   constructor(makeRenderer: (c: HTMLCanvasElement) => RendererLike) {
     this.r = makeRenderer(this.canvas);
@@ -93,6 +94,26 @@ class Game {
       edgePulse: (color) => this.r.fx.flash(color === 'red' ? 'rgba(229,53,43,0.35)' : 'rgba(255,201,60,0.3)', 0.4),
       // the FEVER teaching hint is driven by updateOnboarding on EVERY READY (until 3 self-started FEVERs), not once
       firstFeverReady: () => {},
+      lanePop: (text, lane, style) => {
+        const f = Math.min(this.r.drawnFront(lane), K.RIM);
+        const p = this.r.project(laneCentre(lane), 1.2, f);
+        const hw = this.ui.labels.measure(`pop-${style}`, text).w * 0.6 + 4; // keep the whole word on screen (lane 4 is at the edge)
+        this.ui.labels.pop(text, Math.max(hw, Math.min(this.W - hw, p.x)), p.y, style);
+      },
+      lineFly: (lane, z, cost) => {
+        const from = this.r.project(laneCentre(lane), 0.3, z);
+        // fly to the heart that was just lost (the first empty pip), else the middle of the hearts
+        const hearts = this.stageEl.querySelector('[data-hud="hearts"]') as HTMLElement | null;
+        const sr = this.stageEl.getBoundingClientRect();
+        let tx = 40, ty = 26;
+        if (hearts) {
+          const pips = hearts.children;
+          const idx = Math.max(0, Math.min(pips.length - 1, Math.ceil((this.ses?.s.hearts ?? 1) - 1e-9)));
+          const r = ((pips[idx] as HTMLElement | undefined) ?? hearts).getBoundingClientRect();
+          tx = r.left + r.width / 2 - sr.left; ty = r.top + r.height / 2 - sr.top;
+        }
+        this.ui.labels.fly(`-${cost}`, from.x, from.y, tx, ty);
+      },
       soldOut: (lane, delay) => { const c = this.jpCount[lane]; const t = performance.now() / 1000 + delay; c.sold = t; c.until = Math.min(c.until, t); },
     });
     this.input.onFever = () => {};
@@ -358,7 +379,7 @@ class Game {
   /** remove ghost thumb + hints (result screens, leaving a stage) */
   private clearOnboarding(): void {
     this.ui.labels.ghostThumb({ mode: 'off' });
-    for (const k of ['drag', 'dig', 'flick', 'regen', 'x20', 'div']) this.ui.labels.hint(k, { x: 0, y: 0, visible: false });
+    for (const k of ['drag', 'dig', 'flick', 'regen', 'x20', 'div', 'stand', 'line']) this.ui.labels.hint(k, { x: 0, y: 0, visible: false });
     this.hintTimers = {};
   }
 
@@ -384,8 +405,9 @@ class Game {
   /** R1: hint bubbles take a free slot on the label board (never over gate/jackpot plates, pills or pops).
    *  The bubble hangs ~52 px above its anchor (40 px box). Hidden when no slot is free. */
   private placeHint(k: string, x: number, anchorY: number, text: string, icon: string | undefined, w: number): void {
-    const L = this.ui.labels, h = 40;
-    const q = L.board.place(x, anchorY - 26, w, h, { y0: 0.2 * this.H, y1: this.H - h / 2, pad: 4, xs: [x, x + w * 0.6, x - w * 0.6] }, 1);
+    const L = this.ui.labels, h = 52; // reserved box covers the 40 px bubble plus its tail gap
+    const cl = (v: number): number => Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, v)); // candidates already on screen: the board reserves what is drawn
+    const q = L.board.place(cl(x), anchorY - 26, w + 4, h, { y0: 0.2 * this.H, y1: this.H - h / 2, pad: 10, xs: [cl(x), cl(x + w * 0.6), cl(x - w * 0.6)] }, 1);
     if (!q) { L.hint(k, { x: 0, y: 0, visible: false }); return; }
     L.hint(k, { x: Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, q.x)), y: q.y + 26, text, icon, visible: true });
   }
@@ -453,6 +475,9 @@ class Game {
   private onEvent(e: GameEvent): void {
     this.director.handle(e);
     if (e.type === 'div' && this.opts.stageId === 3) this.showHint('div', '÷2 は さけよう', 2.5);
+    // M3 one-time hints: the first LAST STAND of a lane that can rally, and the first entry cost (S4 / S5)
+    if (e.type === 'lastStandEnter' && e.canRally) { this.standLane = e.lane; this.showHint('stand', 'うちつづけて!', 3.5, 'hand'); }
+    if (e.type === 'lineBreak') this.showHint('line', 'せんを こえると ♥-1', 4, 'none');
     if (e.type === 'redPop' && this.opts.stageId === 5 && !this.regenHinted && (e.lane === 1 || e.lane === 2)) { this.regenHinted = true; this.showHint('regen', 'かいふく中', 3); }
   }
 
@@ -622,10 +647,10 @@ class Game {
       const value = Math.ceil(lv.m);
       const sz = L.measure('pill', formatNum(value));
       const q = this.r.project(laneCentre(i), 0, fzc - 0.35);
-      const at = B.place(q.x, q.y + 17, sz.w, sz.h, { ...band(sz.h), prev: prev.get(key), pad: lv.regen ? 6 : 4 })
+      const at = B.place(q.x, q.y + 17, sz.w, sz.h, { ...band(sz.h), prev: prev.get(key), pad: lv.regen || (lv.ls && lv.canRally) ? 9 : 4 })
         ?? { x: q.x, y: q.y + 17 };
       keep(key, at);
-      L.lanePill(i, { x: at.x, y: at.y, value, visible: true, flash: now < this.flash[i], regen: lv.regen });
+      L.lanePill(i, { x: at.x, y: at.y, value, visible: true, flash: now < this.flash[i], regen: lv.regen, ls: lv.ls && lv.canRally, rally: lv.rally, rallied: lv.rallied });
     }
 
     // 4) chain label of the fed lane: beside the stream (next to the cannon, between the gate row and the cannon),
@@ -678,6 +703,11 @@ class Game {
         this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, cx)), Math.min(this.H, fortTop + 62), text, tap ? 'hand' : 'down', w);
       }
       else if (k === 'dig') { const q = this.r.project(laneCentre(2), 3.2, 7.6); this.placeHint(k, q.x, q.y, h.text, h.icon, this.hintWidth(k, h.text, 170)); }
+      else if (k === 'stand') { const q = this.r.project(laneCentre(this.standLane), 0, Math.min(this.r.drawnFront(this.standLane), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, h.icon, this.hintWidth(k, h.text, 172)); }
+      else if (k === 'line') {
+        const w = this.hintWidth(k, h.text, 215);
+        this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, this.W / 2)), Math.min(this.H, fortTop + 62 + (this.hintTimers.flick != null ? 50 : 0)), h.text, 'none', w);
+      }
       else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, 'regen', this.hintWidth(k, h.text, 150)); }
       else L.hint(k, { x: this.W / 2, y: 0.5 * this.H, text: h.text, visible: true });
     }
@@ -687,8 +717,11 @@ class Game {
     const ses = this.ses;
     const lanes = [0, 1, 2, 3].map((i) => {
       if (!ses) return { tier: 0 as const, frac: 1, cleared: false };
-      const L = ses.s.lanes[i];
-      return { tier: L.cleared ? (0 as const) : ses.view.lanes[i].tier, frac: Math.max(0, Math.min(1, (L.f - K.BREACH) / (K.RIM - K.BREACH))), cleared: L.cleared };
+      const L = ses.s.lanes[i], lv = ses.view.lanes[i];
+      // M3 tempo glyph: while a wave is announced the UPCOMING class blinks where it is a rush / sleep; else the actual one
+      const upC = tempoClass(lv.tmShow), actC = tempoClass(lv.tm), ann = ses.view.tmNext > 0 && upC !== actC && upC !== 0;
+      const tempo = (ann ? upC : actC) as 0 | 1 | 2;
+      return { tempo, ann, tier: L.cleared ? (0 as const) : lv.tier, frac: Math.max(0, Math.min(1, (L.f - K.BREACH) / (K.RIM - K.BREACH))), cleared: L.cleared };
     });
     const cx = ses ? ses.view.cannonX : -1.5;
     return {
@@ -762,7 +795,15 @@ class Game {
         return {
           mode: g.mode, stage: g.opts.stageId, seed: g.seed, t: +s.t.toFixed(2), hearts: +s.hearts.toFixed(2), cannon: +s.cannon.x.toFixed(2),
           meter: s.meter, cap: s.meterCap, fever: s.fever.active, bodies: s.bodies.length, over: s.over, win: s.win,
-          lanes: s.lanes.map((L, i) => ({ m: Math.ceil(L.m), f: +L.f.toFixed(2), tb: +g.ses!.tb(i).toFixed(1), cleared: L.cleared, walls: L.walls.map((w) => w.hp), jp: L.jp ? L.jp.ch : null })),
+          tempoNext: +s.tmNext.toFixed(2), m3: g.r.m3Debug?.() ?? null,
+          lanes: s.lanes.map((L, i) => {
+            const lv = g.ses!.view.lanes[i];
+            return {
+              m: Math.ceil(L.m), f: +L.f.toFixed(2), tb: +g.ses!.tb(i).toFixed(1), cleared: L.cleared, walls: L.walls.map((w) => w.hp), jp: L.jp ? L.jp.ch : null,
+              // M3: tempo multiplier (actual / what the clock shows), LAST STAND, rally fraction, RALLIED, line piece broken
+              tempo: +s.tmAct[i].toFixed(2), tempoShow: +s.tmShow[i].toFixed(2), lastStand: lv.ls, rally: +lv.rally.toFixed(2), rallied: lv.rallied, broken: lv.broken,
+            };
+          }),
           result: g.ses?.result ?? null, fps: +g.fpsAcc.fps.toFixed(1), render: g.r.stats(),
         };
       },

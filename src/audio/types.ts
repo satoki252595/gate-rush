@@ -6,12 +6,14 @@ export type SoundStatus = 'on' | 'muted' | 'off';
 export type SfxName = 'ui_tap' | 'game_start' | 'shot' | 'gate' | 'gate_div' | 'jackpot_x20' | 'jackpot_x99' | 'jackpot_x999'
   | 'snow_hit' | 'snow_crack' | 'snow_break' | 'red_pop' | 'front_push' | 'sprint_warn' | 'siren' | 'breach'
   | 'heart_lost' | 'surge_horn' | 'rage_horn' | 'fever_ready' | 'fever_start' | 'giant_stomp' | 'boss_roar'
-  | 'boss_regen' | 'lane_clear' | 'win_sting' | 'lose_sting' | 'star_pop' | 'upgrade_pick' | 'countup_tick';
+  | 'boss_regen' | 'lane_clear' | 'win_sting' | 'lose_sting' | 'star_pop' | 'upgrade_pick' | 'countup_tick'
+  | 'tempo_horn' | 'tempo_go' | 'ls_warn' | 'rally' | 'line_break';
 
 export const SFX_NAMES: readonly SfxName[] = ['ui_tap', 'game_start', 'shot', 'gate', 'gate_div', 'jackpot_x20', 'jackpot_x99',
   'jackpot_x999', 'snow_hit', 'snow_crack', 'snow_break', 'red_pop', 'front_push', 'sprint_warn', 'siren', 'breach', 'heart_lost',
   'surge_horn', 'rage_horn', 'fever_ready', 'fever_start', 'giant_stomp', 'boss_roar', 'boss_regen', 'lane_clear', 'win_sting',
-  'lose_sting', 'star_pop', 'upgrade_pick', 'countup_tick'];
+  'lose_sting', 'star_pop', 'upgrade_pick', 'countup_tick',
+  'tempo_horn', 'tempo_go', 'ls_warn', 'rally', 'line_break'];
 
 /** n: gate multiplier N (x2..x9); tier: 1 WARN / 2 DANGER; frac: snow_hit wall damage 0 (fresh) .. 1 (broken), i.e. 1 - hp/hp0;
  *  pitch: extra semitones; star: 1..3 */
