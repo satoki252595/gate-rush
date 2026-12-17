@@ -18,6 +18,8 @@ export interface SaveData {
   mute: boolean;
   /** one-time onboarding hints already shown (GDD 7), keyed by hint id */
   seenHints: Record<string, boolean>;
+  /** condition bits of the best run per stage (R2 stars): bit0 clear, bit1 no damage, bit2 within par; absent in old saves */
+  starBits?: number[];
   /** hats unlocked (index i = 3-star clear of stage i+1) */
   hats: boolean[];
   /** selected hat, -1 = none, 0..4 */
@@ -69,6 +71,12 @@ export function sanitizeSave(raw: unknown): SaveData {
     d.bestScore[i] = Math.round(num(arr(raw.bestScore)[i], 0, 1e9, 0));
     const hv = arr(raw.hats)[i];
     d.hats[i] = hv === true || hv === 1;
+  }
+  if (Array.isArray(raw.starBits)) {
+    const sb = raw.starBits;
+    d.starBits = [0, 1, 2, 3, 4].map((i) => Math.round(num(sb[i], 0, 7, 0)));
+    // bits never contradict the stars: a stage with no star has no bits, a cleared stage always has bit0
+    for (let i = 0; i < STAGES; i++) d.starBits[i] = d.stars[i] > 0 ? d.starBits[i] | 1 : 0;
   }
   d.mute = raw.mute === true;
   if (isObj(raw.seenHints)) {
@@ -203,15 +211,30 @@ export interface StageRecordResult {
   hatUnlocked: number;
 }
 
+export const STAR_CLEAR = 1, STAR_NODAMAGE = 2, STAR_INPAR = 4;
+/** condition bits of a finished run (sim result `starConds`) */
+export function starBitsOf(c: { clear?: boolean; noDamage?: boolean; inPar?: boolean } | null | undefined): number {
+  return c ? (c.clear ? STAR_CLEAR : 0) | (c.noDamage ? STAR_NODAMAGE : 0) | (c.inPar ? STAR_INPAR : 0) : 0;
+}
+/** condition bits of a stage's best run (old saves: bit0 from the stars, the rest unknown = 0) */
+export const bestStarBits = (d: SaveData, stageId: number): number =>
+  (d.stars[stageId - 1] ?? 0) > 0 ? ((d.starBits?.[stageId - 1] ?? 0) | STAR_CLEAR) : 0;
+
 /** Fold a finished stage run into the save (mutates `d`). Losses change nothing. */
 export function recordStageResult(
-  d: SaveData, stageId: number, r: { win: boolean; stars: number; time: number; score: number },
+  d: SaveData, stageId: number, r: { win: boolean; stars: number; time: number; score: number; bits?: number },
 ): StageRecordResult {
   const out: StageRecordResult = { newStars: false, newBestTime: false, newBestScore: false, hatUnlocked: -1 };
   const i = stageId - 1;
   if (!r.win || i < 0 || i >= STAGES) return out;
   const stars = Math.max(1, Math.min(3, Math.round(r.stars)));
   if (stars > d.stars[i]) { d.stars[i] = stars; out.newStars = true; }
+  // the stored bits belong to the best run: replaced when the run earned more stars, or when none are stored yet
+  if (r.bits !== undefined) {
+    const sb = d.starBits ?? (d.starBits = [0, 0, 0, 0, 0]);
+    const nb = Math.round(r.bits) & 7;
+    if (out.newStars || sb[i] === 0) sb[i] = nb | STAR_CLEAR;
+  }
   const bt = d.bestTime[i];
   if (Number.isFinite(r.time) && r.time > 0 && (bt == null || r.time < bt)) { d.bestTime[i] = r.time; out.newBestTime = true; }
   if (r.score > d.bestScore[i]) { d.bestScore[i] = Math.round(r.score); out.newBestScore = true; }
