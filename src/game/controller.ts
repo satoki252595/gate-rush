@@ -114,7 +114,8 @@ class Game {
           const r = ((pips[idx] as HTMLElement | undefined) ?? hearts).getBoundingClientRect();
           tx = r.left + r.width / 2 - sr.left; ty = r.top + r.height / 2 - sr.top;
         }
-        this.ui.labels.fly(`-${cost}`, from.x, from.y, tx, ty);
+        // R2.1: the reason rides with the heart (a separate lane pop had no free slot next to the pill on lane 4)
+        this.ui.labels.fly(`-${cost}`, from.x, from.y, tx, ty, 'とっぱ!');
       },
       soldOut: (lane, delay) => { const c = this.jpCount[lane]; const t = performance.now() / 1000 + delay; c.sold = t; c.until = Math.min(c.until, t); },
     });
