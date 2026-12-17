@@ -8,7 +8,8 @@ import { ICON } from './icons';
 import type { SoundHub } from './sound';
 
 export type Tier = 0 | 1 | 2;
-export interface HudLane { tier: Tier; /** front distance: 1 = rim, 0 = breach */ frac: number; cleared: boolean }
+/** M3 tempo glyph of a lane: 0 none, 1 rushing (red double chevron), 2 sleeping (zzz); `ann` = it is the UPCOMING wave (blinks) */
+export interface HudLane { tier: Tier; /** front distance: 1 = rim, 0 = breach */ frac: number; cleared: boolean; tempo?: 0 | 1 | 2; ann?: boolean }
 export interface HudState {
   hearts: number; heartsMax: number; horde: number; hordeMax: number;
   lanes: HudLane[];
@@ -40,7 +41,7 @@ export interface HudApi {
 const TIER_ICON = [ICON.chevron1, ICON.chevron2, ICON.skull];
 const TIER_NAME = ['あんぜん', 'ちゅうい', 'きけん'];
 
-interface Seg { el: HTMLElement; fill: HTMLElement; ico: HTMLElement; state: string; frac: number }
+interface Seg { el: HTMLElement; fill: HTMLElement; ico: HTMLElement; tm: HTMLElement; state: string; frac: number; tmKey: string }
 interface Pip { el: HTMLElement; f: HTMLElement; v: number }
 
 export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
@@ -75,11 +76,11 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
     // slim read-only gauge (QA C11): lane number 1-4 (the lose screen says 「2ばんが とっぱされた」), a thin track
     // whose fill is the front distance, and the tier glyph; no button chrome
     const s = h('div', 'gr-seg',
-      `<span class="gr-seg-num">${i + 1}</span><span class="gr-seg-track"><span class="gr-seg-fill"></span><span class="gr-seg-glow"></span></span><span class="gr-seg-ico"></span>`);
+      `<span class="gr-seg-num">${i + 1}</span><span class="gr-seg-track"><span class="gr-seg-fill"></span><span class="gr-seg-glow"></span></span><span class="gr-seg-ico"></span><span class="gr-seg-tm" data-tm=""></span>`);
     s.setAttribute('role', 'img');
     s.setAttribute('data-seg', String(i));
     clock.appendChild(s);
-    return { el: s, fill: s.querySelector('.gr-seg-fill') as HTMLElement, ico: s.querySelector('.gr-seg-ico') as HTMLElement, state: '', frac: -1 };
+    return { el: s, fill: s.querySelector('.gr-seg-fill') as HTMLElement, ico: s.querySelector('.gr-seg-ico') as HTMLElement, tm: s.querySelector('.gr-seg-tm') as HTMLElement, state: '', frac: -1, tmKey: '' };
   });
   const marker = h('div', 'gr-marker',
     `<svg viewBox="0 0 22 16" aria-hidden="true"><path d="M11 1.5L20.5 14.5H1.5z" fill="#2F7DFF" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 1.5L20.5 14.5H1.5z" fill="none" stroke="#14234B" stroke-width="1" stroke-linejoin="round" opacity=".7"/></svg>`);
@@ -205,6 +206,15 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
           seg.el.setAttribute('data-t', st);
           seg.ico.innerHTML = st === 'c' ? ICON.check : TIER_ICON[Number(st)];
           seg.el.setAttribute('aria-label', `${i + 1}ばん ${st === 'c' ? 'クリア' : TIER_NAME[Number(st)]}`);
+        }
+        // M3 tempo glyph (rush / zzz), blinking while it is the announced next wave
+        const tk = L.cleared || !L.tempo ? '' : `${L.tempo}${L.ann ? 'a' : ''}`;
+        if (tk !== seg.tmKey) {
+          seg.tmKey = tk;
+          seg.tm.setAttribute('data-tm', tk);
+          seg.tm.innerHTML = tk[0] === '1' ? ICON.rush : tk[0] === '2' ? '<b>z</b><b>z</b><b>z</b>' : '';
+          const nm = `${i + 1}ばん ${st === 'c' ? 'クリア' : TIER_NAME[Number(st)]}${tk[0] === '1' ? ' はやい' : tk[0] === '2' ? ' ねむい' : ''}`;
+          seg.el.setAttribute('aria-label', nm);
         }
         const f = L.cleared ? 0 : Math.round(clamp(L.frac, 0, 1) * 100) / 100;
         if (f !== seg.frac) { seg.frac = f; seg.fill.style.transform = `scaleX(${f})`; }
