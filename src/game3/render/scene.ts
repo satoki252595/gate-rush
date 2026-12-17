@@ -376,7 +376,10 @@ export class Scene3 {
     const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.2, L.GATE_Z + dz));
     const wd = el.offsetWidth || 120, ht = el.offsetHeight || 30;
     const x0 = Math.max(4, Math.min(this.pageW - wd - 4, p.x - wd / 2));
-    el.style.transform = `translate(${x0.toFixed(0)}px, ${Math.max(56, p.y - ht / 2).toFixed(0)}px)`;
+    // never over the gate's board: the tag starts below the board's lower edge (on small pages the mouth is short)
+    const boardBottom = this.projectPx(this.boardPt(CORR_X[c], 0, -BOARD_H / 2)).y;
+    const top = Math.max(56, p.y - ht / 2, boardBottom + 4);
+    el.style.transform = `translate(${x0.toFixed(0)}px, ${top.toFixed(0)}px)`;
   }
   private seizedTag(c: number, on: boolean, text = 'とられた!'): void {
     if (on) {
