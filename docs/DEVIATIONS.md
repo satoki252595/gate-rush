@@ -3,6 +3,19 @@
 The balance contract (`src/sim/sim.js`, `src/sim/stages.js`) started as a byte-identical copy of the proven reference sim.
 v2 r1 changed it on purpose (balance QA: the casual wall on S3/S4 and Snowpack picks that made the player weaker); every
 change is listed under "Balance changes (v2 r1)" below. The bot CI (`npm run test:bots`) is 59/59 green on the new numbers.
+R2 changed it again (tension: reading the board must beat fixed and random patterns); see "Balance changes (R2)". Since R2
+`npm test` also runs the tension gates (`npm run test:tension`, GDD 12.2).
+
+## Balance changes (R2)
+| Where | Before | R2 | Why / evidence (100 seeds per cell, `src/sim/tension.js`; bot CI 59/59) |
+|---|---|---|---|
+| `sim.js` + `stages.js` S2-S5 | one march speed for every lane, identical board every run | per-run lane TEMPO waves (one lane x3.5 / x2.8, one asleep), announced 3 s early on the lane clock; LAST STAND line at 8 u (S5 7.5) with a hold-to-rally comeback (x3 shove); S4/S5: a front crossing the line costs 1 heart (GDD 5.13) | R1 review: a random lane every 0.5-2 s won S2 64-76 % / S3 18-59 %, fixed rotations won S3-S5 ~100 %, the competent player never lost a heart, the slower player won S3 21 % / S4 15 %. Now: hopper <= 12 % S2, <= 6 % S3-S5 (every pick); reviewer rotations <= 6 %; casual 87 / 81 / 87 / 74 % (was 83 / 69 / 61 / 49); slower S3 53 / S4 48 %; competent S4 99 % / S5 90-94 % with >= 1 heart lost in 81 / 73 % of runs. Chosen over two other prototypes by measurement (R2 evidence `proto/SELECTION.md`) |
+| `controller.ts` | sim seed = stageId*1000+17 every attempt | a fresh seed per attempt (Daily: date seed; `__dbg.startStage` pins the old seed) | otherwise the tempo schedule would be the same every retry and could be memorised |
+| `sim.js` K.FEVER_DUR | 7.0 s | 6.0 s | rallies made FEVER carry more damage: FEVER share 30 % on S3/S4 (> 28 % cap) |
+| `stages.js` S5 tr | 72 s | 69 s | the S5 duration row (competent mean win time, slowest win) |
+| `stages.js` par | 52 / 58 / 64 / 68 / 84 s | 56 / 60 / 68 / 65 / 80 s | = the skilled (MID) model's median win time, so the time star is a goal a skilled player meets about half the time (was 0-18 % on S1-S3); 3 stars for MID 67 / 56 / 40 / 6 / 13 % (S4/S5 need a no-damage run); casual 0-23 % (`src/sim/stars.js`) |
+| `sim.js` result() stars | 1 clear, 2 par, 3 par + no bleed + every jackpot charge | one star each for clear / no bleed / within par (`starConds`) | the same no-damage win gave 1 or 3 stars with no reason shown |
+| Known gaps | | | hub-L4 rotation (not in the R1 review) wins S5 15-20 %; G6 S5 sits at 90 % on seeds 0-99 (94 % on 300 held-out seeds); "rand-urgent" (random weighted by the lane clock = reading the board) wins 93-98 % |
 
 ## Balance changes (v2 r1)
 | Where | Before | v2 r1 | Why / evidence (casual = `src/sim/human.js`, 100 seeds; CI 59/59 after every change) |

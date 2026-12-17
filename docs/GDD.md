@@ -133,11 +133,11 @@ Sizes at 375x549 (from the table): cannon row 26.8 px/u, rim 23.3 px/u. Blue sol
 
 | # | Name | Look | New mechanic | Par |
 |---|---|---|---|---|
-| 1 | Meadow (まきば) | sunny, green-white | lane gates and marching fronts; open x20 | 52 s |
-| 2 | Pine Forest (もりのみち) | dusk, orange lights | snow digging + jackpot | 58 s |
-| 3 | Ice Cave (こおりのどうくつ) | teal crystals | split gates (good half / ÷2 half) | 64 s |
-| 4 | Aurora Night (オーロラのよる) | rails, night | moving gates (lead the gate) | 68 s |
-| 5 | Red Fortress (あかいとりで) | lava | boss: Red Giant (L2+L3 regenerate) | 84 s |
+| 1 | Meadow (まきば) | sunny, green-white | lane gates and marching fronts; open x20 | 56 s (R2; was 52) |
+| 2 | Pine Forest (もりのみち) | dusk, orange lights | snow digging + jackpot | 60 s (R2; was 58) |
+| 3 | Ice Cave (こおりのどうくつ) | teal crystals | split gates (good half / ÷2 half) | 68 s (R2; was 64) |
+| 4 | Aurora Night (オーロラのよる) | rails, night | moving gates (lead the gate) | 65 s (R2; was 68) |
+| 5 | Red Fortress (あかいとりで) | lava | boss: Red Giant (L2+L3 regenerate) | 80 s (R2; was 84) |
 
 Unlock: stage n+1 after clearing n. Daily is unlocked after stage 1.
 
@@ -153,7 +153,7 @@ Fixed dt = 1/30 s, integer tick counter, `t = tick * dt` (t is incremented first
 cannon{x, tx}; fireAcc; sinceLift (ticks); prevTouch; bodies[] {id, x, z, w (int weight), r (fever attribution), gp (gate passed), dead} (cap 1800 live); lanes[4] each {m (mass, float), m0, f (front z, float), cleared, par (÷2 parity counter), walls[] {hp, hp0, z}, jp {M, ch, ch0, z} or null}; hearts (float); meter (int) + readyT; fever {active, t}; t, tick.
 
 ### 5.3 Constants
-RIM 16.5; BREACH 2.0; SPRINT 6.0; GATE_Z 3.8; GATE_HW 1.3; PUSH 30; BODY_SPEED 11 u/s; SPAWN_Z 1.2; FIRE_RATE 8/s (FEVER x1.5 = 12/s; Rapid pick +0.5); GRACE_TICKS 6; hearts 5 (Thick Fort +3 = THICK_HEARTS); bleed 1 heart per 1.2 s per breached lane (several lanes add); FEVER_DUR 7.0 s (Frost Heart: FROST_FEVER_DUR 11.0 s); FEVER_AUTO 8.0 s after READY; FEVER stomp = 3% of the stage's starting total mass, +4 u front push; OVERKILL_SPILL 0.5, SPILL_CAP 300; CAP_BODIES 1800; X_MAX 5.6; CANNON_VMAX 22 u/s; SMOOTH 0.06 s; SURGE x1.8 for 5 s starting at ts; RAGE after tr: mult = 1.8 + (t - tr)/10, unbounded, replaces the surge multiplier; HARD_END 200 s (timeout loss).
+RIM 16.5; BREACH 2.0; SPRINT 6.0; GATE_Z 3.8; GATE_HW 1.3; PUSH 30; BODY_SPEED 11 u/s; SPAWN_Z 1.2; FIRE_RATE 8/s (FEVER x1.5 = 12/s; Rapid pick +0.5); GRACE_TICKS 6; hearts 5 (Thick Fort +3 = THICK_HEARTS); bleed 1 heart per 1.2 s per breached lane (several lanes add); FEVER_DUR 6.0 s (R2; was 7.0, see 5.13) (Frost Heart: FROST_FEVER_DUR 11.0 s); FEVER_AUTO 8.0 s after READY; FEVER stomp = 3% of the stage's starting total mass, +4 u front push; OVERKILL_SPILL 0.5, SPILL_CAP 300; CAP_BODIES 1800; X_MAX 5.6; CANNON_VMAX 22 u/s; SMOOTH 0.06 s; SURGE x1.8 for 5 s starting at ts; RAGE after tr: mult = 1.8 + (t - tr)/10, unbounded, replaces the surge multiplier; HARD_END 200 s (timeout loss).
 
 ### 5.4 Tick order
 1 input (target x updates only while `touch`) -> 2 cannon (x += clamp((tx-x)*a, +-22*dt), a = 1 - exp(-dt/0.06)) -> 3 fire -> 4 bodies in id order -> 5 FEVER (timers; stomp at the end) -> 6 boss regen -> 7 red advance -> 8 breach / hearts -> 9 win / lose.
@@ -195,11 +195,11 @@ Lane order L1..L4. Total = sum of lane masses. All lanes start at f = 16.5. star
 
 | # | Lane mass m0 | total | Row gate N (good) | Walls (z) | Jackpot (lane, M x ch, z) | pool | vr | surge ts / rage tr | meter cap | par | q |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 420 / 700 / 460 / 420 | 2000 | 3 / 6 / 4 / 3 | none | L3 OPEN x20 x 6 ch @9.0 | 120 (6.0%) | 0.42 | 30 / 62 | 140 | 52 | 18 |
-| 2 | 363 / 440 / 1210 / 363 | 2376 | 3 / 4 / 4 / 3 | L3: 120 @7.6 | L3 x20 x 28 ch @9.0 | 560 (23.6%, 46% of lane) | 0.47 | 34 / 64 | 140 | 58 | 28 |
-| 3 | 540 / 1560 / 600 / 540 | 3240 | split good halves 4 / 5 / 4 / 4 | L2: 240 @7.6 | L2 x99 x 9 ch @9.0 | 891 (27.5%, 57% of lane) | 0.41 (v2 r1; was 0.47) | 36 / 70 (was 66) | 150 | 64 | 39 |
-| 4 | 479 / 756 / 1575 / 479 | 3289 | moving 4 / 6 / 5 / 4 | L3: 150 @7.2 + 150 @8.2 | L3 x99 x 8 ch @9.4 | 792 (24.1%, 50% of lane) | 0.42 (v2 r1; was 0.47) | 38 / 70 | 170 | 68 | 40 |
-| 5 | 384 / 1700 / 768 / 384 | 3236 | 4 / 6 / 5 / 4 | L2: 200 @7.2 + 200 @8.2 | L2 x999 x 1 ch @9.4 | 999 (30.9%, 59% of lane) | 0.43 | 40 / 72 | 190 | 84 | 43 |
+| 1 | 420 / 700 / 460 / 420 | 2000 | 3 / 6 / 4 / 3 | none | L3 OPEN x20 x 6 ch @9.0 | 120 (6.0%) | 0.42 | 30 / 62 | 140 | 56 (R2; was 52) | 18 |
+| 2 | 363 / 440 / 1210 / 363 | 2376 | 3 / 4 / 4 / 3 | L3: 120 @7.6 | L3 x20 x 28 ch @9.0 | 560 (23.6%, 46% of lane) | 0.47 | 34 / 64 | 140 | 60 (R2; was 58) | 28 |
+| 3 | 540 / 1560 / 600 / 540 | 3240 | split good halves 4 / 5 / 4 / 4 | L2: 240 @7.6 | L2 x99 x 9 ch @9.0 | 891 (27.5%, 57% of lane) | 0.41 (v2 r1; was 0.47) | 36 / 70 (was 66) | 150 | 68 (R2; was 64) | 39 |
+| 4 | 479 / 756 / 1575 / 479 | 3289 | moving 4 / 6 / 5 / 4 | L3: 150 @7.2 + 150 @8.2 | L3 x99 x 8 ch @9.4 | 792 (24.1%, 50% of lane) | 0.42 (v2 r1; was 0.47) | 38 / 70 | 170 | 65 (R2; was 68) | 40 |
+| 5 | 384 / 1700 / 768 / 384 | 3236 | 4 / 6 / 5 / 4 | L2: 200 @7.2 + 200 @8.2 | L2 x999 x 1 ch @9.4 | 999 (30.9%, 59% of lane) | 0.43 | 40 / 69 (R2; was 72) | 190 | 80 (R2; was 84) | 43 |
 
 Stage 5 boss: L2 and L3 regenerate 12/s while 0 < m < m0. Lane masses shown are the no-pick values.
 
@@ -224,7 +224,38 @@ Stage notes (correct play vs wrong):
 Clearing a stage with 3 stars unlocks that stage's cannon hat (5 hats: leaf, pine cone, ice crown, aurora ribbon, ember helm: tint + one small mesh on the cannon's head). Chosen on stage select. Cosmetic only.
 
 ### 5.12 Daily (cuttable last; Endless is CUT)
-Daily uses the proven sim with a date-selected configuration: stage = 1 + (YYYYMMDD mod 5); forced pick = [none, rapid, thick, frost][floor(YYYYMMDD/7) mod 4]; seed = YYYYMMDD (affects only spawn jitter). One best score per date, a streak counter shown on the title, and the share action copies one text line to the clipboard ("ゆきのとりで YYYY-MM-DD ステージN ★★★ SCORE"). Lane permutation and procedural floors are NOT adopted (not proven, 12.4).
+Daily uses the proven sim with a date-selected configuration: stage = 1 + (YYYYMMDD mod 5); forced pick = [none, rapid, thick, frost][floor(YYYYMMDD/7) mod 4]; seed = YYYYMMDD (affects only spawn jitter). One best score per date, a streak counter shown on the title, and the share action copies one text line to the clipboard ("ゆきのとりで YYYY-MM-DD ステージN ★★★ SCORE"). Lane permutation and procedural floors are NOT adopted (not proven, 12.4). R2: the Daily seed also fixes the day's tempo waves (5.13), so every player gets the same Daily board.
+
+### 5.13 R2 tension: uneven lane tempo and LAST STAND (mechanism "M3", chosen by measurement)
+Why: with one march speed for all lanes and an identical board every run, even time-sharing held every front. A random
+lane every 0.5-2 s with FEVER won S2 64-76 % and S3 18-59 %, fixed rotations won S3-S5 ~100 % on the stage they fitted,
+the competent player never lost a heart, and a slower player won S3 21 % / S4 15 %. Three mechanism families were
+prototyped and measured (lane raids, lane-specific enemies, this one; `/tmp/gamebot-qa/v2/r2/proto/SELECTION.md` in the
+R2 evidence); only this one met every R2 gate without breaking the 59 CI rows.
+Every attempt gets a fresh sim seed (controller), so the schedule below cannot be memorised; the Daily keeps its date seed.
+- TEMPO WAVES (S2-S5, `p.tempo`): a separate mulberry32 stream (seed ^ 0x5bd1e995; the body-jitter stream is untouched)
+  draws wave 0 for t = 0 and the next waves at T = t0 (22 s on S2, 8 s on S3-S5), then every 12-18 s. A wave assigns the stage vector
+  (S2 2.8 / 1.0 / 0.5 / 0.15, S3-S5 3.5 / 1.0 / 0.45 / 0.1) to the four lanes in a shuffled order whose demand-weighted
+  mean (demand_i = m0_i / N_i) lies in 0.85-1.15 (80 tries, else the closest); never the same vector twice in a row.
+  On S2 wave 0 keeps the walled lane (and boss lanes, none on S2) at >= 1.0 (`wall0`), so the dig lesson is not skipped.
+  The front advance becomes `f -= vr * mult * tm_i * (f <= 6 ? 2 : 1) * dt`; tm ramps linearly from the old to the new
+  value over 1 s after T. ANNOUNCE: from T - 3 s the lane clock shows the next wave (`tmShow`, used by `tbOf`, so the
+  bar, tiers, siren, music pinch and every bot read the announced speed); `tmNext` = s until the change. In the 8 s
+  before RAGE (tr) every multiplier fades linearly to 1 (the horde marches as one in RAGE, nothing can be waited out).
+- LAST STAND (S2-S5, `p.ls`): a front at or below the line (8.0 u; S5 7.5 u) is in last stand. `rally_i` += dt while the
+  cannon's lane is i and it is firing, else rally_i -= 2 dt (floor 0, cap need + 1). A lane in last stand with
+  rally >= need (0.75 s; S3 0.6 s) and every wall of the lane broken (`dug`) is RALLIED: a body hitting it removes
+  min(w * dmg, m) mass (dmg 1.5; S3 2.0) and pushes the front by 30 * d * push / (m0 * dmg) with push 3 (i.e. x3 shove per
+  unit of weight), and the front marches at x0.3. The first 2 s of a breach bleed at 0.4 x (grace).
+- ENTRY COST (S4, S5: `ls.entry` = 1): a front crossing the line costs 1 heart at once, at most once per lane per 8 s
+  (it must be pushed back above line + 1 to re-arm). This is the close call that makes a competent player lose hearts.
+- FEVER 7 -> 6 s (FEVER share stayed <= 28 % with the faster rallies), S5 RAGE 72 -> 69 s (S5 duration row), par
+  S1-S5 56 / 60 / 68 / 65 / 80 s = the skilled (MID) human model's median win time (5.10 stars; `src/sim/stars.js`).
+Measured (100 seeds, `npm run test:tension`; the same on 300 held-out seeds): random hopper with FEVER <= 12 % on S2 and
+<= 6 % on S3-S5 with every pick; every reviewer rotation <= 6 % on S3-S5; idle / sweeps / single lane 0 %; casual
+87 / 81 / 87 / 74 % on S2-S5 (was 83 / 69 / 61 / 49); slower (1.0 s, 25 %) S3 53 %, S4 48 % (was 21 / 15); competent
+S4 99 % / S5 90-94 % wins with >= 1 heart lost in 81 / 73 % of runs; the QA device player 100 / 100 / 97 / 98 / 90 %.
+Player-facing presentation of 5.13: see DEVIATIONS "R2 tension (M3) presentation".
 
 ---------------------------------------------------------------
 ## 6. How x20 / x99 / x999 stay literal inside the unit cap
@@ -335,6 +366,7 @@ idle; centre-hold; hold-L1..L4; best-lane-hold; sine sweep (periods 3.2/6/9, amp
 
 ### 12.2 CI gates (all 59 pass on the shipped numbers)
 1. Idle loses < 35 s with >= 95% left. 2. Centre-hold, hold-lane, sweep, wiggle, greedy, strict never-dig: win <= 5% on S2-S5 and leave >= 25%. 3. Sweep + auto-FEVER loses S2-S5. 4. Competent wins >= 70% on S1-S3 and >= 45% on S4-S5 across 4 hysteresis variants x 12 seeds; noisy-competent >= 45% on S1-S3. 5. FEVER share <= 28%. 6. Pool <= 34% of the stage and <= 60% of its lane. 7. Dig route: pool/wallHP >= 1.5 (analytic) and units delivered at 30 s. Plus unit caps (blue <= 1800, red drawn <= 160), durations (competent mean win time 0.8-1.3x par, every loss ends <= 90 s), determinism (same seed + same input = same hash), decision depth (competent beats greedy and safe on S2-S5; no fixed lane wins S3-S5), picks (lazy bots still <= 5% with any pick).
+R2 tension gates (`npm run test:tension`, `src/sim/tension.js`, part of `npm test`, 146 gated cells x 100 seeds, about 4 s on 12 threads): G1 random lane hopping (new lane every 0.5-2 s, FEVER flicked at READY; instant aim and a 10 u/s thumb; no pick and each shipped pick) <= 40 % on S2 and <= 10 % on S3-S5; G2 every rotation of the R1 review (1-2-3-4 at 2-5 s per lane in three input models, ping-pong, hub L2, hub L3) <= 15 % on S3-S5; G3 idle, sweeps, single-lane and centre holds <= 5 % on S2-S5; G4 casual human >= 80 / 65 / 60 / 45 % on S2-S5; G5 slower human (1.0 s, 25 % wrong lanes) >= 45 % on S3 and S4; G6 competent hy30 wins >= 90 % on S4 and S5 and loses >= 1 whole heart in >= 50 % of those runs. Info rows: picks, the skilled (MID) model, the QA device player, closed-loop one-liners, untuned rotations (overfit check). `--offset N` re-measures on unseen seeds.
 
 ### 12.3 BOT ACCEPTANCE TABLE (30 seeds, final tuned numbers; W = win rate, L = loss with mean end time and mean % of stage mass left)
 
