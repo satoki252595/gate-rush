@@ -26,6 +26,12 @@ const DRAG_DONE = 'dragDone';
 /** a touch window at least this tall (CSS px) is letterboxed in landscape instead of showing 「たてにしてね」 */
 const TABLET_MIN_H = 600;
 /** seenHints keys counting FEVERs the player started by flick / ring tap; the FEVER hint repeats until all 3 are set */
+/** a fresh 31-bit sim seed for one attempt (crypto when available) */
+function freshSeed(stageId: number): number {
+  let r = Math.floor(Math.random() * 0x7fffffff);
+  try { const a = new Uint32Array(1); crypto.getRandomValues(a); r = a[0] & 0x7fffffff; } catch { /* Math.random fallback */ }
+  return (stageId * 1000 + 17 + r) | 0;
+}
 const FEVER_SELF = ['feverSelf1', 'feverSelf2', 'feverSelf3'];
 const FEVER_HINT_FLICK = 'したに はじく!';
 const FEVER_HINT_TAP = 'ゆきだるまを タップ!';
@@ -48,6 +54,8 @@ class Game {
   director: Director;
   ses: Session | null = null;
   opts: StartOptions = { stageId: 1, picks: [] };
+  /** sim seed of the current attempt (fresh per attempt, see prepare) */
+  seed = 0;
   sol: CameraSolution = solveCamera(375, 549, 0);
   W = 375; H = 549; safeTop = 0;
   mode: 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result' = 'title';
@@ -265,7 +273,10 @@ class Game {
     this.opts = o;
     const save = store.load();
     this.r.setStage(o.stageId, STAGES[o.stageId as 1], save.hat ?? -1);
-    this.ses = new Session(o.stageId, o.picks, o.seed);
+    // R2: every attempt gets a fresh sim seed (the per-run horde schedule must not be memorisable); the Daily keeps
+    // its date seed and test helpers may pin one
+    this.seed = o.seed ?? freshSeed(o.stageId);
+    this.ses = new Session(o.stageId, o.picks, this.seed);
     this.director.reset();
     this.ui.labels.clear(); // stale wall/jackpot labels from the previous stage
     this.labelsCleared = false;
@@ -749,7 +760,7 @@ class Game {
         const s = g.ses?.s;
         if (!s) return { mode: g.mode };
         return {
-          mode: g.mode, stage: g.opts.stageId, t: +s.t.toFixed(2), hearts: +s.hearts.toFixed(2), cannon: +s.cannon.x.toFixed(2),
+          mode: g.mode, stage: g.opts.stageId, seed: g.seed, t: +s.t.toFixed(2), hearts: +s.hearts.toFixed(2), cannon: +s.cannon.x.toFixed(2),
           meter: s.meter, cap: s.meterCap, fever: s.fever.active, bodies: s.bodies.length, over: s.over, win: s.win,
           lanes: s.lanes.map((L, i) => ({ m: Math.ceil(L.m), f: +L.f.toFixed(2), tb: +g.ses!.tb(i).toFixed(1), cleared: L.cleared, walls: L.walls.map((w) => w.hp), jp: L.jp ? L.jp.ch : null })),
           result: g.ses?.result ?? null, fps: +g.fpsAcc.fps.toFixed(1), render: g.r.stats(),
@@ -786,7 +797,7 @@ class Game {
       audio() { return g.audio.debug(); },
       pause() { g.pause(); },
       /** test helper: start a stage directly (no audio unlock: synthetic) */
-      startStage(id: number, picks: Pick[] = []) { g.prepare({ stageId: id, picks }); g.begin(); },
+      startStage(id: number, picks: Pick[] = [], seed?: number) { g.prepare({ stageId: id, picks, seed: seed ?? id * 1000 + 17 }); g.begin(); },
       title() { g.showTitle(); },
       select() { g.showSelect(); },
       setTimeScale(x: number) { (g as unknown as { forcedScale: number }).forcedScale = x; },
