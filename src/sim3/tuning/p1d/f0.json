@@ -1,0 +1,11 @@
+[
+ {
+  "label": "current (P1c)"
+ },
+ {
+  "label": "P1c, no rein stop",
+  "K": {
+   "REIN_STOP": 0
+  }
+ }
+]

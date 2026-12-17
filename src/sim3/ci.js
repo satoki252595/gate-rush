@@ -11,7 +11,8 @@ import { allSchedules } from './scripts.js';
 import { sampleClock, typeScheds, TINY } from './attack.js';
 import { STAGES } from './stages.js';
 import { agg, median } from './agg.js';
-import { HUMAN_PLAN } from './human.js';
+import { HUMAN_PLAN, NEWCOMER } from './human.js';
+import { frontMetrics, frontLines } from './frontfeel.js';
 import { play } from './run.js';
 import { factory } from './registry.js';
 
@@ -111,6 +112,7 @@ for (const st of STAGE_LIST) {
   add('never-x99', { kind: 'planner', opts: { restrict: { ban: { 0: true } } } }, st === 1 ? PSEEDS : IPSEEDS);
   add('planner-no-glow', { kind: 'planner', opts: { restrict: { glow: ['ignore'] } } }, IPSEEDS);
   add('never-x999-never-fever', { kind: 'planner', opts: { restrict: { ban: { 2: true }, banPop: true } } }, IPSEEDS);
+  add('newcomer', { kind: 'human', opts: { ...NEWCOMER } }, SEEDS);
   add('h25', H(0.25), SEEDS); add('h10', H(0.1), SEEDS); add('h25-slow', H(0.25, HUMAN_PLAN, 0.8), SEEDS); add('h10-slow', H(0.1, HUMAN_PLAN, 0.8), SEEDS);
   add('ign25', H(0.25, ign[iBest.i].P), SEEDS); add('ign10', H(0.1, ign[iBest.i].P), SEEDS);
   for (const [n, o] of Object.entries(ABL)) { add('abl25:' + n, H(0.25, { ...HUMAN_PLAN, ...o }), SEEDS); add('ablP:' + n, { kind: 'brain', P: { ...HUMAN_PLAN, ...o } }, SEEDS); }
@@ -151,7 +153,7 @@ for (const st of STAGE_LIST) {
   const o95 = Math.max(over95(X.h25), over95(X.h10));
   gate(st, 'c', 'human games above 95 s (25% / 10%)', `${pc(over95(X.h25))} / ${pc(over95(X.h10))}`, o95 <= 0.05, '<= 5%');
   let lossMin = Infinity; for (const v of Object.values(X)) for (const r of v) if (!r.win && r.time < lossMin) lossMin = r.time;
-  gate(st, 'c', 'earliest loss, any bot', `${f1(lossMin)} s`, lossMin >= 20, '>= 20 s');
+  gate(st, 'c', 'earliest loss, any bot (P1d: 25 s)', `${f1(lossMin)} s`, lossMin >= 25, '>= 25 s');
   if (!has('nosweep')) {
     const d25 = Math.max(Math.abs(W('h25@0.9') - W('h25')), Math.abs(W('h25@1.1') - W('h25')));
     const d10 = Math.max(Math.abs(W('h10@0.9') - W('h10')), Math.abs(W('h10@1.1') - W('h10')));
@@ -165,6 +167,22 @@ for (const st of STAGE_LIST) {
   gate(st, 'f', 'glow matters: reading plan vs best glow-ignoring plan, 25% slips', `${pc(W('h25'))} vs ${pc(W('ign25'))} (${(100 * gap).toFixed(0)} points)`, gap >= 0.25, '>= 25 points');
   const sr = star3(X.h10), si = star3(X.ign10);
   gate(st, 'f', 'gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%', `${pc(sr)} / ${pc(si)}`, sr >= 0.2 && sr <= 0.4 && !(si > 0.05), 'reading 20-40%, ignoring <= 5%');
+  // ---- P1d: the front tells the story (human model 25% and 10% slips; losses of every bot for the slide) ----
+  const ovr = (P.K && P.K.OVERRUN) ?? (K && K.OVERRUN) ?? 0.25;
+  const fm = frontMetrics([...X.h25, ...X.h10], ovr);
+  const allLoss = Object.entries(X).filter(([k]) => !k.includes('@')).flatMap(([, v]) => v);
+  const fl = frontMetrics(allLoss, ovr);
+  O.front = { human: fm, losses: { slideP10: fl.slideP10, slideMin: fl.slideMin, slide: fl.slide } };
+  for (const [name, value, ok, target] of frontLines(fm, fl)) gate(st, 'front', name, value, ok, target);
+  info(st, 'front at 30 s / 60 s, median (human 25% and 10%)', `${fm.at30?.toFixed(2)} / ${fm.at60?.toFixed(2)}`);
+  // ---- P1d: a way in (stage 1) ----
+  const killsOf = (r) => r.kField + r.kStream + r.kFever + r.kStomp;
+  const ncLoss = X.newcomer.filter((r) => !r.win).map((r) => { const k = killsOf(r); return k / Math.max(1, k + r.redLeft); });
+  const ncDef = median(ncLoss);
+  if (st === 1) {
+    gate(st, 'way in', 'newcomer wins', pc(W('newcomer')), W('newcomer') >= 0.4 && W('newcomer') <= 0.6, '40-60%');
+    gate(st, 'way in', 'newcomer losses: share of the reds defeated (median)', pc(ncDef), !(ncDef < 0.35), '>= 35%');
+  } else info(st, 'newcomer wins / reds defeated in its losses (median)', `${pc(W('newcomer'))} / ${pc(ncDef)}`);
   // ---- reported ----
   const sch = [['clock schedule', W('clock')], ['author schedule', W('author-schedule')]];
   if (tBest) sch.push(['type-aware schedule', W('type-schedule')]);
