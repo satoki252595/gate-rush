@@ -11,6 +11,7 @@ import { toonMesh, type ToonMaterial } from '../materials';
 import { Crowd } from '../crowd';
 import type { InstModel } from './soldier';
 import { PlateAtlas, type PlateStyle, type UVRect } from '../textures';
+import { keep } from '../dispose';
 
 /** Plates lean back so they face the camera (camera sits ~60-66 deg above the gate row). */
 export const PLATE_TILT = -0.62;
@@ -390,7 +391,7 @@ export function xMarker(size: number): THREE.Mesh {
       x.strokeStyle = col; x.lineWidth = w;
       x.beginPath(); x.moveTo(26, 26); x.lineTo(102, 102); x.moveTo(102, 26); x.lineTo(26, 102); x.stroke();
     }
-    xTex = new THREE.CanvasTexture(c);
+    xTex = keep(new THREE.CanvasTexture(c));
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: xTex, transparent: true, depthTest: false, depthWrite: false }));
   m.rotation.x = PLATE_TILT;
@@ -420,7 +421,7 @@ function coinTexture(): THREE.CanvasTexture {
     x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
   }
   x.closePath(); x.fill();
-  coinTex = new THREE.CanvasTexture(c);
+  coinTex = keep(new THREE.CanvasTexture(c));
   coinTex.anisotropy = 4;
   return coinTex;
 }

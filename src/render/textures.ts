@@ -2,6 +2,7 @@
 // wall cracks. All are drawn once and cached.
 import * as THREE from 'three';
 import { PAL, type StageLook } from './palette';
+import { keep } from './dispose';
 
 export const FONT = '"Arial Rounded MT Bold","Hiragino Maru Gothic ProN",sans-serif';
 
@@ -51,7 +52,7 @@ export class PlateAtlas {
   constructor() {
     const [c, x] = canvas(PlateAtlas.CW * PlateAtlas.COLS, PlateAtlas.CH * PlateAtlas.ROWS);
     this.ctx = x;
-    this.texture = tex(c);
+    this.texture = keep(tex(c));
   }
 
   get(label: string, style: PlateStyle): UVRect {

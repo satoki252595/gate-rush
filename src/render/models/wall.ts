@@ -7,6 +7,7 @@ import { hull, merge, paintBy, xf } from '../geom';
 import { toonMesh, type ToonMaterial } from '../materials';
 import { GlowQuads, PLATE_TILT, xMarker } from './gate';
 import { makeCrackAtlas } from '../textures';
+import { keep } from '../dispose';
 
 let crackTex: THREE.CanvasTexture | null = null;
 
@@ -49,7 +50,7 @@ export class SnowWall {
     this.group.add(tm.group);
 
     // crack decal on the camera-facing slope
-    crackTex ??= makeCrackAtlas();
+    crackTex ??= keep(makeCrackAtlas());
     this.crackMat = new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, opacity: 1 });
     const cg = new THREE.PlaneGeometry(2.4, 1.2);
     this.crack = new THREE.Mesh(cg, this.crackMat);

@@ -18,11 +18,12 @@ import { buildBanner, buildBossBanner, buildSoldier, type SoldierModel } from '.
 import { SnowWall } from './models/wall';
 import { ARENA, groundY, laneCentre, LOOKS, PAL, type StageLook } from './palette';
 import { PK, Particles, Trails } from './particles';
-import { Followers, FKind } from './flood';
+import { Followers, Flyers, FKind, FLOOD_SCALE, KNOCK_RANKS, type FloodOpts } from './flood';
 import { Overlay } from './overlay';
 import { Aim } from './aim';
 import { Ambient } from './stage-dressing';
 import { PlateAtlas } from './textures';
+import { disposeTree } from './dispose';
 import type { RenderView } from '../game/types';
 import type { GameEvent } from '../game/events';
 import type { StageParams } from '../sim/sim';
@@ -74,7 +75,9 @@ export class GameRenderer {
   private readonly particles = new Particles(600);
   private readonly trails = new Trails(400);
   private readonly overlay: Overlay;
-  private readonly followers = new Followers(760);
+  private readonly followers = new Followers(1000);
+  private readonly flyers = new Flyers(160);
+  private readonly flyCrowd: Crowd;
   private env: Environment | null = null;
   private ambient: Ambient | null = null;
   private look: StageLook = LOOKS[1];
@@ -112,6 +115,13 @@ export class GameRenderer {
   private hordeInfo = { drawn: 0, logical: 0 };
   private lastView: RenderView | null = null;
   private readonly v3 = new THREE.Vector3();
+  // jackpot flood bookkeeping (director override 2): sim bodies fanned out of the jackpot are tagged by id
+  private jpIds = new Set<number>();
+  private jpIdsNext = new Set<number>();
+  private maxBodyId = 0;
+  private slamDur = [0.6, 0.6, 0.6, 0.6];
+  private pour = { t: 0, lane: 0, rate: 0, acc: 0 };
+  private flood = { live: 0, peak: 0, peakFollowers: 0, peakSim: 0, scaleMin: 0, M: 0, at: -1 };
 
   constructor(canvas: HTMLCanvasElement, opts: RendererOpts = {}) {
     THREE.ColorManagement.enabled = false;
@@ -134,6 +144,8 @@ export class GameRenderer {
     for (const c of Object.values(this.crowds)) this.scene.add(c.group);
     this.crew = new Crowd(leanBack(buildSoldier('blue'), 0.38), 8, { outlineColor: PAL.navy, bob: { freq: 8, amp: 0.1, tilt: 0.12 }, shadow: { alpha: 0.35 } });
     this.scene.add(this.crew.group);
+    this.flyCrowd = new Crowd(this.models.red, 160, { outlineColor: PAL.redOutline, outlineWidth: 0.05, bob: { freq: 0, amp: 0, tilt: 0 }, shadow: false, tint: '#5CFF7A' });
+    this.scene.add(this.flyCrowd.group);
     this.cannon = new Cannon(shared.uTime);
     this.scene.add(this.cannon.group);
     this.aim = new Aim(shared.uTime);
@@ -168,7 +180,9 @@ export class GameRenderer {
     this.stageId = id;
     this.params = params;
     this.look = LOOKS[id];
+    // E15: give the previous stage's GPU resources back (geometries, materials, canvas textures, sky)
     this.scene.remove(this.stageRoot);
+    disposeTree(this.stageRoot, [this.env?.sky]);
     this.stageRoot = new THREE.Group();
     this.scene.add(this.stageRoot);
     this.env = new Environment(this.look, shared.uTime);
@@ -219,6 +233,13 @@ export class GameRenderer {
     this.winT = -1;
     this.firstDiv = true;
     this.followers.clear();
+    this.flyers.clear();
+    this.jpIds.clear();
+    this.jpIdsNext.clear();
+    this.maxBodyId = 0;
+    this.slamDur = [0.6, 0.6, 0.6, 0.6];
+    this.pour.t = 0;
+    this.flood = { live: 0, peak: 0, peakFollowers: 0, peakSim: 0, scaleMin: 0, M: 0, at: -1 };
     this.particles.clear();
     this.overlay.wash = 0;
   }
@@ -262,7 +283,7 @@ export class GameRenderer {
       if (dtReal === 0) { this.drawnF[i] = target; tw.on = false; continue; }
       if (target > this.drawnF[i] + 0.005) {
         if (!tw.on || Math.abs(tw.to - target) > 0.001) {
-          Object.assign(tw, { from: this.drawnF[i], to: target, t: 0, dur: this.now < this.slamUntil[i] ? 0.6 : 0.25, on: true });
+          Object.assign(tw, { from: this.drawnF[i], to: target, t: 0, dur: this.now < this.slamUntil[i] ? this.slamDur[i] : 0.25, on: true });
         }
       } else if (target < this.drawnF[i]) { this.drawnF[i] = target; tw.on = false; }
       if (tw.on) {
@@ -316,7 +337,7 @@ export class GameRenderer {
     }
 
     // ---- cannon + aim + giant marker
-    this.cannon.update(dt, { x: v.cannonX, firing: v.firing && playing, face: v.face, meter: v.meter, meterCap: v.meterCap, ready: v.ready, fever: v.fever, feverT: v.feverT });
+    this.cannon.update(dt, { x: v.cannonX, firing: v.firing && playing, face: v.face, meter: v.meter, meterCap: v.meterCap, ready: v.ready, fever: v.fever, feverT: v.feverT, feverDur: (v as { feverDur?: number }).feverDur ?? 7 });
     if (this.loseT >= 0) this.cannon.topple(easeOutCubic(Math.min(1, Math.max(0, (this.loseT - 0.5) / 0.6))));
     const aL = L[active];
     let ghostX: number | null = null;
@@ -335,14 +356,16 @@ export class GameRenderer {
 
     // ---- bodies, followers, trails, crew
     this.followers.update(dt, this.drawnF, L.map((l) => l.cleared), (lane, x, z, vanish) => this.followerPop(lane, x, z, vanish));
+    this.flyers.update(dt, groundY);
     this.fillBlue(v);
+    this.drawFlyers();
 
     // ---- red horde + banners
     const q = this.look.hordeQ * (this.level >= 2 ? 2 : 1);
     for (const hs of this.holes) for (let k = hs.length - 1; k >= 0; k--) { hs[k].t -= dt; if (hs[k].t <= 0) hs.splice(k, 1); }
     const regen = L.map((l) => (l.regen ? 0.5 + 0.5 * Math.sin(this.time * 6) : 0));
     this.hordeInfo = layoutHorde(this.crowds.redF, this.crowds.redB, L, this.drawnF, {
-      q, zMax: this.loseT >= 0 ? 40 : ARENA.BACKDROP_Z + 0.4, holes: this.holes, regen, flood: this.loseT >= 0,
+      q, zMax: this.loseT >= 0 ? 40 : ARENA.BACKDROP_Z + 0.4, holes: this.holes, regen, flood: this.loseT >= 0, knock: this.followers.knock, knockRanks: KNOCK_RANKS,
     });
     layoutBanners(this.crowds.banner, this.crowds.boss, L, this.drawnF, q, ARENA.BACKDROP_Z + 0.2, this.params.boss ?? []);
     const surgeK = v.surge ? 0.18 + 0.1 * Math.sin(this.time * 9) : 0;
@@ -377,8 +400,20 @@ export class GameRenderer {
     // ---- camera (rumble while any lane is breached) + draw
     this.rig.rumble = L.some((l) => l.breached && !l.cleared) && this.loseT < 0 ? 0.06 : 0;
     this.rig.apply(this.camera, dtReal, dt);
+    if (this.pin) {
+      const c = this.camera, p = this.pin;
+      c.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      c.up.set(0, 1, 0);
+      c.lookAt(p.target[0], p.target[1], p.target[2]);
+      c.fov = p.fov;
+      c.updateProjectionMatrix();
+      c.updateMatrixWorld(true);
+    }
     this.gl.render(this.scene, this.camera);
   }
+
+  /** dev/art.ts only: render from a fixed display-space pose instead of the game camera (null = game camera) */
+  pin: { pos: [number, number, number]; target: [number, number, number]; fov: number } | null = null;
 
   // ------------------------------------------------------------------------------------------------
   private fillBlue(v: RenderView) {
@@ -387,11 +422,20 @@ export class GameRenderer {
     const tr = this.trails;
     tr.begin();
     let nb = 0, nh = 0, ng = 0;
-    const jpz = this.params?.jp?.z ?? 99;
+    const jp = this.params?.jp;
+    const jpz = jp?.z ?? 99;
+    const jpx = jp ? laneCentre(jp.lane) : 0;
+    // jackpot bodies: first seen at the jackpot mouth (shots spawn at the muzzle, gate fans at the gate row)
+    let flSim = 0, flScale = 99, maxId = this.maxBodyId;
+    const tagged = this.jpIds, next = this.jpIdsNext;
+    next.clear();
     for (let i = 0; i < b.n; i++) {
       const w = b.w[i];
       const id = b.id[i];
       const z = b.z[i];
+      let isJp = tagged.has(id);
+      if (!isJp && jp && id > this.maxBodyId && Math.abs(z - jpz) < 0.7 && Math.abs(b.x[i] - jpx) <= 1.45) isJp = true;
+      if (id > maxId) maxId = id;
       // leave the barrel: hop from the muzzle height and grow 0 -> 1 over ~80 ms (0.88 u)
       const u = Math.min(1, Math.max(0, (z - ARENA.MUZZLE_Z) / 1.3));
       const y = 1.9 * (1 - u) * (1 - u) + 0.5 * Math.sin(Math.PI * u) * (1 - u);
@@ -412,19 +456,28 @@ export class GameRenderer {
       else if (w >= 5) { if (nh < helmet.capacity) helmet.set(nh++, x, y, dz(zs), scale, phase, yaw, tint, squash); }
       else if (nb < blue.capacity) blue.set(nb++, x, y, dz(zs), scale, phase, yaw, tint, squash);
       if ((w >= 50 || fevOn) && u >= 1) tr.add(x, 0.18, dz(zs), w >= 50 ? 1.9 : 1.2, w >= 50 ? 0.7 : 0.42);
+      if (isJp) { next.add(id); flSim++; flScale = Math.min(flScale, scale); }
     }
-    // cosmetic flood followers
+    this.jpIds = next;
+    this.jpIdsNext = tagged;
+    this.maxBodyId = maxId;
+    // cosmetic flood followers: same models and scale as sim bodies of their tier; gold-flecked while pouring
     const F = this.followers;
+    let flF = 0;
     for (let i = 0; i < F.n; i++) {
       if (F.delay[i] > 0) continue;
       const id = F.id[i] + 100000;
       const x = F.x[i], z = F.z[i];
-      const zl = jpz;
-      const ex = z < zl + 0.77 ? (z - zl) / 0.77 : -1;
-      const squash = ex >= 0 ? 0.8 + 0.2 * Math.min(1, ex * 1.4) : 1;
-      if (F.kind[i] === FKind.Helmet) { if (nh < helmet.capacity) helmet.set(nh++, x, 0, dz(z), 1.0, id * 2.399, (hash1(id) - 0.5) * 0.5, 0, squash); }
-      else if (nb < blue.capacity) blue.set(nb++, x, 0, dz(z), 0.82, id * 2.399, (hash1(id) - 0.5) * 0.5, 0, squash);
+      const s = FLOOD_SCALE[F.kind[i] as 0 | 1];
+      const y = groundY(z) + F.y[i];
+      const tint = 0.15 * Math.max(0, 1 - (z - F.z0[i]) / 1.2);
+      if (F.kind[i] === FKind.Helmet) { if (nh < helmet.capacity) { helmet.set(nh++, x, y, dz(z), s, id * 2.399, (hash1(id) - 0.5) * 0.4, tint, F.squash(i), 1.3); flF++; flScale = Math.min(flScale, s); } }
+      else if (nb < blue.capacity) { blue.set(nb++, x, y, dz(z), s, id * 2.399, (hash1(id) - 0.5) * 0.4, tint, F.squash(i), 1.3); flF++; flScale = Math.min(flScale, s); }
     }
+    const fl = this.flood;
+    fl.live = flSim + flF;
+    if (fl.at >= 0 && fl.live > fl.peak) { fl.peak = fl.live; fl.peakSim = flSim; fl.peakFollowers = flF; }
+    if (fl.at >= 0 && fl.live > 0) fl.scaleMin = fl.scaleMin ? Math.min(fl.scaleMin, flScale) : flScale;
     blue.commit(nb);
     helmet.commit(nh);
     gold.commit(ng);
@@ -440,6 +493,16 @@ export class GameRenderer {
     const P = this.particles;
     this.ambient?.emit(P, dt);
     this.popBudget = Math.min(30, this.popBudget + dt * 40);
+    // gold sparkle spraying out of the jackpot gate while a flood pours out
+    if (this.pour.t > 0) {
+      this.pour.t -= dt;
+      this.pour.acc += dt * this.pour.rate;
+      const jz = this.params?.jp?.z ?? 9;
+      while (this.pour.acc >= 1) {
+        this.pour.acc -= 1;
+        P.spawn({ x: laneCentre(this.pour.lane) + (Math.random() - 0.5) * 2.4, y: 0.6 + Math.random() * 0.9, z: dz(jz + 0.3), vx: (Math.random() - 0.5) * 2.5, vy: 2.5 + Math.random() * 2, vz: -2.5 - Math.random() * 2, g: 6, life: 0.75, size: 0.24, color: Math.random() < 0.5 ? PAL.gold : '#FFF1B0', kind: PK.Spark });
+      }
+    }
     const L = v.lanes;
     for (let i = 0; i < 4; i++) {
       const l = L[i];
@@ -478,11 +541,34 @@ export class GameRenderer {
   }
 
   private followerPop(lane: number, x: number, z: number, vanish: boolean) {
-    if (this.popBudget < 1) return;
+    const P = this.particles;
+    if (vanish) {
+      if (Math.random() < 0.5) P.spawn({ x, y: groundY(z) + 0.8, z: dz(z), vy: 1.6, g: 2, life: 0.7, size: 0.26, color: PAL.gold, kind: PK.Spark });
+      return;
+    }
+    // the follower is used up in the melee: a red soldier is bowled out of the slab and tumbles away up-field,
+    // a little snow dust where it stood (no big white puffs: they read as specks, QA i17_art)
+    if (Math.random() < 0.45) this.flyers.launch(x, groundY(z) + 0.2, z + 0.3, (Math.random() - 0.5) * 3, 5 + Math.random() * 3, 2 + Math.random() * 3);
+    if (this.popBudget < 1 || Math.random() < 0.6) return;
     this.popBudget -= 1;
-    this.particles.spawn({ x, y: groundY(z) + 0.6, z: dz(z), vy: 0.8, life: 0.35, size: 0.55, grow: 1.6, color: '#FFFFFF', alpha: vanish ? 0.6 : 0.95, kind: PK.Puff });
-    if (!vanish && Math.random() < 0.35) this.particles.spawn({ x, y: groundY(z) + 0.7, z: dz(z + 0.4), vx: (Math.random() - 0.5) * 3, vy: 3.5, vz: -1.5, g: 10, life: 0.6, size: 0.3, color: PAL.red, kind: PK.Chunk, spin: 9 });
-    void lane;
+    P.spawn({ x, y: groundY(z) + 0.25, z: dz(z), vy: 0.5, drag: 2, life: 0.35, size: 0.32, grow: 1.6, color: '#F2EDE6', alpha: 0.6, kind: PK.Puff });
+  }
+
+  private drawFlyers() {
+    const F = this.flyers, C = this.flyCrowd;
+    for (let i = 0; i < F.n; i++) C.set(i, F.x[i], F.y[i], dz(F.z[i]), 0.74, i, F.spin[i] * F.t[i], 0, 1 - 0.25 * Math.abs(Math.sin(F.t[i] * 9)));
+    C.commit(F.n);
+  }
+
+  /** gold fountain + coin shower out of the jackpot gate (the moment it opens) */
+  private jackpotBurst(lane: number, M: number) {
+    const P = this.particles;
+    const z = dz(this.params?.jp?.z ?? 9);
+    const x = laneCentre(lane);
+    const big = M >= 999 ? 1.6 : M >= 99 ? 1.2 : 1;
+    P.burst(Math.round(26 * big), { x, y: 1.6, z, g: 4, life: 1.0, size: 0.4, color: PAL.gold, kind: PK.Spark, drag: 1 }, 4.2, 1.2, 1.3);
+    P.burst(Math.round(22 * big), { x, y: 2.0, z, g: 7, drag: 0.6, life: 1.4, size: 0.26, color: '#FFD84A', kind: PK.Confetti, spin: 12 }, 3.2, 1.8, 1.1);
+    P.burst(6, { x, y: 0.9, z: z - 0.3, life: 0.45, size: 0.9, grow: 1.9, color: '#FFF1B0', kind: PK.Puff, alpha: 0.85, drag: 2 }, 1.5, 0.3);
   }
 
   private laneClearFx(i: number) {
@@ -528,7 +614,8 @@ export class GameRenderer {
     this.slow = 0;
     this.level++;
     if (this.level === 1) this.particles.cap = 300;
-    if (this.level === 2) { this.followers.cap = Math.floor(this.followers.capacity / 2); this.crowds.redB.showOutline(false); }
+    // level 2 trims multi-charge x99 floods but keeps the x999's >= 600 (director override 2)
+    if (this.level === 2) { this.followers.cap = 680; this.crowds.redB.showOutline(false); }
     if (this.level === 3) this.applyDpr();
   }
 
@@ -616,12 +703,28 @@ export class GameRenderer {
       case 'jackpotUse': {
         const j = this.jackpots[e.lane];
         j?.hit();
-        this.slamUntil[e.lane] = this.now + 1.4;
+        const big = e.M >= 999;
+        // the red line is slammed back while the flood crashes into it (longer ease for the x999)
+        this.slamUntil[e.lane] = this.now + (big ? 2.4 : 1.4);
+        this.slamDur[e.lane] = big ? 1.0 : 0.6;
         const z = this.params?.jp?.z ?? 9;
-        P.burst(e.type === 'jackpotOpen' ? 30 : 8, { x: laneCentre(e.lane), y: 1.8, z: dz(z), g: 3, life: 0.9, size: 0.42, color: PAL.gold, kind: PK.Spark, drag: 1 }, 3.5, 1, 1.2);
-        if (e.type === 'jackpotUse') {
-          const per = e.M >= 999 ? 600 : e.M >= 99 ? 79 : 0;
-          if (per) this.followers.add(e.lane, laneCentre(e.lane), z, per * e.used, e.M >= 999 ? 1.5 : 0.45, e.M >= 999 ? FKind.Blue : FKind.Helmet);
+        if (e.type === 'jackpotOpen') {
+          this.flood = { live: 0, peak: 0, peakFollowers: 0, peakSim: 0, scaleMin: 0, M: e.M, at: this.now };
+          this.pour.lane = e.lane;
+          this.jackpotBurst(e.lane, e.M);
+          break;
+        }
+        P.burst(8, { x: laneCentre(e.lane), y: 1.8, z: dz(z), g: 3, life: 0.9, size: 0.42, color: PAL.gold, kind: PK.Spark, drag: 1 }, 3.5, 1, 1.2);
+        // x99: 79 followers per charge join the sim's 20 (about 99 per charge); x999: >= 640 behind the 20 knights
+        const per = big ? 640 : e.M >= 99 ? 79 : 0;
+        if (per) {
+          const o: FloodOpts = big
+            ? { spread: 0.75, halfW: 2.05, speed: 8, burst: 0.3, depth: [1.0, 6.0] }
+            : { spread: 0.25 + 0.1 * Math.min(9, e.used), halfW: 1.75, speed: 8.5, burst: 0.65, depth: [0.6, 3.4] };
+          // plain blue soldiers (blue head + white knit cap read as soldiers from above; the steel helmet tier reads as
+          // white specks at this distance, QA i17_art)
+          this.followers.add(e.lane, laneCentre(e.lane), z + 0.3, per * e.used, FKind.Blue, o);
+          this.pour = { t: Math.max(this.pour.t, o.spread + 0.1), lane: e.lane, rate: big ? 45 : 22, acc: this.pour.acc };
         }
         break;
       }
@@ -633,9 +736,12 @@ export class GameRenderer {
       case 'redPop': {
         const f = this.drawnF[e.lane];
         const xs = e.xs.length ? e.xs.slice(0, 6) : [laneCentre(e.lane) + (Math.random() - 0.5) * 2.4];
+        // while a flood crashes into this lane the knocked-out red soldiers fly instead of white puffs
+        const flooding = this.flood.live > 0 && this.pour.lane === e.lane;
         for (const x of xs) {
           this.holes[e.lane].push({ x, t: 0.28 });
           if (this.holes[e.lane].length > 10) this.holes[e.lane].shift();
+          if (flooding) { if (Math.random() < 0.5) this.flyers.launch(x, 0.2, f + 0.4, (Math.random() - 0.5) * 3, 5 + Math.random() * 3, 2 + Math.random() * 3); continue; }
           if (this.popBudget < 1) continue;
           this.popBudget -= 1;
           P.spawn({ x, y: 0.7, z: dz(f + 0.3), vy: 0.6, life: 0.3, size: 0.55, grow: 1.7, color: '#FFFFFF', kind: PK.Puff, alpha: 0.95 });
@@ -682,18 +788,28 @@ export class GameRenderer {
     }
   }
 
-  stats(): { fps: number; instances: Record<string, number>; quality: number; calls: number; tris: number; hordeLogical: number } {
+  stats(): {
+    fps: number; instances: Record<string, number>; quality: number; calls: number; tris: number; hordeLogical: number;
+    flood: { live: number; peak: number; peakFollowers: number; peakSim: number; scaleMin: number; bodyScale: number; M: number };
+    floodPeak: number; memory: { geometries: number; textures: number; programs: number };
+  } {
     const c = this.crowds;
+    const f = this.flood;
     return {
       fps: this.fps,
       instances: {
         blue: c.blue.count, helmet: c.helmet.count, gold: c.gold.count, red: c.redF.count + c.redB.count,
-        follower: this.followers.n, particles: this.particles.live, trails: this.trails.count,
+        follower: this.followers.live, flood: f.live, particles: this.particles.live, trails: this.trails.count,
       },
       quality: this.level,
       calls: this.gl.info.render.calls,
       tris: this.gl.info.render.triangles,
       hordeLogical: this.hordeInfo.logical,
+      // live / peak visible flood bodies of the last jackpot (followers + the sim bodies it fanned out), the smallest
+      // instance scale drawn for them, and the scale of an ordinary single blue soldier for comparison
+      flood: { live: f.live, peak: f.peak, peakFollowers: f.peakFollowers, peakSim: f.peakSim, scaleMin: +f.scaleMin.toFixed(3), bodyScale: FLOOD_SCALE[FKind.Blue], M: f.M },
+      floodPeak: f.peak,
+      memory: { geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, programs: this.gl.info.programs?.length ?? 0 },
     };
   }
 

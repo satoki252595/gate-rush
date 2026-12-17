@@ -57,6 +57,8 @@ export interface CannonState {
   ready: boolean;
   fever: boolean;
   feverT: number;
+  /** length of this FEVER (s): 7, or 11 with the Frost Heart pick; the ring drains feverT / feverDur */
+  feverDur?: number;
 }
 
 export class Cannon {
@@ -247,6 +249,6 @@ export class Cannon {
     const u = this.ringMat.uniforms;
     u.uFever.value = s.fever ? 1 : 0;
     u.uReady.value = s.ready && !s.fever ? 1 : 0;
-    u.uFill.value = s.fever ? Math.max(0, s.feverT / 7) : s.meterCap > 0 ? Math.min(1, s.meter / s.meterCap) : 0;
+    u.uFill.value = s.fever ? Math.min(1, Math.max(0, s.feverT / Math.max(0.1, s.feverDur ?? 7))) : s.meterCap > 0 ? Math.min(1, s.meter / s.meterCap) : 0;
   }
 }

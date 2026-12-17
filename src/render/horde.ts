@@ -34,6 +34,9 @@ export interface HordeOpts {
   regen: number[];
   /** lose sequence: bodies flood over the fort, no culling */
   flood: boolean;
+  /** per lane: cells (rank * perRank + file, rank 0 = front) knocked out by a jackpot flood (flood.ts) */
+  knock?: Uint8Array[];
+  knockRanks?: number;
 }
 
 /** Partial front rank: which files (0..4) are filled when only k of 5 remain. */
@@ -53,12 +56,15 @@ export function layoutHorde(front: Crowd, back: Crowd, lanes: HordeLane[], drawn
     const rate = f <= 6 ? 2 : 1; // the march doubles inside the sprint zone
     const holes = o.holes[li];
     const regen = o.regen[li];
+    const knock = o.knock ? o.knock[li] : null;
+    const kR = o.knockRanks ?? 0;
     for (let r = 0; r < ranks; r++) {
       const zr = f + HORDE.firstRank + r * HORDE.rankDepth;
       if (zr > o.zMax) break;
       const files = r === 0 ? PARTIAL[frontN] : PARTIAL[5];
       const target = r < HORDE.frontRanks ? front : back;
       for (const c of files) {
+        if (knock && r < kR && knock[r * HORDE.perRank + c]) continue;
         const key = ranks - r; // keyed from the BACK so bodies keep their look as the front erodes
         const j1 = hash(li, key, c), j2 = hash(li + 7, key, c), j3 = hash(li + 13, key, c);
         const x = lc + (c - 2) * HORDE.fileSpacing + (r % 2 ? 0.07 : -0.07) + (j1 - 0.5) * 0.12;
