@@ -160,7 +160,7 @@ export function planner(opts = {}) {
   }
 
   // what the player is doing, read from the input and the board: dig c / defend c / feed <gate> / pop / travel
-  const act = { key: '', mode: '', t: 0, mt: 0, gaps: [], modeGaps: [], endGaps: [], endTicks: { feed20: 0, feed99: 0, feed999: 0, defend: 0, dig: 0, other: 0 }, endT0: null };
+  const act = { key: '', mode: '', t: 0, mt: 0, cand: '', candT: 0, mcand: '', mcandT: 0, gaps: [], modeGaps: [], endGaps: [], endTicks: { feed20: 0, feed99: 0, feed999: 0, defend: 0, dig: 0, other: 0 }, endT0: null };
   function track(s, inp) {
     const c = corridorOf(inp.x);
     let key, mode;
@@ -171,8 +171,11 @@ export function planner(opts = {}) {
     else { key = 'feed' + s.type[c]; mode = 'feed'; }
     const allOpen = s.plug[0] === 0 && s.plug[2] === 0;
     if (allOpen && act.endT0 == null) act.endT0 = s.t;
-    if (key !== act.key) { if (act.key) { act.gaps.push(s.t - act.t); if (allOpen) act.endGaps.push(s.t - act.t); } act.key = key; act.t = s.t; }
-    if (mode !== act.mode) { if (act.mode) act.modeGaps.push(s.t - act.mt); act.mode = mode; act.mt = s.t; }
+    // debounced: a new activity counts once it has lasted 0.3 s (flips at a full ring do not count as decisions)
+    if (key !== act.cand) { act.cand = key; act.candT = s.t; }
+    if (act.cand !== act.key && s.t - act.candT >= 0.3) { if (act.key) { act.gaps.push(act.candT - act.t); if (allOpen) act.endGaps.push(act.candT - act.t); } act.key = act.cand; act.t = act.candT; }
+    if (mode !== act.mcand) { act.mcand = mode; act.mcandT = s.t; }
+    if (act.mcand !== act.mode && s.t - act.mcandT >= 0.3) { if (act.mode) act.modeGaps.push(act.mcandT - act.mt); act.mode = act.mcand; act.mt = act.mcandT; }
     if (allOpen) {
       const e = act.endTicks;
       if (mode === 'feed') e[['feed99', 'feed20', 'feed999'][s.type[c]]]++; else if (mode === 'defend') e.defend++; else if (mode === 'dig') e.dig++; else e.other++;

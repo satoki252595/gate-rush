@@ -1,15 +1,17 @@
-// Gate Rush v3 - CI for DIRECTION 6.2 (stages 1-3). Exit code 1 when any gate row fails.
-//   node src/sim3/ci.js                       full run (300 seeds per cell, the stage data in stages.js)
-//   node src/sim3/ci.js --quick               tuning run (fewer seeds)
-//   options: --seeds n --pseeds n --scan n (script-pick seeds) --config file.json ({K, P:{1:{..}}}) --out file --json file
-//            --stages 1,2,3 --nosweep --noscan --table (print the bot tables only, no gate rows)
-// Every number printed comes from this run; nothing is read from earlier runs.
+// Gate Rush v3 - P1c CI: the director's REQUIRED lines (a-f) and the REPORTED attacker rows, stages 1-3.
+//   SIM3_WORKERS=4 node src/sim3/ci.js                 full run (300 seeds per required cell)
+//   SIM3_WORKERS=4 node src/sim3/ci.js --quick         tuning run (fewer seeds)
+//   options: --seeds n (humans, lazy, scripts) --pseeds n (planner rows) --ipseeds n (INFO planner rows) --scan n (pick seeds)
+//            --stages 1,2,3 --config file.json ({P:{1:{..}}, K:{..}}) --out file --json file --nosweep
+// Picks (best schedule, best small rule, best glow-ignoring human plan) are made on seeds 0.. and replayed on fresh
+// seeds 1000.. (FRESH). Every number printed comes from this run. Exit code 1 when a required line fails.
 import fs from 'node:fs';
 import { runCells, runScan, closePool } from './pool.js';
-import { allScripts, allSchedules } from './scripts.js';
+import { allSchedules } from './scripts.js';
+import { sampleClock, typeScheds, TINY } from './attack.js';
 import { STAGES } from './stages.js';
-import { LAZY } from './bots.js';
-import { agg, mean, median, quant } from './agg.js';
+import { agg, median } from './agg.js';
+import { HUMAN_PLAN } from './human.js';
 import { play } from './run.js';
 import { factory } from './registry.js';
 
@@ -17,232 +19,197 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const has = (k) => argv.includes('--' + k);
 const QUICK = has('quick');
-const SEEDS = Number(opt('seeds', QUICK ? 60 : 300));
+const SEEDS = Number(opt('seeds', QUICK ? 100 : 300));
 const PSEEDS = Number(opt('pseeds', QUICK ? 30 : 300));
-const SCAN = Number(opt('scan', QUICK ? 40 : 100));
+const IPSEEDS = Number(opt('ipseeds', QUICK ? 30 : 100));
+const SCAN = Number(opt('scan', QUICK ? 60 : 100));
+const NCLOCK = Number(opt('nclock', QUICK ? 200 : 400));
 const STAGE_LIST = opt('stages', '1,2,3').split(',').map(Number);
 const cfg = opt('config', null) ? JSON.parse(fs.readFileSync(opt('config'), 'utf8')) : {};
 const K = cfg.K || undefined;
 const paramsOf = (st) => ({ ...STAGES[st], ...((cfg.P && cfg.P[st]) || {}) });
-const FRESH = 1000; // validation seeds start here (picks are made on 0..SCAN-1)
+const FRESH = 1000;
 
 const lines = [];
 const log = (s = '') => { lines.push(s); console.log(s); };
 const rows = [];
-const gate = (stage, name, value, ok, target) => { rows.push({ stage, name, value, ok, target }); log(`${ok ? 'PASS' : 'FAIL'}  S${stage} ${name}: ${value}  (target ${target})`); };
+const gate = (stage, id, name, value, ok, target) => { rows.push({ stage, id, name, value, ok, target }); log(`${ok ? 'PASS' : 'FAIL'}  S${stage} (${id}) ${name}: ${value}  [required ${target}]`); };
 const info = (stage, name, value) => { rows.push({ stage, name, value, ok: null }); log(`INFO  S${stage} ${name}: ${value}`); };
-const pc = (x) => (x == null ? '-' : (100 * x).toFixed(0) + '%');
+const pc = (x) => (x == null || !Number.isFinite(x) ? '-' : (100 * x).toFixed(0) + '%');
 const f1 = (x) => (x == null || !Number.isFinite(x) ? '-' : x.toFixed(1));
 const t0 = Date.now();
+const winRate = (rs) => rs.filter((r) => r.win).length / rs.length;
+const star3 = (rs) => { const w = rs.filter((r) => r.win); return w.length ? w.filter((r) => r.stars === 3).length / w.length : NaN; };
+const over95 = (rs) => rs.filter((r) => r.time > 95).length / rs.length;
 
-const LAZY_ROWS = ['nothing', 'hold-x20', 'hold-biggest', 'dig-first', 'sweep-1', 'sweep-2', 'sweep-4', 'reactive', 'reactive-rings', 'biggest-open'];
-const LINE_ROWS = ['x20-fever-x999', 'x20-x99-fever-x999'];
-const lazyCap = (st) => (st === 1 ? 0.25 : 0.15);
-const planTarget = (st) => (st === 3 ? 0.85 : 0.9);
-const humanTarget = { 1: [0.75, 1], 2: [0.65, 1], 3: [0.55, 0.7] };
+const REQ = {
+  plan: { 1: 0.9, 2: 0.9, 3: 0.85 },
+  h25: { 1: 0.6, 2: 0.55, 3: 0.5 },
+  h10: { 1: 0.85, 2: 0.75, 3: 0.65 },
+  h10max: { 3: 0.97 },
+  single: { 1: 0.25, 2: 0.15, 3: 0.15 },
+};
+const SINGLE = ['nothing', 'hold-x20', 'hold-biggest', 'dig-first', 'sweep-1', 'sweep-2', 'sweep-4', 'biggest-open'];
+const SMALL_NOGLOW = ['reactive', 'reactive-rings', 'x20-fever-x999', 'x20-x99-fever-x999'];
 
-// ---------- 1. script scan: pick the best reflex script and the best open-loop schedule on SCAN seeds ----------
-const scripts = allScripts(), scheds = allSchedules();
-const picks = {};
-async function pickScripts(st, over) {
-  if (has('noscan')) return { best: scripts[0], top: [scripts[0].P], sched: scheds[0], pickWin: NaN, schedPickWin: NaN, oracle: NaN };
-  const M = await runScan(st, scripts.map((s) => s.P), SCAN, over);
-  const wins = M.map((row) => row.filter((x) => x > 0).length / SCAN);
-  const order = wins.map((w, i) => i).sort((a, b) => wins[b] - wins[a]);
-  let oracle = 0; for (let k = 0; k < SCAN; k++) if (M.some((row) => row[k] > 0)) oracle++;
-  const MS = await runScan(st, scheds.map((s) => ({ sched: s.G })), SCAN, over);
-  const sw = MS.map((row) => row.filter((x) => x > 0).length / SCAN);
-  let bs = 0; for (let i = 1; i < sw.length; i++) if (sw[i] > sw[bs]) bs = i;
-  // route classes among the picked scripts' wins (for the best-route vs worst-winning-route row)
-  return { best: scripts[order[0]], top: order.slice(0, 3).map((i) => scripts[i].P), top10: order.slice(0, 10).map((i) => scripts[i]), sched: scheds[bs], pickWin: wins[order[0]], schedPickWin: sw[bs], oracle: oracle / SCAN };
+// human plans that ignore the glow: a genuine search (route x defend x feeder x pop aim), picked by the human model
+function ignoreCandidates() {
+  const c = [];
+  for (const route of ['s20', 's30', 'fever', 's0']) for (const defend of ['always', 'big']) for (const feeder of ['topup', 'rotate']) for (const popAim of ['plug', 'here']) {
+    const P = { ...HUMAN_PLAN, glow: 'ignore', defend, feeder, popAim };
+    if (route === 'fever') { P.x999 = 'fever'; P.digOrder = [0]; }
+    if (route === 's0') { P.digAt = { 0: 0, 2: 0 }; P.digMinF = 0; }
+    if (route === 's30') P.digAt = { 0: 0, 2: 30 };
+    c.push({ id: `ignore|${route}|def:${defend}|${feeder}|pop:${popAim}`, P });
+  }
+  return c;
 }
+// read ablations of the human's plan: one read swapped off at a time
+const ABL = {
+  'glow read off (ignore)': { glow: 'ignore' },
+  'squad read off (never defend)': { defend: 'never', defMinF: 0 },
+  'ring read off (rotate feeder)': { feeder: 'rotate' },
+  'FEVER read off (never pop)': { pop: 'never' },
+  'FEVER aim off (pop where it is)': { popAim: 'here' },
+  'front read off (x999 dig at 20 s whatever the line)': { digMinF: 0 },
+};
 
-// ---------- the battery for one stage at one red mass ----------
-function battery(st, over, pk, full) {
+const top = (M, n) => M.map((row, i) => ({ i, w: row.filter((x) => x > 0).length / row.length })).sort((a, b) => b.w - a.w).slice(0, n);
+const OUT = {};
+
+for (const st of STAGE_LIST) {
+  const P = paramsOf(st);
+  const over = { params: P, K };
+  const O = (OUT[st] = {});
+  log(`\n=== STAGE ${st} "${P.name}"  Fr ${P.Fr} R0 ${P.R0} glow ${JSON.stringify(P.glow)} goldStar ${P.goldStar}  seeds ${SEEDS} planner ${PSEEDS} pick ${SCAN}`);
+  // ---- picks on seeds 0.. ----
+  const clocks = sampleClock(NCLOCK, 11 + st);
+  const MC = await runScan(st, clocks.map((g) => ({ atk: { name: 'clock', G: g } })), SCAN, over, 0);
+  const c4 = top(MC, 4);
+  const MC2 = await runScan(st, c4.map((x) => ({ atk: { name: 'clock', G: clocks[x.i] } })), SCAN, over, SCAN);
+  const cBest = c4.map((x, j) => ({ ...x, w2: (x.w + MC2[j].filter((v) => v > 0).length / SCAN) / 2 })).sort((a, b) => b.w2 - a.w2)[0];
+  const scheds = allSchedules();
+  const MS = await runScan(st, scheds.map((s) => ({ sched: s.G })), SCAN, over, 0);
+  const sBest = top(MS, 1)[0];
+  let tBest = null; let TS = null;
+  if (P.swing) { TS = typeScheds(); const MT = await runScan(st, TS.map((g) => ({ atk: { name: 'typesched', G: g } })), SCAN, over, 0); tBest = top(MT, 1)[0]; }
+  const tinyNo = TINY.filter((o) => o.glow === 'no');
+  const MTi = await runScan(st, tinyNo.map((o) => ({ atk: { name: 'tiny', o } })), SCAN, over, 0);
+  const tiBest = top(MTi, 1)[0];
+  const ign = ignoreCandidates();
+  const HI = await runCells(ign.map((c) => ({ st, spec: { kind: 'human', opts: { react: 0.35, slip: 0.25, plan: c.P } }, over, seeds: SCAN, k0: 0 })));
+  const iBest = HI.map((rs, i) => ({ i, w: winRate(rs) })).sort((a, b) => b.w - a.w)[0];
+  log(`picks (seeds 0..${SCAN - 1}): clock schedule ${pc(cBest.w2)} (of ${NCLOCK}, 2x${SCAN} seeds) ${JSON.stringify(clocks[cBest.i])}`);
+  log(`  author schedule ${pc(sBest.w)} [${scheds[sBest.i].id}]${tBest ? `; type-aware schedule ${pc(tBest.w)} ${JSON.stringify(TS[tBest.i])}` : ''}`);
+  log(`  small no-glow rule ${pc(tiBest.w)} ${JSON.stringify(tinyNo[tiBest.i])}; glow-ignoring human plan ${pc(iBest.w)} [${ign[iBest.i].id}]`);
+  // ---- fresh-seed battery ----
   const cells = [];
-  const add = (key, spec, seeds) => cells.push({ key, st, spec, over, seeds, k0: FRESH });
-  for (const n of [...LAZY_ROWS, ...LINE_ROWS]) add(n, { kind: 'lazy', name: n }, SEEDS);
-  add('best-script', { kind: 'brain', P: pk.best.P, name: 'best-script' }, SEEDS);
-  add('best-schedule', { kind: 'sched', G: pk.sched.G, name: 'best-schedule' }, SEEDS);
-  add('planner', { kind: 'planner', opts: { base: pk.top } }, PSEEDS);
-  add('human-0.35', { kind: 'human', opts: { react: 0.35 } }, SEEDS);
-  add('human-0.8', { kind: 'human', opts: { react: 0.8 } }, SEEDS);
-  if (over.mass === 1) {
-    add('planner-then-topup', { kind: 'planner', opts: { base: pk.top, endgame: 'topup' } }, PSEEDS);
-    add('planner-no-seed', { kind: 'planner', opts: {} }, PSEEDS); // the planner without the scan's scripts as base plans
+  const add = (key, spec, seeds, ov = over) => cells.push({ key, st, spec, over: ov, seeds, k0: FRESH });
+  const H = (slip, plan = HUMAN_PLAN, react = 0.35) => ({ kind: 'human', opts: { react, slip, plan } });
+  add('planner', { kind: 'planner', opts: {} }, PSEEDS);
+  add('never-defend', { kind: 'planner', opts: { restrict: { noDefend: true } } }, PSEEDS);
+  add('never-x99', { kind: 'planner', opts: { restrict: { ban: { 0: true } } } }, st === 1 ? PSEEDS : IPSEEDS);
+  add('planner-no-glow', { kind: 'planner', opts: { restrict: { glow: ['ignore'] } } }, IPSEEDS);
+  add('never-x999-never-fever', { kind: 'planner', opts: { restrict: { ban: { 2: true }, banPop: true } } }, IPSEEDS);
+  add('h25', H(0.25), SEEDS); add('h10', H(0.1), SEEDS); add('h25-slow', H(0.25, HUMAN_PLAN, 0.8), SEEDS); add('h10-slow', H(0.1, HUMAN_PLAN, 0.8), SEEDS);
+  add('ign25', H(0.25, ign[iBest.i].P), SEEDS); add('ign10', H(0.1, ign[iBest.i].P), SEEDS);
+  for (const [n, o] of Object.entries(ABL)) { add('abl25:' + n, H(0.25, { ...HUMAN_PLAN, ...o }), SEEDS); add('ablP:' + n, { kind: 'brain', P: { ...HUMAN_PLAN, ...o } }, SEEDS); }
+  add('plan-perfect', { kind: 'brain', P: HUMAN_PLAN }, SEEDS);
+  for (const n of [...SINGLE, ...SMALL_NOGLOW, 'glow-chaser']) add(n, { kind: 'lazy', name: n }, SEEDS);
+  add('clock', { kind: 'atk', name: 'clock', G: clocks[cBest.i] }, SEEDS);
+  add('author-schedule', { kind: 'sched', G: scheds[sBest.i].G }, SEEDS);
+  if (tBest) add('type-schedule', { kind: 'atk', name: 'typesched', G: TS[tBest.i] }, SEEDS);
+  add('tiny-noglow', { kind: 'atk', name: 'tiny', o: tinyNo[tiBest.i] }, SEEDS);
+  for (const n of ['chase-dig-pop-def', 'chase-dig-pop-def-rings']) add(n, { kind: 'atk', name: n }, SEEDS);
+  if (!has('nosweep')) for (const fm of [0.9, 1.1]) {
+    const o2 = { params: P, K, fr: fm };
+    add('h25@' + fm, H(0.25), SEEDS, o2); add('h10@' + fm, H(0.1), SEEDS, o2);
+    add('planner@' + fm, { kind: 'planner', opts: {} }, IPSEEDS, o2);
+    add('clock@' + fm, { kind: 'atk', name: 'clock', G: clocks[cBest.i] }, SEEDS, o2);
+    add('tiny-noglow@' + fm, { kind: 'atk', name: 'tiny', o: tinyNo[tiBest.i] }, SEEDS, o2);
   }
-  if (full) {
-    add('never-x99', { kind: 'planner', opts: { base: pk.top, restrict: { ban: { 0: true } } } }, PSEEDS);
-    add('never-x999-never-fever', { kind: 'planner', opts: { base: pk.top, restrict: { ban: { 2: true }, banPop: true } } }, PSEEDS);
-    add('never-defend', { kind: 'planner', opts: { base: pk.top, restrict: { noDefend: true } } }, PSEEDS);
+  const res = await runCells(cells);
+  const X = {}; cells.forEach((c, i) => { X[c.key] = res[i]; });
+  O.X = Object.fromEntries(Object.entries(X).map(([k, v]) => [k, { n: v.length, win: winRate(v), tMed: agg(v).tMed, star3: star3(v), over95: over95(v) }]));
+  const A = (k) => agg(X[k]);
+  const W = (k) => winRate(X[k]);
+  // ---- table ----
+  log('row'.padEnd(52) + '   n  win%  tMed  tWin lossMin  >95s star3/win gold%(med win)');
+  for (const k of Object.keys(X)) {
+    const a = A(k), w = X[k].filter((r) => r.win);
+    log(k.padEnd(52) + String(X[k].length).padStart(4) + pc(a.win).padStart(6) + f1(a.tMed).padStart(6) + f1(a.tWinMed).padStart(6) + f1(a.tLossMin).padStart(8) + pc(over95(X[k])).padStart(6) + pc(star3(X[k])).padStart(10) + f1(100 * median(w.map((r) => r.goldShare))).padStart(8));
   }
-  return cells;
-}
-
-const R = {}; // R[st][mass][key] = results[]
-const PK = {};
-for (const st of STAGE_LIST) {
-  R[st] = {};
-  for (const mass of has('nosweep') ? [1] : [1, 0.9, 1.1]) {
-    const over = { K, params: paramsOf(st), mass };
-    const pk = mass === 1 ? (PK[st] = await pickScripts(st, over)) : PK[st];
-    const cells = battery(st, over, pk, true);
-    const res = await runCells(cells);
-    R[st][mass] = {};
-    cells.forEach((c, i) => { R[st][mass][c.key] = res[i]; });
-    // the sweep also re-picks the best script / schedule at that mass (a reviewer would)
-    if (mass !== 1 && !has('noscan')) {
-      const pm = await pickScripts(st, over);
-      const r2 = await runCells([
-        { st, spec: { kind: 'brain', P: pm.best.P }, over, seeds: SEEDS, k0: FRESH },
-        { st, spec: { kind: 'sched', G: pm.sched.G }, over, seeds: SEEDS, k0: FRESH },
-      ]);
-      R[st][mass]['best-script'] = r2[0]; R[st][mass]['best-schedule'] = r2[1];
-    }
-    // extra robustness sweep (INFO): +-10% red FRONTAGE (Fr), the lever the win rates actually depend on
-    if (mass === 1 && !has('nosweep')) {
-      for (const fm of [0.9, 1.1]) {
-        const p2 = paramsOf(st); const o2 = { K, params: { ...p2, Fr: Math.round((p2.Fr ?? 180) * fm) }, mass: 1 };
-        const keys = ['planner', 'human-0.35', 'best-script', 'best-schedule', 'reactive-rings', 'biggest-open'];
-        const specs = { planner: { kind: 'planner', opts: { base: pk.top } }, 'human-0.35': { kind: 'human', opts: { react: 0.35 } }, 'best-script': { kind: 'brain', P: pk.best.P }, 'best-schedule': { kind: 'sched', G: pk.sched.G }, 'reactive-rings': { kind: 'lazy', name: 'reactive-rings' }, 'biggest-open': { kind: 'lazy', name: 'biggest-open' } };
-        const rr = await runCells(keys.map((k) => ({ st, spec: specs[k], over: o2, seeds: k === 'planner' ? PSEEDS : SEEDS, k0: FRESH })));
-        (R[st].fr ||= {})[fm] = Object.fromEntries(keys.map((k, i) => [k, rr[i]]));
-      }
-    }
-    console.error(`  stage ${st} mass ${mass} done (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  // ---- required lines ----
+  gate(st, 'a', 'planner wins', pc(W('planner')), W('planner') >= REQ.plan[st], `>= ${pc(REQ.plan[st])}`);
+  gate(st, 'b', 'human 25% slips wins', pc(W('h25')), W('h25') >= REQ.h25[st], `>= ${pc(REQ.h25[st])}`);
+  const h10ok = W('h10') >= REQ.h10[st] && (!REQ.h10max[st] || W('h10') <= REQ.h10max[st]);
+  gate(st, 'b', 'human 10% slips wins', pc(W('h10')), h10ok, `>= ${pc(REQ.h10[st])}${REQ.h10max[st] ? ', <= ' + pc(REQ.h10max[st]) : ''}`);
+  const pm = A('planner').tMed;
+  gate(st, 'c', 'planner median time', `${f1(pm)} s`, pm >= 55 && pm <= 75, '55-75 s');
+  const hm25 = A('h25').tMed, hm10 = A('h10').tMed;
+  gate(st, 'c', 'human median time (25% / 10%)', `${f1(hm25)} / ${f1(hm10)} s`, hm25 >= 60 && hm25 <= 90 && hm10 >= 60 && hm10 <= 90, '60-90 s');
+  const o95 = Math.max(over95(X.h25), over95(X.h10));
+  gate(st, 'c', 'human games above 95 s (25% / 10%)', `${pc(over95(X.h25))} / ${pc(over95(X.h10))}`, o95 <= 0.05, '<= 5%');
+  let lossMin = Infinity; for (const v of Object.values(X)) for (const r of v) if (!r.win && r.time < lossMin) lossMin = r.time;
+  gate(st, 'c', 'earliest loss, any bot', `${f1(lossMin)} s`, lossMin >= 20, '>= 20 s');
+  if (!has('nosweep')) {
+    const d25 = Math.max(Math.abs(W('h25@0.9') - W('h25')), Math.abs(W('h25@1.1') - W('h25')));
+    const d10 = Math.max(Math.abs(W('h10@0.9') - W('h10')), Math.abs(W('h10@1.1') - W('h10')));
+    gate(st, 'd', '+-10% frontage, human rows (x0.9 / x1 / x1.1)', `25%: ${pc(W('h25@0.9'))}/${pc(W('h25'))}/${pc(W('h25@1.1'))}; 10%: ${pc(W('h10@0.9'))}/${pc(W('h10'))}/${pc(W('h10@1.1'))}`, d25 <= 0.2 && d10 <= 0.2, 'each move <= 20 points');
   }
-}
-
-// ---------- report ----------
-const A = (st, key, mass = 1) => agg(R[st][mass][key]);
-const HEAD2 = 'bot'.padEnd(24) + ' win%  -10%  +10%  tWinMed  tMed lossMin  tMax  >90   A_end  gate%   x20   x99  x999 seiz pops';
-for (const st of STAGE_LIST) {
-  log(`\n=== STAGE ${st} "${STAGES[st].name}"  seeds ${SEEDS} (planner rows ${PSEEDS}), validation seeds ${FRESH}..; mass sweep x0.9 / x1.1`);
-  log(`best reflex script (picked on ${SCAN} seeds, ${pc(PK[st].pickWin)} there): ${PK[st].best.id}`);
-  log(`best open-loop schedule (picked on ${SCAN} seeds, ${pc(PK[st].schedPickWin)} there): ${PK[st].sched.id}`);
-  log(`per-seed oracle over all ${scripts.length} reflex scripts (pick seeds): ${pc(PK[st].oracle)}`);
-  log(HEAD2);
-  for (const key of Object.keys(R[st][1])) {
-    const a = A(st, key), lo = R[st][0.9] && R[st][0.9][key] ? A(st, key, 0.9) : null, hi = R[st][1.1] && R[st][1.1][key] ? A(st, key, 1.1) : null;
-    log(key.padEnd(24) + pc(a.win).padStart(5) + pc(lo && lo.win).padStart(6) + pc(hi && hi.win).padStart(6) + f1(a.tWinMed).padStart(9) + f1(a.tMed).padStart(6) + f1(a.tLossMin).padStart(8) + f1(a.tMax).padStart(6) + String(a.over90).padStart(5) +
-      String(Math.round(a.A ?? 0)).padStart(8) + pc(a.gateShare).padStart(7) + f1(a.x20).padStart(6) + f1(a.x99).padStart(6) + f1(a.x999).padStart(6) + (a.seized ?? 0).toFixed(2).padStart(5) + (a.pops ?? 0).toFixed(2).padStart(5));
-  }
-}
-
-if (has('table')) { closePool(); process.exit(0); }
-
-log('\n=== GATE ROWS (DIRECTION 6.2) ===');
-for (const st of STAGE_LIST) {
-  const w = (k, m = 1) => A(st, k, m).win;
-  // lazy rows
-  for (const n of ['nothing', 'hold-x20', 'hold-biggest', 'dig-first']) gate(st, `lazy ${n}`, pc(w(n)), w(n) <= lazyCap(st), `<= ${pc(lazyCap(st))}`);
-  const sw = Math.max(w('sweep-1'), w('sweep-2'), w('sweep-4'));
-  gate(st, 'lazy sweep (best of 1/2/4 s dwell)', pc(sw), sw <= lazyCap(st), `<= ${pc(lazyCap(st))}`);
-  const re = Math.max(w('reactive'), w('reactive-rings'));
-  gate(st, 'lazy nearest-front reactive (best of 2 variants)', pc(re), re <= lazyCap(st), `<= ${pc(lazyCap(st))}`);
-  gate(st, 'lazy biggest-open', pc(w('biggest-open')), w('biggest-open') <= lazyCap(st), `<= ${pc(lazyCap(st))}`);
-  // fixed scripts
-  gate(st, 'best fixed script, reflex grammar (strict reading)', `${pc(w('best-script'))} fresh seeds`, w('best-script') <= 0.25, '<= 25%');
-  gate(st, 'best fixed script, open-loop schedule (memorised-script reading)', `${pc(w('best-schedule'))} fresh seeds`, w('best-schedule') <= 0.25, '<= 25%');
-  gate(st, 'FEVER-blast row: x20 -> FEVER -> x999 (the judge line, literal)', pc(w('x20-fever-x999')), w('x20-fever-x999') <= 0.25, '<= 25% else fallback 3.8');
-  info(st, 'the same line repaired for the two-gate meter (x20, dig x99 at 6 s, top up, answer horns, FEVER at x999) - a fixed reflex script', pc(w('x20-x99-fever-x999')));
-  if (R[st][1]['never-x99']) {
-    if (st === 1) gate(st, 'planner never digs x99', pc(w('never-x99')), w('never-x99') <= 0.25, '<= 25%'); else info(st, 'planner never digs x99', pc(w('never-x99')));
-    if (st === 3) gate(st, 'planner never digs x999 and never pops FEVER', pc(w('never-x999-never-fever')), w('never-x999-never-fever') <= 0.2, '<= 20%'); else info(st, 'planner never digs x999 and never pops FEVER', pc(w('never-x999-never-fever')));
-    if (st === 3) gate(st, 'planner never defends sorties', pc(w('never-defend')), w('never-defend') <= 0.2, '<= 20%'); else info(st, 'planner never defends sorties', pc(w('never-defend')));
-  }
-  gate(st, 'planner (best response)', pc(w('planner')), w('planner') >= planTarget(st), `>= ${pc(planTarget(st))}`);
-  const [hl, hh] = humanTarget[st];
-  gate(st, 'human model (0.35 s reader, 0.2 s lag, 25% slips)', pc(w('human-0.35')), w('human-0.35') >= hl && w('human-0.35') <= hh, `${pc(hl)}${hh < 1 ? '-' + pc(hh) : '+'}`);
-  const dr = Math.abs(w('human-0.35') - w('human-0.8'));
-  if (st === 1) gate(st, 'readers 0.35 s vs 0.8 s', `${pc(w('human-0.35'))} vs ${pc(w('human-0.8'))} (${(100 * dr).toFixed(0)} pts)`, dr <= 0.25, 'within 25 points'); else info(st, 'readers 0.35 s vs 0.8 s', `${pc(w('human-0.35'))} vs ${pc(w('human-0.8'))}`);
-  const gap = w('planner') - w('human-0.35');
-  gate(st, 'planner minus human', `${(100 * gap).toFixed(0)} pts`, gap <= 0.35, '<= 35 points');
-  // durations
-  const ap = A(st, 'planner'), ah = A(st, 'human-0.35');
-  gate(st, 'planner median stage time', `${f1(ap.tMed)} s`, ap.tMed >= 60 && ap.tMed <= 75, '60-75 s');
-  gate(st, 'human median stage time', `${f1(ah.tMed)} s`, ah.tMed >= 65 && ah.tMed <= 90, '65-90 s');
-  let minLoss = Infinity, over90 = 0, n90 = 0;
-  for (const k of Object.keys(R[st][1])) { const a = A(st, k); if (a.tLossMin != null) minLoss = Math.min(minLoss, a.tLossMin); }
-  for (const k of ['planner', 'human-0.35', 'human-0.8']) { const a = A(st, k); over90 += a.over90; n90 += a.n; }
-  gate(st, 'no loss before 20 s (every bot, every seed)', `earliest loss ${f1(minLoss)} s`, minLoss >= 20, '>= 20 s');
-  gate(st, 'stage never above 90 s (planner + humans)', `${over90} of ${n90} games`, over90 === 0, '0');
-  let o90all = 0, nall = 0; for (const k of Object.keys(R[st][1])) { const a = A(st, k); o90all += a.over90; nall += a.n; }
-  info(st, 'games above 90 s, all bots', `${o90all} of ${nall}`);
-  // sweep
-  if (R[st][0.9]) {
-    let worst = 0, wk = '';
-    for (const k of Object.keys(R[st][0.9])) {
-      const d = Math.max(Math.abs(A(st, k, 0.9).win - A(st, k).win), Math.abs(A(st, k, 1.1).win - A(st, k).win));
-      if (d > worst) { worst = d; wk = k; }
-    }
-    gate(st, '+-10% red mass: largest row move', `${(100 * worst).toFixed(0)} pts (${wk})`, worst <= 0.2, '<= 20 points');
-  }
-  if (R[st].fr) info(st, 'extra sweep +-10% red frontage Fr (win% at x0.9 / x1 / x1.1)', Object.keys(R[st].fr[0.9]).map((k) => `${k} ${pc(agg(R[st].fr[0.9][k]).win)}/${pc(A(st, k).win)}/${pc(agg(R[st].fr[1.1][k]).win)}`).join(', '));
-  info(st, 'planner without the scripts as base plans (generic plans only)', `${pc(w('planner-no-seed'))}, median ${f1(A(st, 'planner-no-seed').tMed)} s`);
-  // par star (stage 1): reachable only by plans that open x99
-  if (st === 1 && R[st][1]['never-x99']) {
-    const pp = mean(R[st][1].planner, (r) => (r.inPar ? 1 : 0)), pn = mean(R[st][1]['never-x99'], (r) => (r.inPar ? 1 : 0));
-    gate(st, 'par star only with x99 (planner / never-x99 reach par)', `${pc(pp)} / ${pc(pn)}`, pn === 0 && pp > 0.5, 'never-x99 0%, planner > 50%');
-  }
-  // best route vs worst winning route (final A), routes = which gates were opened and how, among planner + script wins
-  const wins = [...R[st][1].planner, ...R[st][1]['best-script'], ...R[st][1]['human-0.35'], ...(R[st][1]['never-x99'] || []), ...(R[st][1]['never-x999-never-fever'] || [])].filter((r) => r.win);
-  const route = (r) => (r.plugOpen[0] == null && r.plugOpen[2] == null ? 'x20 only' : r.plugOpen[2] == null ? 'x20+x99' : r.plugOpen[0] == null ? 'x20+x999' : (r.plugBlast[2] ? 'x99, FEVER x999' : 'x99, dug x999'));
-  const byR = {};
-  for (const r of wins) (byR[route(r)] ||= []).push(r.A);
-  const rm = Object.entries(byR).filter(([, a]) => a.length >= 5).map(([k, a]) => [k, median(a), a.length]).sort((x, y) => y[1] - x[1]);
-  if (rm.length >= 2) {
-    const ratio = rm[0][1] / rm[rm.length - 1][1];
-    gate(st, 'best route final A vs worst winning route', `${rm.map(([k, m, n]) => `${k} ${Math.round(m)} (n${n})`).join(', ')}: x${ratio.toFixed(1)}`, ratio >= 2, '>= 2x');
-  } else info(st, 'best route final A vs worst winning route', rm.length ? `only one winning route: ${rm[0][0]} A ${Math.round(rm[0][1])}` : 'no wins');
-  info(st, 'first-attempt win (human model 0.35 s on fresh seeds)', pc(w('human-0.35')));
-}
-
-// ---------- determinism: same seed, same hash ----------
-{
-  const specs = [{ kind: 'lazy', name: 'biggest-open' }, { kind: 'human', opts: { react: 0.35 } }, { kind: 'planner', opts: { base: PK[STAGE_LIST[0]].top } }];
-  let ok = true; const det = [];
-  for (const st of STAGE_LIST) for (const sp of specs) for (const k of [3, 11]) {
-    const over = { K, params: paramsOf(st) };
-    const h1 = play(st, factory(sp), k, over).hash, h2 = play(st, factory(sp), k, over).hash;
-    if (h1 !== h2) ok = false;
-    det.push(h1);
-  }
-  // and the pooled (worker) run equals the in-process run
-  const st = STAGE_LIST[0];
-  const pooled = R[st][1]['biggest-open'][0].hash, local = play(st, factory({ kind: 'lazy', name: 'biggest-open' }), FRESH, { K, params: paramsOf(st), mass: 1 }).hash;
-  if (pooled !== local) ok = false;
-  gate(0, 'determinism (same seed, same hash; worker == in-process)', `${det.length} replays, pooled ${pooled} vs local ${local}`, ok, 'all equal');
-}
-
-// ---------- extra measurements ----------
-log('\n=== MEASUREMENTS ===');
-for (const st of STAGE_LIST) {
-  const P = R[st][1].planner, H = R[st][1]['human-0.35'];
-  const ag = P.flatMap((r) => (r.bot ? r.bot.actGaps : [])), mg = P.flatMap((r) => (r.bot ? r.bot.modeGaps : [])), eg = P.flatMap((r) => (r.bot ? r.bot.endGaps : []));
-  const pg = P.flatMap((r) => (r.bot ? r.bot.gaps : []));
-  log(`S${st} planner: seconds between changes of what it does (dig/defend/feed which gate/pop): median ${f1(median(ag))} (p25 ${f1(quant(ag, 0.25))}, p75 ${f1(quant(ag, 0.75))}); between changes of mode (dig/defend/feed/pop): median ${f1(median(mg))}; between changes of plan (depth-2 choice): median ${f1(median(pg))}, ${f1(mean(P, (r) => (r.bot ? r.bot.changes : 0)))} per game`);
-  const et = { feed20: 0, feed99: 0, feed999: 0, defend: 0, dig: 0, other: 0 };
-  for (const r of P) if (r.bot) for (const k of Object.keys(et)) et[k] += r.bot.endTicks[k];
-  const etot = Object.values(et).reduce((a, b) => a + b, 0) || 1;
-  const endLen = P.filter((r) => r.bot && r.bot.endT0 != null).map((r) => r.time - r.bot.endT0);
-  const sw = agg(R[st][1]['planner-then-topup']);
-  log(`S${st} once all gates are open (planner; median ${f1(median(endLen))} s of play left, in ${pc(P.filter((r) => r.bot && r.bot.endT0 != null).length / P.length)} of games): time feeding x20 ${pc(et.feed20 / etot)}, x99 ${pc(et.feed99 / etot)}, x999 ${pc(et.feed999 / etot)}, defending ${pc(et.defend / etot)}, other ${pc(et.other / etot)}; activity changes every ${f1(median(eg))} s (median)`);
-  log(`S${st} endgame hand-over test: planner until both plugs are open, then plain ring-topping (defend all, pop when full): ${pc(sw.win)} vs planner ${pc(agg(P).win)}; median time ${f1(sw.tMed)} vs ${f1(agg(P).tMed)} s`);
-  log(`S${st} final army A (median, wins): planner ${Math.round(median(P.filter((r) => r.win).map((r) => r.A)) ?? 0)}, human ${Math.round(median(H.filter((r) => r.win).map((r) => r.A)) ?? 0)}; peak A planner ${Math.round(median(P.map((r) => r.peakA)))}`);
+  const singles = [...SINGLE.map((n) => [n, W(n)]), ['planner never defends', W('never-defend')]];
+  if (st === 1) singles.push(['planner never digs x99', W('never-x99')]);
+  const sw = singles.sort((a, b) => b[1] - a[1]);
+  gate(st, 'e', 'single-idea rules (worst first)', `${sw[0][0]} ${pc(sw[0][1])}; ${sw.slice(1, 4).map(([n, w]) => n + ' ' + pc(w)).join(', ')}`, sw[0][1] <= REQ.single[st], `each <= ${pc(REQ.single[st])}`);
+  const gap = W('h25') - W('ign25');
+  gate(st, 'f', 'glow matters: reading plan vs best glow-ignoring plan, 25% slips', `${pc(W('h25'))} vs ${pc(W('ign25'))} (${(100 * gap).toFixed(0)} points)`, gap >= 0.25, '>= 25 points');
+  const sr = star3(X.h10), si = star3(X.ign10);
+  gate(st, 'f', 'gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%', `${pc(sr)} / ${pc(si)}`, sr >= 0.2 && sr <= 0.4 && !(si > 0.05), 'reading 20-40%, ignoring <= 5%');
+  // ---- reported ----
+  const sch = [['clock schedule', W('clock')], ['author schedule', W('author-schedule')]];
+  if (tBest) sch.push(['type-aware schedule', W('type-schedule')]);
+  sch.sort((a, b) => b[1] - a[1]);
+  info(st, 'REPORTED best clock-aware memorised schedule (fresh seeds)', `${pc(sch[0][1])} (${sch.map(([n, w]) => n + ' ' + pc(w)).join(', ')})`);
+  const sm = [['TINY no-glow best', W('tiny-noglow')], ...SMALL_NOGLOW.map((n) => [n, W(n)])].sort((a, b) => b[1] - a[1]);
+  info(st, 'REPORTED best small rule that does not read the glow', `${sm[0][0]} ${pc(sm[0][1])} (${sm.slice(1).map(([n, w]) => n + ' ' + pc(w)).join(', ')})`);
+  info(st, 'small glow-reading rules (reference)', ['glow-chaser', 'chase-dig-pop-def', 'chase-dig-pop-def-rings'].map((n) => n + ' ' + pc(W(n))).join(', '));
+  if (!has('nosweep')) info(st, 'frontage sweep, other rows (x0.9 / x1 / x1.1)', ['planner', 'clock', 'tiny-noglow'].map((k) => `${k} ${pc(W(k + '@0.9'))}/${pc(W(k))}/${pc(W(k + '@1.1'))}`).join(', '));
+  info(st, 'planner with the glow banned / never x999 and never FEVER / never digs x99', `${pc(W('planner-no-glow'))} (median ${f1(A('planner-no-glow').tMed)} s) / ${pc(W('never-x999-never-fever'))} / ${pc(W('never-x99'))}`);
+  info(st, 'readers 0.35 s vs 0.8 s (25% / 10% slips)', `${pc(W('h25'))} vs ${pc(W('h25-slow'))} / ${pc(W('h10'))} vs ${pc(W('h10-slow'))}`);
+  info(st, 'read ablations, human 25% slips (win, points lost vs the full plan)', Object.keys(ABL).map((n) => `${n} ${pc(W('abl25:' + n))} (${(100 * (W('h25') - W('abl25:' + n))).toFixed(0)})`).join('; '));
+  info(st, `read ablations, perfect hands (full plan ${pc(W('plan-perfect'))})`, Object.keys(ABL).map((n) => `${n} ${pc(W('ablP:' + n))}`).join('; '));
+  const gm = (rs) => f1(100 * median(rs.filter((r) => r.win).map((r) => r.goldShare)));
+  info(st, 'gold share of wins, median (reading 10% / ignoring 10% / planner)', `${gm(X.h10)}% / ${gm(X.ign10)}% / ${gm(X.planner)}%`);
+  info(st, 'gold-rush star share of wins, planner / human 25%', `${pc(star3(X.planner))} / ${pc(star3(X.h25))}`);
+  const P_ = X.planner;
+  const ag = P_.flatMap((r) => (r.bot ? r.bot.actGaps || [] : [])), mg = P_.flatMap((r) => (r.bot ? r.bot.modeGaps || [] : []));
+  info(st, 'planner: s between changes of what it does / of mode (median)', `${f1(median(ag))} / ${f1(median(mg))}`);
   const fx = (arr, g) => f1(median(arr.map((r) => r.first[g])));
-  log(`S${st} first x20 / x99 / x999 (median s): planner ${fx(P, 'x20')} / ${fx(P, 'x99')} / ${fx(P, 'x999')}; human ${fx(H, 'x20')} / ${fx(H, 'x99')} / ${fx(H, 'x999')}`);
-  log(`S${st} share of kills by gate bodies (army): planner ${pc(mean(P, (r) => r.gateShare))}, human ${pc(mean(H, (r) => r.gateShare))}`);
-  log(`S${st} x999 opened by FEVER blast (planner): ${pc(mean(P.filter((r) => r.plugOpen[2] != null), (r) => (r.plugBlast[2] ? 1 : 0)))}; seized gates per game ${f1(mean(P, (r) => r.seized))}; FEVER pops ${f1(mean(P, (r) => r.pops))}`);
-  const kinds = {}; for (const r of P) if (r.bot) for (const [k, v] of Object.entries(r.bot.kinds)) kinds[k] = (kinds[k] || 0) + v;
-  const tot = Object.values(kinds).reduce((a, b) => a + b, 0);
-  log(`S${st} planner decision mix: ${Object.entries(kinds).map(([k, v]) => `${k} ${pc(v / tot)}`).join(', ')}`);
+  info(st, 'first x20 / x99 / x999 (median s): planner; human 25%', `${fx(P_, 'x20')} / ${fx(P_, 'x99')} / ${fx(P_, 'x999')}; ${fx(X.h25, 'x20')} / ${fx(X.h25, 'x99')} / ${fx(X.h25, 'x999')}`);
+  info(st, 'final army (median of wins): planner / human 25%', `${Math.round(median(P_.filter((r) => r.win).map((r) => r.A)) ?? 0)} / ${Math.round(median(X.h25.filter((r) => r.win).map((r) => r.A)) ?? 0)}`);
+  log(`(stage ${st} done, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 }
 
-const fails = rows.filter((r) => r.ok === false);
-log(`\n${rows.filter((r) => r.ok === true).length} PASS, ${fails.length} FAIL  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-if (fails.length) log('FAILED: ' + fails.map((r) => `S${r.stage} ${r.name}`).join('; '));
+// ---------- determinism ----------
+{
+  const st = STAGE_LIST[0];
+  const over = { params: paramsOf(st), K };
+  let ok = true; const det = [];
+  for (const sp of [{ kind: 'human', opts: { slip: 0.25 } }, { kind: 'lazy', name: 'biggest-open' }, { kind: 'atk', name: 'tiny', o: TINY[0] }]) for (const k of [3, 11]) {
+    const h1 = play(st, factory(sp), k, over).hash, h2 = play(st, factory(sp), k, over).hash;
+    if (h1 !== h2) ok = false; det.push(h1);
+  }
+  const pooled = (await runCells([{ st, spec: { kind: 'lazy', name: 'biggest-open' }, over, seeds: 1, k0: FRESH }]))[0][0].hash;
+  const local = play(st, factory({ kind: 'lazy', name: 'biggest-open' }), FRESH, over).hash;
+  if (pooled !== local) ok = false;
+  gate(0, '-', 'determinism (same seed, same hash; worker == in-process)', `${det.length} replays; pooled ${pooled} vs local ${local}`, ok, 'all equal');
+}
+
+const req = rows.filter((r) => r.ok !== null);
+const fails = req.filter((r) => !r.ok);
+log(`\n${req.length - fails.length} PASS, ${fails.length} FAIL of the required lines  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+if (fails.length) log('FAILED: ' + fails.map((r) => `S${r.stage} (${r.id}) ${r.name}`).join('; '));
 if (opt('out', null)) fs.writeFileSync(opt('out'), lines.join('\n') + '\n');
-if (opt('json', null)) fs.writeFileSync(opt('json'), JSON.stringify({ rows, picks: Object.fromEntries(Object.entries(PK).map(([k, v]) => [k, { best: v.best.id, sched: v.sched.id, oracle: v.oracle }])) }, null, 1));
+if (opt('json', null)) fs.writeFileSync(opt('json'), JSON.stringify({ rows, out: OUT }, null, 1));
 closePool();
 process.exitCode = fails.length ? 1 : 0;

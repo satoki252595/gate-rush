@@ -1,0 +1,224 @@
+[
+ {
+  "label": "bleed0.0005 Fr0.7",
+  "glow": {
+   "mult": 4
+  },
+  "fr": [
+   0.7,
+   0.7,
+   0.7
+  ],
+  "P": {
+   "2": {
+    "swing": {
+     "every": 12
+    },
+    "sortie": {
+     "first": [
+      15,
+      18
+     ],
+     "every": [
+      8,
+      12
+     ],
+     "squad": [
+      30,
+      50
+     ],
+     "warn": 3
+    },
+    "K": {
+     "FEVER_FILL": 6000,
+     "SQ_BLEED": 0.0005
+    }
+   }
+  }
+ },
+ {
+  "label": "bleed0.0005 Fr0.75",
+  "glow": {
+   "mult": 4
+  },
+  "fr": [
+   0.75,
+   0.75,
+   0.75
+  ],
+  "P": {
+   "2": {
+    "swing": {
+     "every": 12
+    },
+    "sortie": {
+     "first": [
+      15,
+      18
+     ],
+     "every": [
+      8,
+      12
+     ],
+     "squad": [
+      30,
+      50
+     ],
+     "warn": 3
+    },
+    "K": {
+     "FEVER_FILL": 6000,
+     "SQ_BLEED": 0.0005
+    }
+   }
+  }
+ },
+ {
+  "label": "bleed0.0005 Fr0.8",
+  "glow": {
+   "mult": 4
+  },
+  "fr": [
+   0.8,
+   0.8,
+   0.8
+  ],
+  "P": {
+   "2": {
+    "swing": {
+     "every": 12
+    },
+    "sortie": {
+     "first": [
+      15,
+      18
+     ],
+     "every": [
+      8,
+      12
+     ],
+     "squad": [
+      30,
+      50
+     ],
+     "warn": 3
+    },
+    "K": {
+     "FEVER_FILL": 6000,
+     "SQ_BLEED": 0.0005
+    }
+   }
+  }
+ },
+ {
+  "label": "bleed0.0008 Fr0.7",
+  "glow": {
+   "mult": 4
+  },
+  "fr": [
+   0.7,
+   0.7,
+   0.7
+  ],
+  "P": {
+   "2": {
+    "swing": {
+     "every": 12
+    },
+    "sortie": {
+     "first": [
+      15,
+      18
+     ],
+     "every": [
+      8,
+      12
+     ],
+     "squad": [
+      30,
+      50
+     ],
+     "warn": 3
+    },
+    "K": {
+     "FEVER_FILL": 6000,
+     "SQ_BLEED": 0.0008
+    }
+   }
+  }
+ },
+ {
+  "label": "bleed0.0008 Fr0.75",
+  "glow": {
+   "mult": 4
+  },
+  "fr": [
+   0.75,
+   0.75,
+   0.75
+  ],
+  "P": {
+   "2": {
+    "swing": {
+     "every": 12
+    },
+    "sortie": {
+     "first": [
+      15,
+      18
+     ],
+     "every": [
+      8,
+      12
+     ],
+     "squad": [
+      30,
+      50
+     ],
+     "warn": 3
+    },
+    "K": {
+     "FEVER_FILL": 6000,
+     "SQ_BLEED": 0.0008
+    }
+   }
+  }
+ },
+ {
+  "label": "bleed0.0008 Fr0.8",
+  "glow": {
+   "mult": 4
+  },
+  "fr": [
+   0.8,
+   0.8,
+   0.8
+  ],
+  "P": {
+   "2": {
+    "swing": {
+     "every": 12
+    },
+    "sortie": {
+     "first": [
+      15,
+      18
+     ],
+     "every": [
+      8,
+      12
+     ],
+     "squad": [
+      30,
+      50
+     ],
+     "warn": 3
+    },
+    "K": {
+     "FEVER_FILL": 6000,
+     "SQ_BLEED": 0.0008
+    }
+   }
+  }
+ }
+]

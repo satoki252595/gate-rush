@@ -14,9 +14,10 @@
     "test:render": "node tests/render/render-check.mjs",
     "test:sw": "node tests/sw/migration-check.mjs",
     "test:play": "node tests/play/real-build-sessions.mjs",
-    "sim3:ci": "node src/sim3/ci.js --out src/sim3/last-ci-output.txt --json src/sim3/last-ci.json",
-    "sim3:table": "node src/sim3/ci.js --nosweep --table",
-    "sim3:quick": "node src/sim3/ci.js --quick"
+    "sim3:ci": "SIM3_WORKERS=4 node src/sim3/ci.js --out src/sim3/last-ci-output.txt --json src/sim3/last-ci.json",
+    "sim3:table": "SIM3_WORKERS=4 node src/sim3/ci.js --nosweep",
+    "sim3:quick": "SIM3_WORKERS=4 node src/sim3/ci.js --quick",
+    "sim3:rescale": "SIM3_WORKERS=4 node src/sim3/rescale.js"
   },
   "dependencies": {
     "three": "^0.170.0"
