@@ -1,0 +1,6 @@
+stage 1 K={} P={} knob P.Fr
+P.Fr=240: oracle(scripts,pick seeds) 100% reflex 100% sched  95% planner 100% (56s) human  77%  [topup|x99@0|x999:s+0|def:always|pop:plug|minF0.35]
+P.Fr=260: oracle(scripts,pick seeds) 100% reflex 100% sched  75% planner 100% (56s) human  58%  [topup|x99@0|x999:s+0|def:always|pop:plug|minF0.35]
+P.Fr=280: oracle(scripts,pick seeds) 100% reflex 100% sched  58% planner 100% (59s) human  40%  [topup|x99@0|x999:s20|def:always|pop:plug|minF0.35]
+P.Fr=300: oracle(scripts,pick seeds) 100% reflex 100% sched  38% planner 100% (64s) human  20%  [topup|x99@0|x999:s20|def:always|pop:plug|minF0.35]
+P.Fr=320: oracle(scripts,pick seeds) 100% reflex 100% sched  23% planner 100% (67s) human  12%  [topup|x99@0|x999:s20|def:always|pop:plug|minF0.35]

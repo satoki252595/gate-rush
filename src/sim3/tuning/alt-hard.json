@@ -1,0 +1,14 @@
+{
+ "note": "harder calibration: same rules and data as stages.js except the red frontage Fr per stage (S1 220->330, S2 230->340, S3 215->245)",
+ "P": {
+  "1": {
+   "Fr": 330
+  },
+  "2": {
+   "Fr": 340
+  },
+  "3": {
+   "Fr": 245
+  }
+ }
+}

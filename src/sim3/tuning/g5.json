@@ -1,0 +1,129 @@
+[
+ {
+  "label": "V0 base",
+  "K": {
+   "FEVER_FILL": 5000,
+   "Fr": 250
+  },
+  "P": {
+   "1": {
+    "R0": 3840,
+    "rho": 9.6
+   },
+   "3": {
+    "R0": 5440,
+    "rho": 12.8
+   }
+  }
+ },
+ {
+  "label": "V1 overrun stops gates",
+  "K": {
+   "FEVER_FILL": 5000,
+   "Fr": 250,
+   "OVR_STOP": 1
+  },
+  "P": {
+   "1": {
+    "R0": 3840,
+    "rho": 9.6
+   },
+   "3": {
+    "R0": 5440,
+    "rho": 12.8
+   }
+  }
+ },
+ {
+  "label": "V2 overrun eats queues",
+  "K": {
+   "FEVER_FILL": 5000,
+   "Fr": 250,
+   "OVR_QLOSS": 15
+  },
+  "P": {
+   "1": {
+    "R0": 3840,
+    "rho": 9.6
+   },
+   "3": {
+    "R0": 5440,
+    "rho": 12.8
+   }
+  }
+ },
+ {
+  "label": "V3 target=queue",
+  "K": {
+   "FEVER_FILL": 5000,
+   "Fr": 250,
+   "TARGET": "queue"
+  },
+  "P": {
+   "1": {
+    "R0": 3840,
+    "rho": 9.6
+   },
+   "3": {
+    "R0": 5440,
+    "rho": 12.8
+   }
+  }
+ },
+ {
+  "label": "V4 squads eat queue",
+  "K": {
+   "FEVER_FILL": 5000,
+   "Fr": 250,
+   "SQ_EAT": 30
+  },
+  "P": {
+   "1": {
+    "R0": 3840,
+    "rho": 9.6
+   },
+   "3": {
+    "R0": 5440,
+    "rho": 12.8
+   }
+  }
+ },
+ {
+  "label": "V5 defending fills FEVER",
+  "K": {
+   "FEVER_FILL": 5000,
+   "Fr": 250,
+   "DEF_FILL": 40
+  },
+  "P": {
+   "1": {
+    "R0": 3840,
+    "rho": 9.6
+   },
+   "3": {
+    "R0": 5440,
+    "rho": 12.8
+   }
+  }
+ },
+ {
+  "label": "V6 V1+V4+V5",
+  "K": {
+   "FEVER_FILL": 5000,
+   "Fr": 250,
+   "OVR_STOP": 1,
+   "SQ_EAT": 30,
+   "DEF_FILL": 40
+  },
+  "P": {
+   "1": {
+    "R0": 3840,
+    "rho": 9.6
+   },
+   "3": {
+    "R0": 5440,
+    "rho": 12.8
+   }
+  }
+ }
+]

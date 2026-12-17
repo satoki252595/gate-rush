@@ -1,0 +1,600 @@
+{
+ "rows": [
+  {
+   "stage": 1,
+   "name": "lazy nothing",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "lazy hold-x20",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "lazy hold-biggest",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "lazy dig-first",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "lazy sweep (best of 1/2/4 s dwell)",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "lazy nearest-front reactive (best of 2 variants)",
+   "value": "100%",
+   "ok": false,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "lazy biggest-open",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "best fixed script, reflex grammar (strict reading)",
+   "value": "100% fresh seeds",
+   "ok": false,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "best fixed script, open-loop schedule (memorised-script reading)",
+   "value": "98% fresh seeds",
+   "ok": false,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "FEVER-blast row: x20 -> FEVER -> x999 (the judge line, literal)",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25% else fallback 3.8"
+  },
+  {
+   "stage": 1,
+   "name": "the same line repaired for the two-gate meter (x20, dig x99 at 6 s, top up, answer horns, FEVER at x999) - a fixed reflex script",
+   "value": "100%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "planner never digs x99",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 1,
+   "name": "planner never digs x999 and never pops FEVER",
+   "value": "100%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "planner never defends sorties",
+   "value": "0%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "planner (best response)",
+   "value": "100%",
+   "ok": true,
+   "target": ">= 90%"
+  },
+  {
+   "stage": 1,
+   "name": "human model (0.35 s reader, 0.2 s lag, 25% slips)",
+   "value": "94%",
+   "ok": true,
+   "target": "75%+"
+  },
+  {
+   "stage": 1,
+   "name": "readers 0.35 s vs 0.8 s",
+   "value": "94% vs 90% (4 pts)",
+   "ok": true,
+   "target": "within 25 points"
+  },
+  {
+   "stage": 1,
+   "name": "planner minus human",
+   "value": "6 pts",
+   "ok": true,
+   "target": "<= 35 points"
+  },
+  {
+   "stage": 1,
+   "name": "planner median stage time",
+   "value": "55.0 s",
+   "ok": false,
+   "target": "60-75 s"
+  },
+  {
+   "stage": 1,
+   "name": "human median stage time",
+   "value": "78.3 s",
+   "ok": true,
+   "target": "65-90 s"
+  },
+  {
+   "stage": 1,
+   "name": "no loss before 20 s (every bot, every seed)",
+   "value": "earliest loss 26.7 s",
+   "ok": true,
+   "target": ">= 20 s"
+  },
+  {
+   "stage": 1,
+   "name": "stage never above 90 s (planner + humans)",
+   "value": "33 of 900 games",
+   "ok": false,
+   "target": "0"
+  },
+  {
+   "stage": 1,
+   "name": "games above 90 s, all bots",
+   "value": "33 of 6600",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "+-10% red mass: largest row move",
+   "value": "0 pts ()",
+   "ok": true,
+   "target": "<= 20 points"
+  },
+  {
+   "stage": 1,
+   "name": "extra sweep +-10% red frontage Fr (win% at x0.9 / x1 / x1.1)",
+   "value": "planner 100%/100%/100%, human-0.35 98%/94%/78%, best-script 100%/100%/100%, best-schedule 100%/98%/93%, reactive-rings 100%/100%/100%, biggest-open 0%/0%/0%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "planner without the scripts as base plans (generic plans only)",
+   "value": "100%, median 55.0 s",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "par star only with x99 (planner / never-x99 reach par)",
+   "value": "93% / 0%",
+   "ok": true,
+   "target": "never-x99 0%, planner > 50%"
+  },
+  {
+   "stage": 1,
+   "name": "best route final A vs worst winning route",
+   "value": "x99, FEVER x999 5736 (n687), x20+x99 4660 (n494): x1.2",
+   "ok": false,
+   "target": ">= 2x"
+  },
+  {
+   "stage": 1,
+   "name": "first-attempt win (human model 0.35 s on fresh seeds)",
+   "value": "94%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "lazy nothing",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 2,
+   "name": "lazy hold-x20",
+   "value": "2%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 2,
+   "name": "lazy hold-biggest",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 2,
+   "name": "lazy dig-first",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 2,
+   "name": "lazy sweep (best of 1/2/4 s dwell)",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 2,
+   "name": "lazy nearest-front reactive (best of 2 variants)",
+   "value": "100%",
+   "ok": false,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 2,
+   "name": "lazy biggest-open",
+   "value": "5%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 2,
+   "name": "best fixed script, reflex grammar (strict reading)",
+   "value": "100% fresh seeds",
+   "ok": false,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 2,
+   "name": "best fixed script, open-loop schedule (memorised-script reading)",
+   "value": "99% fresh seeds",
+   "ok": false,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 2,
+   "name": "FEVER-blast row: x20 -> FEVER -> x999 (the judge line, literal)",
+   "value": "5%",
+   "ok": true,
+   "target": "<= 25% else fallback 3.8"
+  },
+  {
+   "stage": 2,
+   "name": "the same line repaired for the two-gate meter (x20, dig x99 at 6 s, top up, answer horns, FEVER at x999) - a fixed reflex script",
+   "value": "100%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner never digs x99",
+   "value": "15%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner never digs x999 and never pops FEVER",
+   "value": "100%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner never defends sorties",
+   "value": "0%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner (best response)",
+   "value": "100%",
+   "ok": true,
+   "target": ">= 90%"
+  },
+  {
+   "stage": 2,
+   "name": "human model (0.35 s reader, 0.2 s lag, 25% slips)",
+   "value": "86%",
+   "ok": true,
+   "target": "65%+"
+  },
+  {
+   "stage": 2,
+   "name": "readers 0.35 s vs 0.8 s",
+   "value": "86% vs 87%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner minus human",
+   "value": "14 pts",
+   "ok": true,
+   "target": "<= 35 points"
+  },
+  {
+   "stage": 2,
+   "name": "planner median stage time",
+   "value": "61.8 s",
+   "ok": true,
+   "target": "60-75 s"
+  },
+  {
+   "stage": 2,
+   "name": "human median stage time",
+   "value": "76.7 s",
+   "ok": true,
+   "target": "65-90 s"
+  },
+  {
+   "stage": 2,
+   "name": "no loss before 20 s (every bot, every seed)",
+   "value": "earliest loss 26.4 s",
+   "ok": true,
+   "target": ">= 20 s"
+  },
+  {
+   "stage": 2,
+   "name": "stage never above 90 s (planner + humans)",
+   "value": "176 of 900 games",
+   "ok": false,
+   "target": "0"
+  },
+  {
+   "stage": 2,
+   "name": "games above 90 s, all bots",
+   "value": "323 of 6600",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "+-10% red mass: largest row move",
+   "value": "2 pts (biggest-open)",
+   "ok": true,
+   "target": "<= 20 points"
+  },
+  {
+   "stage": 2,
+   "name": "extra sweep +-10% red frontage Fr (win% at x0.9 / x1 / x1.1)",
+   "value": "planner 100%/100%/100%, human-0.35 94%/86%/79%, best-script 100%/100%/100%, best-schedule 100%/99%/85%, reactive-rings 100%/100%/99%, biggest-open 23%/5%/0%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner without the scripts as base plans (generic plans only)",
+   "value": "100%, median 61.8 s",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "best route final A vs worst winning route",
+   "value": "x99, FEVER x999 6021 (n136), x20+x99 5946 (n1069): x1.0",
+   "ok": false,
+   "target": ">= 2x"
+  },
+  {
+   "stage": 2,
+   "name": "first-attempt win (human model 0.35 s on fresh seeds)",
+   "value": "86%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "lazy nothing",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 3,
+   "name": "lazy hold-x20",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 3,
+   "name": "lazy hold-biggest",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 3,
+   "name": "lazy dig-first",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 3,
+   "name": "lazy sweep (best of 1/2/4 s dwell)",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 3,
+   "name": "lazy nearest-front reactive (best of 2 variants)",
+   "value": "88%",
+   "ok": false,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 3,
+   "name": "lazy biggest-open",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 15%"
+  },
+  {
+   "stage": 3,
+   "name": "best fixed script, reflex grammar (strict reading)",
+   "value": "100% fresh seeds",
+   "ok": false,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 3,
+   "name": "best fixed script, open-loop schedule (memorised-script reading)",
+   "value": "56% fresh seeds",
+   "ok": false,
+   "target": "<= 25%"
+  },
+  {
+   "stage": 3,
+   "name": "FEVER-blast row: x20 -> FEVER -> x999 (the judge line, literal)",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 25% else fallback 3.8"
+  },
+  {
+   "stage": 3,
+   "name": "the same line repaired for the two-gate meter (x20, dig x99 at 6 s, top up, answer horns, FEVER at x999) - a fixed reflex script",
+   "value": "98%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "planner never digs x99",
+   "value": "0%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "planner never digs x999 and never pops FEVER",
+   "value": "13%",
+   "ok": true,
+   "target": "<= 20%"
+  },
+  {
+   "stage": 3,
+   "name": "planner never defends sorties",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 20%"
+  },
+  {
+   "stage": 3,
+   "name": "planner (best response)",
+   "value": "99%",
+   "ok": true,
+   "target": ">= 85%"
+  },
+  {
+   "stage": 3,
+   "name": "human model (0.35 s reader, 0.2 s lag, 25% slips)",
+   "value": "23%",
+   "ok": false,
+   "target": "55%-70%"
+  },
+  {
+   "stage": 3,
+   "name": "readers 0.35 s vs 0.8 s",
+   "value": "23% vs 15%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "planner minus human",
+   "value": "76 pts",
+   "ok": false,
+   "target": "<= 35 points"
+  },
+  {
+   "stage": 3,
+   "name": "planner median stage time",
+   "value": "64.8 s",
+   "ok": true,
+   "target": "60-75 s"
+  },
+  {
+   "stage": 3,
+   "name": "human median stage time",
+   "value": "81.2 s",
+   "ok": true,
+   "target": "65-90 s"
+  },
+  {
+   "stage": 3,
+   "name": "no loss before 20 s (every bot, every seed)",
+   "value": "earliest loss 26.5 s",
+   "ok": true,
+   "target": ">= 20 s"
+  },
+  {
+   "stage": 3,
+   "name": "stage never above 90 s (planner + humans)",
+   "value": "135 of 900 games",
+   "ok": false,
+   "target": "0"
+  },
+  {
+   "stage": 3,
+   "name": "games above 90 s, all bots",
+   "value": "857 of 6600",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "+-10% red mass: largest row move",
+   "value": "15 pts (never-x999-never-fever)",
+   "ok": true,
+   "target": "<= 20 points"
+  },
+  {
+   "stage": 3,
+   "name": "extra sweep +-10% red frontage Fr (win% at x0.9 / x1 / x1.1)",
+   "value": "planner 100%/99%/98%, human-0.35 41%/23%/6%, best-script 100%/100%/98%, best-schedule 85%/56%/30%, reactive-rings 99%/88%/60%, biggest-open 0%/0%/0%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "planner without the scripts as base plans (generic plans only)",
+   "value": "99%, median 64.8 s",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "best route final A vs worst winning route",
+   "value": "x99, FEVER x999 14413 (n663), x20+x99 10484 (n40): x1.4",
+   "ok": false,
+   "target": ">= 2x"
+  },
+  {
+   "stage": 3,
+   "name": "first-attempt win (human model 0.35 s on fresh seeds)",
+   "value": "23%",
+   "ok": null
+  },
+  {
+   "stage": 0,
+   "name": "determinism (same seed, same hash; worker == in-process)",
+   "value": "18 replays, pooled 9cfc6ac4 vs local 9cfc6ac4",
+   "ok": true,
+   "target": "all equal"
+  }
+ ],
+ "picks": {
+  "1": {
+   "best": "topup|x99@0|x999:s+0|def:always|pop:plug|minF0.35",
+   "sched": "sched x20<0|cyc1.5/2|x999:fever|c0.8|pop:plug",
+   "oracle": 1
+  },
+  "2": {
+   "best": "topup|x99@0|x999:s+0|def:always|pop:plug|minF0.35",
+   "sched": "sched x20<0|cyc2/1.5|x999:fever|c0.8|pop:plug",
+   "oracle": 1
+  },
+  "3": {
+   "best": "topup|x99@0|x999:s30|def:always|pop:plug|minF0.35",
+   "sched": "sched x20<0|cyc1.5/2|x999:fever|c0.8|pop:plug",
+   "oracle": 1
+  }
+ }
+}
