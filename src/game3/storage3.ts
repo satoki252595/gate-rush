@@ -15,10 +15,12 @@ export interface Save3 {
   mute: boolean;
   /** one-time hints already shown */
   seen: Record<string, boolean>;
+  /** P2c: best stars on the practice stage (id 0); 0 = never cleared (the title then goes straight into it) */
+  practice: number;
 }
 
 export function defaultSave3(): Save3 {
-  return { v: 1, stars: new Array(STAGES).fill(0), bestTime: new Array(STAGES).fill(null), mute: false, seen: {} };
+  return { v: 1, stars: new Array(STAGES).fill(0), bestTime: new Array(STAGES).fill(null), mute: false, seen: {}, practice: 0 };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -32,6 +34,7 @@ export function parseSave3(raw: string | null): Save3 {
     if (Array.isArray(o.stars)) for (let i = 0; i < STAGES; i++) { const s = o.stars[i]; d.stars[i] = typeof s === 'number' && s >= 0 && s <= 3 ? Math.floor(s) : 0; }
     if (Array.isArray(o.bestTime)) for (let i = 0; i < STAGES; i++) { const t = o.bestTime[i]; d.bestTime[i] = typeof t === 'number' && t > 0 && t < 1e4 ? t : null; }
     d.mute = o.mute === true;
+    d.practice = typeof o.practice === 'number' && o.practice >= 0 && o.practice <= 3 ? Math.floor(o.practice) : 0;
     if (isObj(o.seen)) for (const [k, v] of Object.entries(o.seen)) if (v === true && k.length < 40) d.seen[k] = true;
   } catch { /* corrupt save: defaults */ }
   return d;
@@ -60,6 +63,11 @@ export function unlocked(d: Save3, stageId: number): boolean { return stageId <=
 
 /** record a finished attempt; returns the updated save */
 export function recordResult(d: Save3, stageId: number, win: boolean, stars: number, time: number): Save3 {
+  if (stageId === 0) { // the practice stage keeps its own record (it never unlocks or counts as a stage)
+    if (win) d.practice = Math.max(d.practice, Math.max(1, stars));
+    writeSave3(d);
+    return d;
+  }
   const i = stageId - 1;
   if (win) {
     d.stars[i] = Math.max(d.stars[i], stars);

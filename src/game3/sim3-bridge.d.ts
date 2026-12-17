@@ -116,6 +116,8 @@ export interface Result3 {
   sorties: number; seized: number; pops: number; popT: number[]; popAim: number[];
   gateIn: number[]; gateOut: number[]; shots: number; plinks: number; bounced: number;
   goldShare: number; glows: number; glowOn: number;
+  /** P1d front telemetry: share of the run below the gate row, f at 30 s / 60 s (null if ended before), at the end */
+  frontBelowShare?: number; frontAt30?: number | null; frontAt60?: number | null; frontEnd?: number; frontTrace?: number[]; redStart?: number;
 }
 
 export interface SimInput3 { touch: boolean; x: number; pop: boolean }
@@ -143,3 +145,5 @@ export function brainAct(s: SimState3, mem: BrainMem, P: Record<string, unknown>
 export function newMem(): BrainMem;
 export const BRAIN_DEFAULT: Record<string, unknown>;
 export const HUMAN_PLAN: Record<string, unknown>;
+/** P1d: the newcomer policy (centre 12 s, then the nearest plug, no glow; its FEVER delay lives in human.js) */
+export const NEWCOMER_PLAN: Record<string, unknown>;

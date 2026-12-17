@@ -3,4 +3,4 @@
 export { createStage, step, view, result, snapshot, stateHash, cloneState, corridorOf, nearestCorridor, meterFull, meterSum, members, redTotal, isOpen, mouths, out8, goldMult, CX, GT, HZ, DT, K0 } from '../sim3/sim.js';
 export { STAGES, STAGE_IDS } from '../sim3/stages.js';
 export { brainAct, newMem, DEFAULT as BRAIN_DEFAULT } from '../sim3/brain.js';
-export { HUMAN_PLAN } from '../sim3/human.js';
+export { HUMAN_PLAN, NEWCOMER_PLAN } from '../sim3/human.js';

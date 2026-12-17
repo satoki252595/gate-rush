@@ -6,15 +6,23 @@ import { createAudio, type AudioEngine } from '../audio';
 import { InputController } from '../input/input';
 import { Scene3 } from './render/scene';
 import { Session3, freshSeed, type Ev } from './session';
-import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, BRAIN_DEFAULT, type SimView, type BrainMem } from './sim3-bridge.js';
+import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
+import { pickLesson, doneNow, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
 import { fmt } from './view';
 import * as store from './storage3';
 import { lossTipKey, tipText, defeatedShare, pctDown, type TipKey } from './coach';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
+/** the scripted player's plan: the sim's human plan on the route the rules worker recommends since P1d (dig x99 at
+ *  once, x999 from 30 s) */
+export const PLAN: Record<string, unknown> = { ...BRAIN_DEFAULT, ...HUMAN_PLAN, digAt: { 0: 0, 2: 30 } };
+/** the newcomer (P1d): centre first, then the nearest plug, no glow; it learns the FEVER flick 4 s after the meter fills */
+export const NEWCOMER: Record<string, unknown> = { ...BRAIN_DEFAULT, ...NEWCOMER_PLAN };
+type BotKind = 'plan' | 'newcomer';
 type Mode = 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result';
 
 export const STAGE_INFO: Record<number, { name: string; sub: string; ready: boolean }> = {
+  0: { name: 'れんしゅう', sub: 'あそびかたを おぼえよう', ready: true },
   1: { name: 'ゆきの とりで', sub: 'ひるの ゆきやま', ready: true },
   2: { name: 'ゆうやけの もん', sub: 'ゲートが いれかわる', ready: true },
   3: { name: 'こおりの きょじん', sub: 'よろいの へいし', ready: true },
@@ -76,6 +84,16 @@ export class Game {
   frozen = false;
   /** debug only: the plan drives the input in real time */
   auto = false;
+  autoKind: BotKind = 'plan';
+  /** P2c practice stage: the stage data comes from the sim (STAGES[0]); `practiceParams` is a debug-only stand-in used
+   *  when the sim has no stage 0 yet (tests), never set from the UI */
+  practiceParams: Record<string, unknown> | null = null;
+  private lesson: Lesson | null = null;
+  private lessonSince = 0;
+  private lessonDone: Done = {};
+  private startCx = 0;
+  private ghostMode: Ghost = null;
+  private botFullSince = -1;
   /** debug stage overrides of the current attempt (kept for retry / next) */
   params: Record<string, unknown> | undefined;
   readonly frames: { t: number; dt: number; cpu: number }[] = [];
@@ -130,15 +148,16 @@ export class Game {
     this.hudOn(false);
     const list = $('stages');
     list.innerHTML = '';
-    for (let id = 1; id <= 5; id++) {
+    for (let id = this.hasPractice() ? 0 : 1; id <= 5; id++) {
       const info = STAGE_INFO[id];
       const open = info.ready && store.unlocked(this.save, id);
       const b = document.createElement('button');
       b.className = 'st' + (open ? '' : ' lock');
       b.dataset.ui = '';
       b.dataset.stage = String(id);
-      const stars = this.save.stars[id - 1] || 0;
-      b.innerHTML = `<span class="n">${id}</span><span class="t">${info.name}<small>${open || !info.ready ? info.sub : 'まえの ステージを クリア'}</small></span><span class="s">${[1, 2, 3].map((k) => `<b class="${k <= stars ? 'on' : ''}">★</b>`).join('')}</span>`;
+      const stars = id === 0 ? this.save.practice : this.save.stars[id - 1] || 0;
+      if (id === 0) b.classList.add('practice');
+      b.innerHTML = `<span class="n">${id === 0 ? 'れ' : id}</span><span class="t">${info.name}<small>${open || !info.ready ? info.sub : 'まえの ステージを クリア'}</small></span><span class="s">${[1, 2, 3].map((k) => `<b class="${k <= stars ? 'on' : ''}">★</b>`).join('')}</span>`;
       if (open) b.addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.audio.startMusic(); this.begin(id); });
       list.appendChild(b);
     }
@@ -146,7 +165,11 @@ export class Game {
   }
 
   private wireUi(): void {
-    $('b-start').addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('game_start'); this.audio.startMusic(); this.showSelect(); });
+    $('b-start').addEventListener('click', () => {
+      this.audio.unlock(); this.audio.sfx('game_start'); this.audio.startMusic();
+      // the very first start goes straight into the practice stage; once it is cleared, the title leads to the select
+      if (this.hasPractice() && this.save.practice <= 0) this.begin(0); else this.showSelect();
+    });
     $('b-back').addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.showTitle(); });
     $('pause').addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.pause(); });
     $('snd').addEventListener('click', () => {
@@ -162,6 +185,8 @@ export class Game {
     $('scr-hidden').addEventListener('pointerup', () => this.resume());
     this.soundIcon();
   }
+  /** the practice stage exists (the sim's stage 0, or the debug stand-in) */
+  hasPractice(): boolean { return !!(STAGES as Record<number, unknown>)[0] || !!this.practiceParams; }
   private soundIcon(): void { $('snd').classList.toggle('muted', this.save.mute); ($('sndw') as unknown as SVGElement).style.display = this.save.mute ? 'none' : ''; }
 
   private wireVisibility(): void {
@@ -199,7 +224,8 @@ export class Game {
   begin(stageId: number, seed?: number, hold = true, params?: Record<string, unknown>): void {
     this.endRunTelemetry('quit');
     this.stageId = stageId;
-    this.ses = new Session3(stageId, seed ?? freshSeed(stageId), params ? { params } : {});
+    const pp = stageId === 0 && !params && !(STAGES as Record<number, unknown>)[0] ? this.practiceParams ?? undefined : params;
+    this.ses = new Session3(stageId, seed ?? freshSeed(stageId), pp ? { params: pp } : {});
     this.params = params;
     document.documentElement.style.setProperty('--page', ['#79B6E6', '#79B6E6', '#B5708C', '#5C9FD8'][stageId] || '#79B6E6');
     this.scene.goldMult = this.ses.s.p.glow ? this.ses.s.p.glow.mult : 3;
@@ -222,7 +248,11 @@ export class Game {
     this.lastX999 = -99; this.hushedFor = -1; this.lastOverrunWarn = -99; this.dangerOn = false;
     this.ghostC = -1;
     // the ghost finger teaches only on the first run of stage 1 (and never again once the player did the thing)
-    this.ghostRun = stageId === 1 && !this.save.seen.ghostRun; this.readyBeep = 0; this.shotN = 0;
+    this.ghostRun = stageId === 1 && !this.save.seen.ghostRun && this.save.practice <= 0; this.readyBeep = 0; this.shotN = 0;
+    this.ghostMode = null; this.lesson = null; this.lessonSince = 0; this.startCx = this.ses.s.cx; this.botFullSince = -1;
+    // practice lessons already done stay done (each line shows only until the player has done it, across runs)
+    this.lessonDone = {};
+    for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
     this.botMem = newMem();
     this.shownR = this.shownA = -1;
     this.mode = 'play';
@@ -240,7 +270,7 @@ export class Game {
     $('hint').classList.remove('on');
     this.audio.unlock();
     this.audio.startMusic();
-    if (!this.save.seen.aim) this.tip('ゆびを よこに うごかして ねらう', 2.4);
+    if (!this.save.seen.aim && this.stageId !== 0) this.tip('ゆびを よこに うごかして ねらう', 2.4);
   }
 
   private tick(): void {
@@ -248,7 +278,7 @@ export class Game {
     const s = ses.s;
     let inp = this.input.frame(DT, s.cx);
     // debug autoplay: the human plan plays in real time with the full presentation (screenshot / overlap checks)
-    if (this.auto) { const a = brainAct(s, this.botMem, { ...BRAIN_DEFAULT, ...HUMAN_PLAN }); inp = { touch: a.touch, x: a.x, flick: a.pop }; }
+    if (this.auto) { const a = this.botAct(this.autoKind); inp = { touch: a.touch, x: a.x, flick: a.pop }; }
     this.firing = inp.touch;
     this.ev.length = 0;
     ses.tick({ touch: inp.touch, x: inp.x, pop: inp.flick }, this.ev);
@@ -280,9 +310,41 @@ export class Game {
       else if (!this.save.seen.dug && s.t >= 10 && v.corridors[0].plug > 0) want = 0;
       if (want !== this.ghostC) { this.ghostC = want; this.ghostT = 0; }
     }
+    if (this.stageId === 0) this.teach(s, v);
     this.track(s, v);
     // the beat before an x999 release: the music holds its breath (only after a quiet spell of the big gate)
     this.hushX999(ses, v);
+  }
+
+  /** the practice stage teaches by doing (lessons.ts): one line + the ghost finger, each only until done */
+  private teach(s: Session3['s'], v: SimView): void {
+    const now = doneNow({
+      moved: Math.abs(s.cx - this.startCx) >= 1.5 && this.input.touchedOnce, dugLeft: s.st.dug[0], leftOpen: s.plug0[0] > 0 && s.plug[0] === 0,
+      goldArr: s.st.goldArr, traded: s.st.defended, pops: s.st.pops, bigOpen: s.plug0[2] > 0 && s.plug[2] === 0,
+    });
+    for (const k of Object.keys(now) as LessonKey[]) {
+      if (now[k] && !this.lessonDone[k]) {
+        this.lessonDone[k] = true;
+        this.save.seen['l_' + k] = true;
+        // a lesson done here also counts for the first-time tips of the real stages
+        if (k === 'aim') this.save.seen.aim = true;
+        if (k === 'dig') this.save.seen.dug = true;
+        if (k === 'glow') { this.save.seen.glow = true; this.save.seen.goldHit = true; }
+        if (k === 'squad') this.save.seen.horn = true;
+        if (k === 'fever') this.save.seen.fever = true;
+        store.writeSave3(this.save);
+      }
+    }
+    const glowC = v.corridors.findIndex((cv) => cv.glow.state !== 'none' && cv.plug === 0 && (!cv.squad || cv.squad.state === 'announced'));
+    const squadC = v.corridors.findIndex((cv) => !!cv.squad);
+    const want = pickLesson({ t: s.t, cannonC: v.cannon.corridor, plug: s.plug, glowC, squadC, ready: v.fever.ready, mult: s.p.glow ? s.p.glow.mult : 3 }, this.lessonDone);
+    // a line stays at least 1.2 s unless it was done (no flicker between lessons)
+    const cur = this.lesson;
+    if (cur && !this.lessonDone[cur.key] && s.t - this.lessonSince < 1.2 && (!want || want.key !== cur.key)) return;
+    if (!want) { if (cur) { this.lesson = null; this.tip('', 0); this.ghostMode = null; } return; }
+    if (!cur || cur.key !== want.key) { this.lesson = want; this.lessonSince = s.t; this.ghostT = 0; this.tip(want.line, 1e9); }
+    else this.lesson = want;
+    this.ghostMode = want.ghost;
   }
 
   /** telemetry / coaching per tick: the front at 30 s and 60 s, FEVER left full, squads left standing */
@@ -338,20 +400,20 @@ export class Game {
       case 'horn':
         a.sfx('surge_horn');
         this.tele.horns.push({ c: e.c, t: e.t, answerS: null });
-        if (!this.save.seen.horn) { this.save.seen.horn = true; store.writeSave3(this.save); this.tip('てきが くる ゲートを うて!', 2.4); }
+        if (!this.save.seen.horn && this.stageId !== 0) { this.save.seen.horn = true; store.writeSave3(this.save); this.tip('てきが くる ゲートを うて!', 2.4); }
         break;
       case 'squadStand': a.sfx('tempo_go'); break;
       case 'seized': a.sfx('line_break'); this.banner('warn', 'ゲートを とられた!', 1700); break;
       case 'squadClear': if (e.by === 'stream') a.sfx('lane_clear'); break;
       case 'glowFlicker':
-        if (!this.save.seen.glow) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
+        if (!this.save.seen.glow && this.stageId !== 0) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
         break;
       case 'glowBurn': a.sfx('glow_burn', { frac: e.forS }); break;
       case 'feverReady':
         // ready must be impossible to miss without looking down: a short rising chime, the ring pulses, the top chip
         a.sfx('rally');
         this.readyBeep = 0;
-        if (!this.save.seen.fever) { this.tip('したに はじいて FEVER!', 2.8); }
+        if (!this.save.seen.fever && this.stageId !== 0) { this.tip('したに はじいて FEVER!', 2.8); }
         break;
       case 'feverPop':
         a.sfx('fever_start');
@@ -434,6 +496,7 @@ export class Game {
 
   private onEnd(ses: Session3): void {
     this.endAt = performance.now();
+    this.lesson = null; this.ghostMode = null; this.tip('', 0);
     if (ses.stageId === 1 && !this.save.seen.ghostRun) { this.save.seen.ghostRun = true; store.writeSave3(this.save); }
     this.ghostC = -1;
     this.input.release();
@@ -454,8 +517,9 @@ export class Game {
       goldShare: +r.goldShare.toFixed(3), wallBandS: +(this.tele.wallTicks / HZ).toFixed(2), fullQueueS: +(this.tele.fullTicks / HZ).toFixed(2),
       corridorSwitches: this.tele.switches, horns: this.tele.horns, pops: this.tele.pops,
       sorties: r.sorties, seized: r.seized, peakA: r.peakA, glows: r.glows,
-      overrunShare: r.time > 0 ? +(r.overrunT / r.time).toFixed(3) : 0,
-      front30: this.tele.front30, front60: this.tele.front60, frontEnd: +r.f.toFixed(3),
+      overrunShare: r.frontBelowShare != null ? +r.frontBelowShare.toFixed(3) : r.time > 0 ? +(r.overrunT / r.time).toFixed(3) : 0,
+      front30: r.frontAt30 != null ? +r.frontAt30.toFixed(3) : this.tele.front30, front60: r.frontAt60 != null ? +r.frontAt60.toFixed(3) : this.tele.front60,
+      frontEnd: +(r.frontEnd ?? r.f).toFixed(3),
       rejectedFlicks: this.tele.rejectedFlicks,
       lossTip: r.win ? null : this.lossTip(),
     });
@@ -486,7 +550,7 @@ export class Game {
         [sc.goldRush, 'ゴールドラッシュ', `きんいろ ${pct} (めやす ${need})`],
       ];
       card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}"><i>★</i><span>${t}<small>${why}</small></span></div>`).join('')}</div>
-        <div class="row"><button class="btn" id="r-retry" data-ui>もういちど</button>${ses.stageId < LAST_STAGE ? '<button class="btn blue" id="r-next" data-ui>つぎへ</button>' : ''}</div>
+        <div class="row">${ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button><button class="btn" id="r-retry" data-ui>もういちど</button>' : `<button class="btn" id="r-retry" data-ui>もういちど</button>${ses.stageId < LAST_STAGE ? '<button class="btn blue" id="r-next" data-ui>つぎへ</button>' : ''}`}</div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
       rows.forEach(([got], i) => { if (got) setTimeout(() => this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }), 250 + i * 280); });
     } else {
@@ -553,16 +617,34 @@ export class Game {
   /** the ghost finger: a translucent hand that drags from the cannon toward the corridor to aim at (loops 1.4 s) */
   private ghost(dt: number): void {
     const el = $('ghost');
-    const on = this.ghostC >= 0 && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
+    const mode: Ghost = this.stageId === 0 ? this.ghostMode : this.ghostC >= 0 ? { kind: 'drag', c: this.ghostC } : null;
+    const on = !!mode && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
-    if (!on) return;
+    if (!on || !mode) return;
     this.ghostT += dt;
-    const u = (this.ghostT % 1.4) / 1.4;
-    const a = this.scene.cannonPx(), b = this.scene.corridorPx(this.ghostC);
-    const k = Math.min(1, u / 0.6), e = k * k * (3 - 2 * k);
-    const x = a.x + (b.x - a.x) * e, y = Math.min(this.scene.pageH - 120, a.y + 40);
-    el.style.opacity = (u < 0.1 ? u / 0.1 : u > 0.8 ? (1 - u) / 0.2 : 1).toFixed(2);
-    el.style.transform = `translate(${(x - 22).toFixed(0)}px, ${y.toFixed(0)}px) scale(${u < 0.1 ? 0.9 : 1})`;
+    const a = this.scene.cannonPx();
+    const y0 = Math.min(this.scene.pageH - 120, a.y + 40);
+    let x = a.x, y = y0, op = 1;
+    if (mode.kind === 'flick') {
+      // a thumb that rests, then flicks down fast (1.2 s loop)
+      const u = (this.ghostT % 1.2) / 1.2;
+      const k = u < 0.45 ? 0 : Math.min(1, (u - 0.45) / 0.15);
+      y = y0 - 30 + k * k * 70;
+      op = u < 0.1 ? u / 0.1 : u > 0.75 ? Math.max(0, (1 - u) / 0.25) : 1;
+    } else if (mode.kind === 'wiggle') {
+      // drag right, back, left, back (2 s loop): "put the finger down and move it"
+      const u = (this.ghostT % 2) / 2;
+      x = a.x + Math.sin(u * Math.PI * 2) * Math.min(90, this.scene.pageW * 0.22);
+      op = 0.95;
+    } else {
+      const u = (this.ghostT % 1.4) / 1.4;
+      const b = this.scene.corridorPx(mode.c);
+      const k = Math.min(1, u / 0.6), e = k * k * (3 - 2 * k);
+      x = a.x + (b.x - a.x) * e;
+      op = u < 0.1 ? u / 0.1 : u > 0.8 ? (1 - u) / 0.2 : 1;
+    }
+    el.style.opacity = op.toFixed(2);
+    el.style.transform = `translate(${(x - 22).toFixed(0)}px, ${y.toFixed(0)}px)`;
   }
 
   private hud(v: SimView | null, dt: number, dn: number): void {
@@ -603,29 +685,38 @@ export class Game {
 
   // ------------------------------------------------------------------ debug (window.__dbg)
   /** the human plan's decision on the live state (the scripted player turns it into pointer moves) */
-  bot(): { x: number; pop: boolean; touch: boolean; corridor: number } {
+  bot(kind: BotKind = 'plan'): { x: number; pop: boolean; touch: boolean; corridor: number } {
     if (!this.ses) return { x: 0, pop: false, touch: false, corridor: -1 };
-    const P = { ...BRAIN_DEFAULT, ...HUMAN_PLAN };
-    const a = brainAct(this.ses.s, this.botMem, P);
+    const a = this.botAct(kind);
     return { x: a.x, pop: a.pop, touch: a.touch, corridor: CX.indexOf(a.x) };
+  }
+  /** one decision of the scripted player: the plan (s30 route), or the newcomer (pops only 4 s after the meter filled) */
+  private botAct(kind: BotKind): { touch: boolean; x: number; pop: boolean } {
+    const s = (this.ses as Session3).s;
+    if (kind === 'plan') return brainAct(s, this.botMem, PLAN);
+    if (meterFull(s)) { if (this.botFullSince < 0) this.botFullSince = s.t; } else this.botFullSince = -1;
+    const known = this.botFullSince >= 0 && s.t - this.botFullSince >= 4;
+    const a = brainAct(s, this.botMem, known ? NEWCOMER : { ...NEWCOMER, pop: 'never' });
+    return { touch: a.touch, x: a.x, pop: known && !!a.pop };
   }
   /** fast-forward the attempt by `sec` s (no audio, no particles), for screenshots: mode 'plan' = the human plan,
    *  'hold' = a novice who holds the centre gate and never steers or pops, 'nopop' = the plan without the FEVER pop */
-  ff(sec: number, mode: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' = 'plan'): void {
+  ff(sec: number, mode: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer' = 'plan'): void {
     const ses = this.ses;
     if (!ses || ses.over) return;
     if (this.holding) this.startPlay();
     this.scene.quiet = true;
     // plan variants for the loss-card checks: 'nodefend' ignores squads, 'noglow' ignores the golden gate
-    const P = { ...BRAIN_DEFAULT, ...HUMAN_PLAN, ...(mode === 'nodefend' ? { noDefend: true, defend: 'never' } : mode === 'noglow' ? { glow: 'ignore' } : {}) };
+    const P = { ...PLAN, ...(mode === 'nodefend' ? { noDefend: true, defend: 'never' } : mode === 'noglow' ? { glow: 'ignore' } : {}) };
     const n = Math.round(sec * HZ);
     for (let i = 0; i < n && !ses.over; i++) {
-      const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : brainAct(ses.s, this.botMem, P);
+      const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : mode === 'newcomer' ? this.botAct('newcomer') : brainAct(ses.s, this.botMem, P);
       if (mode === 'nopop') inp.pop = false;
       this.ev.length = 0;
       ses.tick(inp, this.ev);
       const v = ses.view();
       this.track(ses.s, v);
+      if (this.stageId === 0) this.teach(ses.s, v);
       for (const e of this.ev) { this.scene.onEvent(e, ses, v); if (e.type === 'win' || e.type === 'loss') this.direct(e, ses, v); }
       if (i % 3 === 2 || i === n - 1) this.scene.draw(ses, 1, 3 * DT, 3 * DT, { firing: true, started: true, danger: 0 });
     }
@@ -650,6 +741,7 @@ export class Game {
       t: this.ses ? +this.ses.s.t.toFixed(2) : 0,
     };
   }
+  lessonNow() { return { lesson: this.lesson ? this.lesson.key : null, line: this.lesson ? this.lesson.line : null, ghost: this.ghostMode, done: { ...this.lessonDone } }; }
   dbgState() {
     const ses = this.ses;
     const v = ses ? ses.view() : null;
@@ -679,11 +771,14 @@ export function installDebug(g: Game): void {
     stats: () => g.stats(),
     telemetry: () => store.readTelemetry(),
     save: () => store.loadSave3(),
-    bot: () => g.bot(),
-    ff: (sec: number, mode?: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow') => { g.ff(sec, mode); return g.dbgState(); },
+    bot: (kind?: 'plan' | 'newcomer') => g.bot(kind),
+    ff: (sec: number, mode?: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer') => { g.ff(sec, mode); return g.dbgState(); },
+    /** debug-only stand-in for the practice stage while the sim has no stage 0 (tests); null clears it */
+    practiceParams: (p: Record<string, unknown> | null) => { g.practiceParams = p; return g.hasPractice(); },
+    lesson: () => g.lessonNow(),
     lossTip: () => g.lossTip(),
     freeze: (on = true) => { g.frozen = !!on; },
-    autoplay: (on = true) => { g.auto = !!on; if (on && g.holding) g.input.touchedOnce = true; },
+    autoplay: (on = true, kind: 'plan' | 'newcomer' = 'plan') => { g.auto = !!on; g.autoKind = kind; if (on && g.holding) g.input.touchedOnce = true; },
     rects: (o?: { cartX?: number; shake?: [number, number] }) => g.scene.rects(o),
     peakRects: () => g.scene.peakRects(),
     solver: () => g.scene.solver(),

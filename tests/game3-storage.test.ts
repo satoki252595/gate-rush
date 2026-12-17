@@ -27,6 +27,17 @@ describe('v3 saves', () => {
     expect(unlocked(d, 2)).toBe(true);
     expect(unlocked(d, 3)).toBe(false);
   });
+  it('the practice stage (id 0) keeps its own record and never touches stage 1', () => {
+    let d = defaultSave3();
+    expect(d.practice).toBe(0);
+    d = recordResult(d, 0, false, 0, 40);
+    expect(d.practice).toBe(0);
+    d = recordResult(d, 0, true, 2, 60);
+    expect(d.practice).toBe(2);
+    expect(d.stars[0]).toBe(0);
+    expect(parseSave3(JSON.stringify({ v: 1, practice: 3 })).practice).toBe(3);
+    expect(parseSave3(JSON.stringify({ v: 1, practice: 'x' })).practice).toBe(0);
+  });
   it('keeps the best stars and the best clear time; a loss changes nothing', () => {
     let d = defaultSave3();
     d = recordResult(d, 1, true, 2, 70);
