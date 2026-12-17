@@ -391,14 +391,27 @@ export function makeBackdrop(look: StageLook): THREE.CanvasTexture {
     }
     ridge(H * 0.96, 30, 20, '#1B4E62', 10);
   } else if (look.id === 4) {
-    // night: snowy peaks + small dark pines
-    ridge(H * 0.6, 160, 9, '#2C3F7E', 60);
-    x.save(); x.globalCompositeOperation = 'source-atop';
-    x.fillStyle = 'rgba(234,241,255,0.9)';
-    for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse((i / 9) * W + 110, H * 0.42, 70, 30, 0, 0, Math.PI * 2); x.fill(); }
-    x.restore();
-    ridge(H * 0.82, 70, 12, '#1C2A5C', 20);
-    for (let i = 0; i < 50; i++) tree(rnd() * W, H * (0.9 + rnd() * 0.06), 60 + rnd() * 40, '#14203F', true);
+    // night: painted aurora curtains, layered snowy peaks, small dark pines
+    for (const [y0, hh, c0, c1, al] of [[0.1, 0.34, '92,255,176', '46,124,255', 0.55], [0.22, 0.3, '122,140,255', '92,255,176', 0.42]] as const) {
+      const g = x.createLinearGradient(0, H * y0, 0, H * (y0 + hh));
+      g.addColorStop(0, `rgba(${c0},0)`); g.addColorStop(0.45, `rgba(${c0},${al})`); g.addColorStop(1, `rgba(${c1},0)`);
+      x.fillStyle = g; x.beginPath(); x.moveTo(0, H * (y0 + hh));
+      for (let i = 0; i <= 64; i++) x.lineTo((i / 64) * W, H * (y0 + 0.07 * Math.sin(i * 0.37 + y0 * 20) + 0.04 * Math.sin(i * 0.9)));
+      x.lineTo(W, H * (y0 + hh)); x.closePath(); x.fill();
+    }
+    const peak = (cx: number, base: number, w: number, h: number, col: string, cap: boolean) => {
+      x.beginPath(); x.moveTo(cx - w, base); x.lineTo(cx, base - h); x.lineTo(cx + w, base); x.closePath();
+      x.fillStyle = col; x.fill(); x.lineWidth = 5; x.strokeStyle = 'rgba(10,16,51,0.5)'; x.stroke();
+      if (cap) {
+        const k = 0.34;
+        x.beginPath(); x.moveTo(cx - w * k, base - h * (1 - k)); x.lineTo(cx - w * k * 0.4, base - h * (1 - k) + 22); x.lineTo(cx, base - h * (1 - k) + 6);
+        x.lineTo(cx + w * k * 0.5, base - h * (1 - k) + 26); x.lineTo(cx + w * k, base - h * (1 - k)); x.lineTo(cx, base - h); x.closePath();
+        x.fillStyle = '#EAF1FF'; x.fill();
+      }
+    };
+    for (let i = 0; i < 9; i++) peak(((i + 0.3 + rnd() * 0.4) / 9) * W, H * 0.8, 150 + rnd() * 90, 210 + rnd() * 120, '#3A5199', true);
+    for (let i = 0; i < 13; i++) peak(((i + 0.2 + rnd() * 0.6) / 13) * W, H * 0.97, 110 + rnd() * 60, 100 + rnd() * 70, '#1C2A5C', i % 3 === 0);
+    for (let i = 0; i < 50; i++) tree(rnd() * W, H * (0.93 + rnd() * 0.06), 60 + rnd() * 40, '#14203F', true);
   } else {
     // red fortress: lava glow behind a jagged dark wall with towers and glowing cracks
     const g = x.createLinearGradient(0, H * 0.3, 0, H);
@@ -406,14 +419,17 @@ export function makeBackdrop(look: StageLook): THREE.CanvasTexture {
     x.fillStyle = g; x.fillRect(0, H * 0.3, W, H * 0.7);
     for (let i = 0; i < 8; i++) { x.fillStyle = 'rgba(40,10,10,0.55)'; x.beginPath(); x.ellipse(rnd() * W, H * (0.1 + rnd() * 0.25), 120, 40, 0, 0, Math.PI * 2); x.fill(); }
     // wall with merlons and spiked towers
-    x.fillStyle = '#3A1410';
+    x.fillStyle = '#7C2218';
     x.fillRect(0, H * 0.62, W, H);
+    x.fillStyle = 'rgba(40,8,6,0.35)';
+    for (let r = 0; r < 6; r++) { const yy = H * 0.66 + r * 34; x.fillRect(0, yy, W, 4); for (let k = 0; k < 24; k++) x.fillRect(((k + (r % 2) * 0.5) / 24) * W, yy, 4, 34); }
+    x.fillStyle = '#7C2218';
     for (let i = 0; i < 40; i++) x.fillRect(i * 52, H * 0.56, 34, H * 0.08);
     for (let i = 0; i < 7; i++) {
       const tx = 80 + i * 300 + rnd() * 60, tw = 110, th = 150 + rnd() * 60;
       x.fillRect(tx - tw / 2, H * 0.62 - th, tw, th);
       x.beginPath(); x.moveTo(tx - tw / 2 - 10, H * 0.62 - th); x.lineTo(tx, H * 0.62 - th - 90); x.lineTo(tx + tw / 2 + 10, H * 0.62 - th); x.closePath(); x.fill();
-      x.fillStyle = '#FFB030'; x.fillRect(tx - 12, H * 0.62 - th + 40, 24, 34); x.fillStyle = '#3A1410';
+      x.fillStyle = '#FFB030'; x.fillRect(tx - 12, H * 0.62 - th + 40, 24, 34); x.fillStyle = '#7C2218';
     }
     x.strokeStyle = '#FF6A1F'; x.lineWidth = 5;
     for (let i = 0; i < 30; i++) { const cx = rnd() * W, cy = H * (0.66 + rnd() * 0.3); x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + (rnd() - 0.5) * 60, cy + 20 + rnd() * 30); x.stroke(); }

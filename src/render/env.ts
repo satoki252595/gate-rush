@@ -10,7 +10,7 @@ import { col, hull, merge, paint, paintBy, roundBox, xf } from './geom';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shared, toonMesh, type ToonMaterial } from './materials';
 import { makeBackdrop, makeBuntingTexture, makePennantTexture, makeSky } from './textures';
-import { sideProps, stageExtras } from './stage-dressing';
+import { fortDressing, glowSprites, sideProps, stageExtras } from './stage-dressing';
 
 const dz = (simZ: number) => -ZK * simZ;
 
@@ -133,7 +133,7 @@ void main() {
 }`;
 
 const DECK_FS = /* glsl */ `
-uniform vec3 uA; uniform vec3 uB; uniform vec3 uMortar; uniform vec3 uSnow; uniform float uZf;
+uniform vec3 uA; uniform vec3 uB; uniform vec3 uMortar; uniform vec3 uSnow; uniform float uZf; uniform float uTime; uniform float uStage;
 varying vec3 vW;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -155,17 +155,26 @@ void main() {
   float sd = length(max(q, 0.0)) - 0.1 + min(max(q.x, q.y), 0.0);
   float mortar = smoothstep(-0.03, 0.01, sd);
   c += 0.05 * (1.0 - mortar) * smoothstep(0.3, -0.4, f.y);
-  // courtyard emblem: a blue snowflake mosaic laid into the bricks (keeps the mortar lines)
-  vec2 ec = vec2(vW.x, zl - 4.7);
-  float er = length(ec), ea = atan(ec.x, ec.y);
-  float ad = abs(mod(ea + 0.5236, 1.0472) - 0.5236);   // angular distance to the nearest of 6 arms
-  float armD = er * sin(ad);
-  float flake = max(1.0 - smoothstep(0.2, 0.27, armD), 1.0 - smoothstep(0.42, 0.5, er)) * (1.0 - smoothstep(1.55, 1.65, er));
-  float ring = smoothstep(1.85, 1.92, er) * (1.0 - smoothstep(2.12, 2.2, er));
-  float disc = 1.0 - smoothstep(2.2, 2.28, er);
-  c = mix(c, vec3(0.86, 0.91, 1.0), disc * 0.55);
-  c = mix(c, mix(vec3(0.18, 0.49, 1.0), vec3(0.56, 0.76, 1.0), step(0.5, h)), max(flake, ring) * 0.92);
+  // (the old courtyard snowflake emblem sat at the page bottom, half behind the Safari toolbar: removed, C8)
   c = mix(c, uMortar, mortar);
+  // per-stage courtyard mood (C8): S2 lantern spill, S3 ice sheen, S4 aurora wash, S5 lava underglow
+  if (uStage > 4.5) {
+    float lv = (1.0 - smoothstep(0.0, 3.4, zl)) * (0.8 + 0.2 * sin(uTime * 3.0 + vW.x * 1.7));
+    c = mix(c, vec3(1.0, 0.42, 0.14), 0.55 * lv);
+    c *= 0.82 + 0.18 * smoothstep(0.0, 3.0, zl);
+  } else if (uStage > 3.5) {
+    float b1 = 0.5 + 0.5 * sin(vW.x * 0.9 + zl * 0.8 + uTime * 0.5);
+    float b2 = 0.5 + 0.5 * sin(vW.x * 0.5 - zl * 1.3 - uTime * 0.35);
+    c = mix(c, mix(vec3(0.36, 1.0, 0.69), vec3(0.48, 0.55, 1.0), b2), 0.38 * b1);
+  } else if (uStage > 2.5) {
+    float sh = smoothstep(0.62, 1.0, sin((vW.x * 0.7 + zl * 0.9) * 2.0));
+    c = mix(c, vec3(0.75, 1.0, 1.0), 0.45 * sh);
+    c = mix(c, vec3(0.37, 0.9, 0.85), 0.22);
+  } else if (uStage > 1.5) {
+    c = mix(c, vec3(1.0, 0.66, 0.36), 0.38 * (1.0 - smoothstep(0.0, 3.8, zl)) * (0.85 + 0.15 * sin(uTime * 6.0 + vW.x)));
+  } else {
+    c = mix(c, vec3(0.7, 0.92, 0.62), 0.22 * (1.0 - smoothstep(0.0, 2.2, zl)));
+  }
   // the courtyard toward the camera is under soft snow drifts (shaded mounds + sparkle)
   vec2 sp = vW.xz;
   float n = vnoise(sp * 0.55) * 0.65 + vnoise(sp * 1.4 + 7.0) * 0.35;
@@ -307,13 +316,17 @@ export class Environment {
     const bg = new THREE.PlaneGeometry(bw, bh);
     bg.translate(0, bh / 2, 0);
     const back = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: makeBackdrop(look), transparent: true, depthWrite: true, alphaTest: 0.02 }));
-    back.position.set(0, groundY(ARENA.BACKDROP_Z) - 0.45, dz(ARENA.BACKDROP_Z));
+    // only the card's lowest ~40 % clears the horde, so stages 2-5 sink it (sky band shows the texture's mid rows)
+    const drop = [0, 0, 1.3, 1.1, 2.5, 2.5][id];
+    back.position.set(0, groundY(ARENA.BACKDROP_Z) - 0.45 - drop, dz(ARENA.BACKDROP_Z));
     back.rotation.x = -0.62;
     g.add(back);
 
     // ---- fort band: brick deck (static) + parapet / pennants / bunting (the toppling group)
-    g.add(this.deck());
+    g.add(this.deck(time));
     const fortParts = this.fortProps();
+    const dress = fortDressing(id, dz(ARENA.FORT_Z));
+    fortParts.push(...dress.parts);
     const pole = this.pennants();
     fortParts.push(...pole.poles);
     const fm = toonMesh(merge(fortParts), hull(fortParts), { outlineColor: PAL.navy, outlineWidth: 0.05, hi: 0.74 });
@@ -324,6 +337,7 @@ export class Environment {
     flagMesh.frustumCulled = false;
     this.fort.add(flagMesh);
     this.fort.add(this.bunting(time));
+    if (dress.glows.length) this.fort.add(glowSprites(dress.glows, dress.glowColor, time, dress.glowScale));
     this.fortPivot.position.set(0, 0, dz(ARENA.FORT_Z));
     this.fort.position.set(0, 0, -dz(ARENA.FORT_Z));
     this.fortPivot.add(this.fort);
@@ -354,7 +368,7 @@ export class Environment {
   }
 
   /** brick deck of the fort (procedural running bond + snow drift + emblem) */
-  private deck(): THREE.Mesh {
+  private deck(time: THREE.IUniform): THREE.Mesh {
     const look = this.look;
     const zf = dz(ARENA.FORT_Z);
     const dg = new THREE.PlaneGeometry(30, 12);
@@ -362,7 +376,7 @@ export class Environment {
     dg.translate(0, 0.005, zf + 6);
     return new THREE.Mesh(dg, new THREE.ShaderMaterial({
       vertexShader: FLOOR_VS, fragmentShader: DECK_FS,
-      uniforms: { uA: { value: col(look.brickA) }, uB: { value: col(look.brickB) }, uMortar: { value: col(look.mortar) }, uSnow: { value: col('#FFFFFF') }, uZf: { value: zf } },
+      uniforms: { uA: { value: col(look.brickA) }, uB: { value: col(look.brickB) }, uMortar: { value: col(look.mortar) }, uSnow: { value: col('#FFFFFF') }, uZf: { value: zf }, uTime: time, uStage: { value: look.id } },
     }));
   }
 
