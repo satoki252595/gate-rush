@@ -2,9 +2,10 @@
 
 Third-party audio used by Gate Rush: Snow Line (ゆきのとりで). Every item is CC0 or CC BY. The licence was checked on
 the source page on 2026-12-17, and the statement found there is quoted below. The game shows the CC BY items (title,
-author, licence) on the pause menu through `audio.credits()`, which reads `public/audio/manifest.json`, with a link to
-the full credits page `public/credits.html` (served as `./credits.html`: sources, licence links, changes made).
-Keep `public/credits.html` in step with this file when a track or sample changes.
+author, licence) on the pause menu through `audio.credits()`, which reads `public/audio/manifest.json`, with a button that opens the full list as an in-game sheet (`src/ui/credits.ts`, generated from the manifest:
+sources, licence links, changes made). The standalone page `public/credits.html` carries the same text.
+Keep `public/credits.html` in step with this file when a track or sample changes (`tests/credits.test.ts` checks the
+sheet against it).
 
 ## Music
 

@@ -23,6 +23,8 @@ type UIApi = ReturnType<typeof createUI>;
 // ---- onboarding (GDD 7) ----
 /** seenHints key set at the player's first real drag (the 「ドラッグでねらう」 hint shows until then, ever) */
 const DRAG_DONE = 'dragDone';
+/** a touch window at least this tall (CSS px) is letterboxed in landscape instead of showing 「たてにしてね」 */
+const TABLET_MIN_H = 600;
 /** seenHints keys counting FEVERs the player started by flick / ring tap; the FEVER hint repeats until all 3 are set */
 const FEVER_SELF = ['feverSelf1', 'feverSelf2', 'feverSelf3'];
 const FEVER_HINT_FLICK = 'したに はじく!';
@@ -148,7 +150,9 @@ class Game {
    *  player taps つづける). Desktop windows (fine pointer) are left alone. */
   private checkOrientation(vw: number, vh: number): void {
     const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    const land = touch && vw > vh;
+    // A wide TOUCH screen whose height still fits the portrait column (iPad in landscape: >= 600 px tall) is letterboxed
+    // instead of blocked: the game draws its centred max-480 px column. Phones held sideways are short (< 600 px).
+    const land = touch && vw > vh && vh < TABLET_MIN_H;
     if (land === this.landscape) return;
     this.landscape = land;
     if (land && this.mode === 'play') this.pause();

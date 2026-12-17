@@ -2,8 +2,10 @@
 //
 // When a new deploy's worker activates (public/sw.js), it posts {type:'gr-sw-activated'} to every window client
 // with a reply port. A v2 page answers {type:'gr-sw-ack', safe} at once and reloads itself when it is on a safe
-// screen (now, or as soon as the game reaches one: the controller calls notifySafeScreen()). Pages that do not
-// answer within ~500 ms are v1 pages; the worker navigates those itself, as before.
+// screen (now, or as soon as the game reaches one: the controller calls notifySafeScreen()). A v2 page also says
+// {type:'gr-sw-hello'} when it registers, so the worker remembers it and never navigates it, however late it
+// answers (a busy page mid-stage). Pages that never said hello and do not answer within ~1.5 s are v1 pages; the
+// worker navigates those itself, as before.
 // The controller tells us what "safe" means through setReloadGuard().
 
 type Guard = () => boolean;
@@ -76,6 +78,12 @@ export function registerSW(): void {
       if (hadController) updateArrived();
     });
     try { sw.startMessages(); } catch { /* old Safari: the queue starts on its own */ }
+    // tell the worker this is a v2 page: it never navigates such a page itself (it reloads itself on a safe screen),
+    // however late or busy it is when an update arrives (v1 pages never say hello)
+    const hello = () => { try { sw.controller?.postMessage({ type: 'gr-sw-hello' }); } catch { /* ignore */ } };
+    hello();
+    sw.addEventListener('controllerchange', hello);
+    sw.ready.then((reg) => { try { reg.active?.postMessage({ type: 'gr-sw-hello' }); } catch { /* ignore */ } }).catch(() => undefined);
     sw.register('./sw.js', { scope: './', updateViaCache: 'none' })
       .then((reg) => {
         document.addEventListener('visibilitychange', () => {

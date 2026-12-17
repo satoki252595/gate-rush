@@ -86,7 +86,21 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
   marker.setAttribute('data-hud', 'marker');
   clock.appendChild(marker);
 
-  el.append(hearts, horde, corner, clock);
+  // D11: while the stage runs silent (iOS interruption; a drag is not a gesture, so only a tap can bring the sound
+  // back) one line in the fort band says so. It is shown after 0.4 s of continuous 'off' (no flicker on short
+  // transitions), never when the player muted, and goes away as soon as audio runs. Not interactive (a tap anywhere
+  // unlocks audio through the input / #app pointerup hooks).
+  const hint = h('div', 'gr-snd-hint', 'タップで おとを もどす');
+  hint.setAttribute('data-hud', 'sound-hint');
+  hint.setAttribute('role', 'status');
+  let hintTimer: ReturnType<typeof setTimeout> | null = null;
+  hub.onChange((s) => {
+    if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+    if (s !== 'off') { hint.classList.remove('is-on'); return; }
+    hintTimer = setTimeout(() => { hintTimer = null; if (hub.state === 'off') hint.classList.add('is-on'); }, 400);
+  });
+
+  el.append(hearts, horde, corner, clock, hint);
 
   // ---- hearts ----
   let pips: Pip[] = [];

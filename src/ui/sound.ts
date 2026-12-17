@@ -11,13 +11,18 @@ export class SoundHub {
   private els = new Set<HTMLElement>();
   private cb: (() => void) | null = null;
 
+  private listeners: ((s: SoundState) => void)[] = [];
+
   onTap(cb: () => void): void { this.cb = cb; }
   tap(): void { this.cb?.(); }
+  /** called after every change of the shared state (the HUD's 「タップで おとを もどす」 hint follows it) */
+  onChange(cb: (s: SoundState) => void): void { this.listeners.push(cb); }
 
   set(s: SoundState): void {
     if (s !== 'on' && s !== 'muted' && s !== 'off') return;
     if (s === this.state) return;
     this.state = s;
+    for (const cb of this.listeners) { try { cb(s); } catch { /* ignore */ } }
     for (const el of Array.from(this.els)) {
       if (!el.isConnected) { this.els.delete(el); continue; }
       this.paint(el);

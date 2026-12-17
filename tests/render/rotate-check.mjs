@@ -66,6 +66,42 @@ const reason = await page.evaluate(() => document.querySelector('.gr-reason span
 ok(/^[1-4・]+ばん|ぜんぶ|じかんぎれ|とりで/.test(reason) && !/L\d/.test(reason), `lose reason in child words: 「${reason}」`);
 await page.screenshot({ path: path.join(OUT, 'lose-screen.png') });
 ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
+
+// D13: tablets in landscape are letterboxed (the centred max-480 px portrait column), phones in landscape still get the overlay
+for (const [w, h, tablet, name] of [[1024, 768, true, 'ipad-1024x768'], [1180, 820, true, 'ipad-1180x820'], [844, 390, false, 'phone-844x390'], [932, 430, false, 'phone-932x430']]) {
+  const tctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const tp = await tctx.newPage();
+  const terrs = [];
+  tp.on('pageerror', (e) => terrs.push(String(e)));
+  await tp.goto(URL + '?rotate-check-' + name, { waitUntil: 'load' });
+  await tp.waitForFunction(() => window.__dbg && window.__dbg.mode === 'title', null, { timeout: 15000 });
+  await tp.evaluate(() => window.__dbg.startStage(2));
+  await sleep(2500);
+  const s = await tp.evaluate(() => {
+    const r = document.querySelector('[data-screen="rotate"]');
+    const stage = document.getElementById('stage').getBoundingClientRect();
+    return { mode: window.__dbg.mode, t: window.__dbg.state().t, rot: !!r && !r.hidden, stageX: stage.x, stageW: stage.width, W: innerWidth, coarse: matchMedia('(pointer: coarse)').matches };
+  });
+  if (tablet) {
+    ok(s.coarse && !s.rot && s.mode === 'play' && s.t > 0, `${name}: no overlay, the stage plays (${JSON.stringify(s)})`);
+    ok(Math.abs(s.stageW - 480) < 1 && Math.abs(s.stageX - (s.W - 480) / 2) < 1, `${name}: portrait column 480 px wide, centred (x ${s.stageX}, w ${s.stageW} of ${s.W})`);
+    // a drag that starts in the side margin (outside the column) steers, a tap in the margin does not break anything
+    const x0 = await tp.evaluate(() => window.__dbg.state().x ?? window.__dbg.input().target);
+    const cdp = await tctx.newCDPSession(tp);
+    const sx = Math.round(s.stageX / 2); // inside the left margin
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: h * 0.8 }] });
+    for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx + i * 12, y: h * 0.8 }] }); await sleep(16); }
+    const mid = await tp.evaluate(() => window.__dbg.input().target);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    ok(mid - x0 > 0.5, `${name}: a drag from the side margin steers (target ${x0.toFixed(2)} -> ${mid.toFixed(2)})`);
+    await tp.screenshot({ path: path.join(OUT, `${name}.png`) });
+  } else {
+    ok(s.rot, `${name}: phone in landscape: the 「たてにしてね」 overlay is shown (${JSON.stringify(s)})`); // (loaded sideways: the overlay covers the title, the stage only starts from the debug hook)
+    await tp.screenshot({ path: path.join(OUT, `${name}.png`) });
+  }
+  ok(terrs.length === 0, `${name}: no page errors ${terrs.join('|')}`);
+  await tctx.close();
+}
 await browser.close();
 console.log(`\n${fails.length ? 'FAILED ' + fails.length : 'ALL PASS'}; screenshots in ${OUT}`);
 process.exitCode = fails.length ? 1 : 0;
