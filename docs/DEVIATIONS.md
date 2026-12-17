@@ -1,7 +1,34 @@
 # v2 deviations from GDD v4 (and why)
 
-The balance contract (`src/sim/sim.js`, `src/sim/stages.js`) is a byte-identical copy of the proven reference sim.
-No sim rule or number was changed; the bot CI (`npm run test:bots`) is 59/59 green.
+The balance contract (`src/sim/sim.js`, `src/sim/stages.js`) started as a byte-identical copy of the proven reference sim.
+v2 r1 changed it on purpose (balance QA: the casual wall on S3/S4 and Snowpack picks that made the player weaker); every
+change is listed under "Balance changes (v2 r1)" below. The bot CI (`npm run test:bots`) is 59/59 green on the new numbers.
+
+## Balance changes (v2 r1)
+| Where | Before | v2 r1 | Why / evidence (casual = `src/sim/human.js`, 100 seeds; CI 59/59 after every change) |
+|---|---|---|---|
+| `stages.js` S3 | vr 0.47, tr 66 | vr 0.41, tr 70 | Casual S3 0% -> 69%, mid 74 -> 100%; a human-paced SE3 player could not get past S3/S4. Lazy rows unchanged (idle now loses at 32.0 s) |
+| `stages.js` S4 | vr 0.47 | vr 0.42 | Casual S4 0% -> 61% (target 55), competent hy30 87 -> 100%; the SE3 player lost S4 8/8 |
+| `sim.js` Thick Fort | +1 heart, enemy mass x pickMass | +3 hearts (`K.THICK_HEARTS`), RAGE starts 4 s later (`K.THICK_RAGE_DELAY`), no mass cost | +1 heart changed nothing and the mass cost made it a pure trap (casual S2 83 -> 35%). +3 hearts alone left S5 at 49% (= no pick: casual S5 losses end in RAGE); with the 4 s RAGE delay casual Thick is S2 91, S3 81, S4 76, S5 74 (no pick 83/69/61/49). A 6 s delay let the never-dig bot win S3 20% (PICK row red); 4 s keeps every lazy bot at 0% |
+| `sim.js` Rapid Barrel | +0.5 shot/s, enemy mass x pickMass | +0.5 shot/s, no mass cost | With A9's pickMass 1.05 Rapid still lowered casual S2 83 -> 76 and S3 69 -> 67. Now S2 95, S3 77, S4 75, S5 86 |
+| `sim.js` Frost Heart | FEVER meter starts at 30% of cap, enemy mass x pickMass | every FEVER lasts 11 s instead of 7 s (`K.FROST_FEVER_DUR`, state `feverDur`), meter starts at 0, no mass cost | The 30% start was a trap (casual S3 25%, S4 35% vs 69 / 61 without a pick; still 60 / 57 with no mass cost: an early READY makes a casual camp the heavy lane). Tested 9-12 s: 11 s is the best casual curve with noisy/thumb bots at parity on S5. Now S2 90, S3 83, S4 88, S5 80 |
+| `stages.js` pickMass | S2 1.12, S3 1.12, S4 1.08, S5 1.02 | S2 1.05, S3 1.05, S4 1.04, S5 1.02 | Variant A9 numbers; they now apply only to the unshipped CI picks (Slow Horde, Sharp Shovel, Lucky) because the 3 shipped picks are free |
+| `ci.js` PICK rows | 6 sim picks + Rapid+Slow | the 3 shipped picks | Slow Horde / Sharp / Lucky were cut (GDD 12.4-6); gating them failed rows that no player can reach. Lazy bots stay at 0% wins with every shipped pick on S2-S5 |
+| `ci.js` INFO | - | casual curve per stage x {none, rapid, thick, frost} | So the next round sees the player-facing effect of a number change (`--casual 0` skips it) |
+
+Known side effects for other owners: the HUD hearts row must fit 8 pips at 375 px (Thick Fort); the cannon's FEVER ring
+drains as `feverT / 7` (`src/render/models/cannon.ts`), so with Frost Heart it stays full for the first 4 s; the win-screen
+pick cards still print a hard-coded 「あいて ちょっと つよく」 (`src/ui/screens.ts`), which is now false for every card
+(`PICK_INFO[p].caveat` is empty). Competent hy26 on S5 with Frost Heart wins 53% (other hysteresis variants 100%, mid human 100%):
+a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below the gate row, x1 shots cannot beat regen).
+
+## Onboarding changes (v2 r1)
+| GDD | v2 r1 | Why |
+|---|---|---|
+| 2 / 7: stage 1 sim starts at the title tap (auto-fire 0-1.5 s) | Every stage-1 attempt holds the sim (no ticks, no auto-fire) until the first touch of that attempt; intro camera, music, banner and the ghost thumb run meanwhile (`controller.ts` frame loop) | A first-timer who read the screen for ~25 s lost at 32 s with 94% left (SE3 report) |
+| 7: 「ドラッグでねらう」 under the cannon until the first touch, on every stage-1 attempt | In the fort band left of the ghost thumb (ghost on the right half), until the first drag EVER (`seenHints.dragDone`) | It covered the snowman's face for as long as the player did not touch and came back on every retry |
+| 14.5: first-launch sound line at 21% height | Over the top HUD row, scaled 0.86 (`.gr-toast--sound`), while stage 1 is still held | The box covered the enemy fronts and lane pills in the first seconds |
+| 7: FEVER ring pulse with 「したに はじく!」 once, above the cannon | On every READY until the player started FEVER by flick / ring tap 3 times (`seenHints.feverSelf1..3`), alternating 「したに はじく!」 / 「ゆきだるまを タップ!」 in the fort band under the snowman | Players did not discover the ring tap; the old bubble covered gate plates |
 
 ## Director overrides (implemented)
 | GDD | v2 | Why |
@@ -15,7 +42,7 @@ No sim rule or number was changed; the bot CI (`npm run test:bots`) is 59/59 gre
 |---|---|---|
 | 3.5: lane number pill "centred over the front" | Pill sits on the floor just in front of the front rank; when that would cover a jackpot plate (front 0-3.5 u above it) it rides above the front rank | At t=0 on 375x549 a pill over the front sat under the lane-clock bar and covered the only visible ranks; over a jackpot it hid the x20/x99/x999 numeral |
 | 13.1 gate numeral 0.55 u | Plates ~35 % larger (numeral ~19-20 px at 375 wide); stage 4 keeps smaller fixed plates | 0.55 u gave ~13 px numerals - too small on a phone; stage-4 swinging plates would overlap |
-| 7 / 11: first frame = play camera | 1.4 s stage-intro camera move (additive offset) that starts pulled back on the massed army; the sim starts at the same moment (first shot still at tick 1) | Director override: the horde must read as an army at t=0, but at 375x549 only ~33 px exist between the lane-clock bar and the rim |
+| 7 / 11: first frame = play camera | 1.4 s stage-intro camera move (additive offset) that starts pulled back on the massed army; the sim starts at the same moment (first shot still at tick 1), except stage 1, which waits for the first touch (v2 r1, above) | Director override: the horde must read as an army at t=0, but at 375x549 only ~33 px exist between the lane-clock bar and the rim |
 | 11.1 gate pass "x4 pop" per pass (rate-limited 10/s) | Pop only when a chain starts in a lane (>1.2 s gap); the chain label carries the live rate (`+48/s`, `FEVER +108/s`) | Per-pass pops piled onto the chain label in FEVER and looked like noise on real phones; GDD 11.1 itself says a steady stream must not flicker |
 | 11.3 "SOLD OUT" stamp / "20 x 50 = 999" text | Both anchored on the jackpot gate; SOLD OUT appears 1.4 s after the first charge (after the flood crashes in) | Full-screen banners covered the jackpot flood - the payoff the player had dug for |
 | 11.3 jackpot camera: FOV +10 and 8 % pull-back | FOV +5 and 3 % pull-back (still with the 0.35x slow-mo) | On a 440x796 page the full punch shrank the field to ~0.65x and the flood became tiny (seen in the Pro Max stage-5 video) |
@@ -24,6 +51,6 @@ No sim rule or number was changed; the bot CI (`npm run test:bots`) is 59/59 gre
 | 14.4 SFX all synthesised | Synth SFX layered with Kenney CC0 samples (boom, thud, snow crunch, jingles) and a CC BY 4.0 crowd cheer | Director override: "layer CC0 samples where a synth sounds weak" |
 
 ## Things deliberately left as the GDD says, with evidence
-- GDD 12.4-1 (steering not in the sim): a thumb-travel + lane-assist bot (`src/sim/thumb-bot.js`) is printed as an info block in the bot CI. Stage 3 is sensitive to thumb speed (50 % at 12 u/s, 83 % at 20 u/s). Real-touch play: the scripted player won S3 in Chromium (62.7 s) and on the SE3 simulator without a Snowpack pick (64.9 s), and lost it once on SE3 with the Rapid pick active (+12 % enemy mass) while its control loop was stalling for screenshots (near miss, 11 % left). Not re-tuned: changing stages.js would need a new balance pass, and there is no human data yet.
+- GDD 12.4-1 (steering not in the sim): a thumb-travel + lane-assist bot (`src/sim/thumb-bot.js`) is printed as an info block in the bot CI. Stage 3 is sensitive to thumb speed (50 % at 12 u/s, 83 % at 20 u/s). Real-touch play: the scripted player won S3 in Chromium (62.7 s) and on the SE3 simulator without a Snowpack pick (64.9 s), and lost it once on SE3 with the Rapid pick active (+12 % enemy mass) while its control loop was stalling for screenshots (near miss, 11 % left). Re-tuned in v2 r1 (S3/S4, above): thumb12 S3 50 -> 100 %, S4 77 -> 100 %.
 - GDD 12.4-3 (RAGE overlaps par on S4/S5): unchanged; RAGE is telegraphed (horn, いかり! banner, red vignette).
 - The title screen keeps v1's generated key art (director: reusable). It shows a wheeled cannon and armoured soldiers, which do not match v2's snowman-fort style; replacing it with an in-engine render is a possible follow-up.

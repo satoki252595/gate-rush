@@ -9,15 +9,31 @@ import type { GameEvent } from './events';
 import type { AudioLike, RendererLike, SoundStatus, StartOptions } from './types';
 import { InputController } from '../input/input';
 import { solveCamera, travelPerU, projectSim, type CameraSolution } from '../render/camera';
+import { ARENA } from '../render/palette';
 import { createAudio } from '../audio/index';
 import { createUI } from '../ui/index';
+import { loseReasonText } from '../ui/screens';
+import { formatNum } from '../ui/format';
 import * as store from './storage';
 import * as daily from './daily';
-import { registerSW } from '../pwa/register';
+import { notifySafeScreen, registerSW, setReloadGuard } from '../pwa/register';
 
 type UIApi = ReturnType<typeof createUI>;
 
-const LANE_NAMES = ['L1', 'L2', 'L3', 'L4'];
+// ---- onboarding (GDD 7) ----
+/** seenHints key set at the player's first real drag (the 「ドラッグでねらう」 hint shows until then, ever) */
+const DRAG_DONE = 'dragDone';
+/** seenHints keys counting FEVERs the player started by flick / ring tap; the FEVER hint repeats until all 3 are set */
+const FEVER_SELF = ['feverSelf1', 'feverSelf2', 'feverSelf3'];
+const FEVER_HINT_FLICK = 'したに はじく!';
+const FEVER_HINT_TAP = 'ゆきだるまを タップ!';
+const newHintState = (lane: number, ghost: boolean) => ({
+  arrowShown: false, nudgeShown: false, lastLane: lane, laneSince: 0, ghost, x20Arrow: 0,
+  /** steering target when the attempt began (a drag = the target moved away from it) */
+  dragX0: 0,
+  /** FEVER READY / self-start tracking (sim state of the previous frame) */
+  ready: false, readyT: 0, feverCount: 0,
+});
 
 class Game {
   readonly canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -39,14 +55,15 @@ class Game {
   private endAt = -1;
   private endShown = false;
   private stageClock = 0;
-  private hintState = { arrowShown: false, nudgeShown: false, lastLane: -1, laneSince: 0, ghost: true, x20Arrow: 0 };
+  private hintState = newHintState(-1, true);
+  /** B6: stage 1 waits for the player's first touch of the attempt (no sim ticks, no auto-fire); intro + music still run */
+  private holdForTouch = false;
   private flash = [0, 0, 0, 0];
   private jpCount = [0, 1, 2, 3].map(() => ({ v: 0, shown: 0, until: 0, sold: 0 }));
   private fpsAcc = { n: 0, t: 0, fps: 60 };
   private wasPlayingBeforeHide = false;
   private regenHinted = false;
   private labelsCleared = false;
-  private chainW = new Map<string, number>();
 
   constructor(makeRenderer: (c: HTMLCanvasElement) => RendererLike) {
     this.r = makeRenderer(this.canvas);
@@ -64,11 +81,18 @@ class Game {
       laneFlash: (lane) => { this.flash[lane] = performance.now() / 1000 + 0.3; },
       heartPop: () => {},
       edgePulse: (color) => this.r.fx.flash(color === 'red' ? 'rgba(229,53,43,0.35)' : 'rgba(255,201,60,0.3)', 0.4),
-      firstFeverReady: () => this.showHint('flick', 'したに はじく!', 3),
+      // the FEVER teaching hint is driven by updateOnboarding on EVERY READY (until 3 self-started FEVERs), not once
+      firstFeverReady: () => {},
       soldOut: (lane, delay) => { const c = this.jpCount[lane]; const t = performance.now() / 1000 + delay; c.sold = t; c.until = Math.min(c.until, t); },
     });
     this.input.onFever = () => {};
     this.input.onFirstTouch = () => { this.hintState.ghost = false; this.ui.labels.ghostThumb({ mode: 'off' }); };
+    // After a phone call / Siri / Control Centre (or a failed music load) any touch brings the sound back: the
+    // playfield through the input hook, every other screen area (title, select, result, overlays) through a
+    // capture-phase pointerup on #app. unlock() is idempotent and must run synchronously inside the gesture.
+    const gestureUnlock = () => { if (this.audio.status === 'off') this.audio.unlock(); };
+    this.input.onGesture = gestureUnlock;
+    this.appEl.addEventListener('pointerup', gestureUnlock, { capture: true, passive: true });
     this.audio.onStatus((s) => this.onSound(s));
     this.bindLayout();
     this.bindVisibility();
@@ -114,6 +138,21 @@ class Game {
       return { x0: a.x, x1: b.x };
     });
     this.ui.hud.setColumns?.(cols);
+    this.checkOrientation(vw, vh);
+  }
+
+  private landscape = false;
+  /** Portrait-only game (QA C12; the manifest also says "orientation": "portrait"). A touch-first device held
+   *  sideways (width > height) gets the full-window 「たてにしてね」 overlay; a running stage is paused exactly like the
+   *  menu does (sim stops, audio ducked) and is found on the pause screen when the phone is upright again (the
+   *  player taps つづける). Desktop windows (fine pointer) are left alone. */
+  private checkOrientation(vw: number, vh: number): void {
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const land = touch && vw > vh;
+    if (land === this.landscape) return;
+    this.landscape = land;
+    if (land && this.mode === 'play') this.pause();
+    this.ui.screens.rotate?.(land);
   }
 
   // ---------------- visibility / audio ----------------
@@ -152,6 +191,9 @@ class Game {
 
   // ---------------- flow ----------------
   start(): void {
+    // a new deploy's service worker never reloads a stage in progress: only menus / the result screen are safe
+    // (pause and the 'hidden' resume overlay keep the stage, so they are not)
+    setReloadGuard(() => this.mode === 'title' || this.mode === 'select' || this.mode === 'result');
     registerSW();
     const save = store.load();
     this.audio.setMuted(!!save.mute);
@@ -171,6 +213,7 @@ class Game {
 
   showTitle(): void {
     this.mode = 'title';
+    notifySafeScreen();
     this.ui.hud.show(false);
     const save = store.load();
     this.ui.screens.title({
@@ -182,11 +225,8 @@ class Game {
         this.audio.startMusic();
         const anyStars = save.stars.some((x: number) => x > 0);
         if (!anyStars) this.begin(); else this.showSelect();
-        // after begin()/showSelect(): opening a screen clears toasts, so the first-launch line must come last
-        if (!save.audioHintSeen) {
-          this.ui.screens.soundLine?.(3000);
-          store.update((d) => { d.audioHintSeen = true; });
-        }
+        // the first-launch sound line was already shown on the title (GDD 14.5); do not repeat it over the field (R1)
+        if (!save.audioHintSeen) store.update((d) => { d.audioHintSeen = true; });
         // GDD 14.5: if the context still is not running after the tap, say so and keep the "?" icon
         setTimeout(() => { if (this.audio.status === 'off') this.ui.screens.toast('タップで おとを ON'); }, 700);
       },
@@ -195,6 +235,7 @@ class Game {
 
   showSelect(): void {
     this.mode = 'select';
+    notifySafeScreen();
     this.clearOnboarding();
     this.ui.hud.show(false);
     this.ses = null;
@@ -233,7 +274,8 @@ class Game {
       pageH: () => this.H, pageW: () => this.W,
     }, p.startX);
     this.input.enabled = false;
-    this.hintState = { arrowShown: false, nudgeShown: false, lastLane: laneOf(p.startX), laneSince: 0, ghost: o.stageId === 1, x20Arrow: 0 };
+    this.hintState = newHintState(laneOf(p.startX), o.stageId === 1);
+    this.holdForTouch = false;
     this.ui.hud.setTheme?.(o.stageId);
     this.ui.hud.update(this.hudState());
   }
@@ -248,7 +290,16 @@ class Game {
     this.audio.startMusic();
     this.r.fx.intro?.(1.4);
     this.last = performance.now();
-    if (this.opts.stageId === 1) { this.hintState.ghost = true; this.ui.labels.ghostThumb({ mode: 'press-drag', y: 0.88 * this.H }); this.showHint('drag', 'ドラッグでねらう', 99); }
+    this.hintState.dragX0 = this.input.targetX;
+    if (this.opts.stageId === 1) {
+      // B6: every stage-1 attempt waits for the first touch (a player still reading must not lose); the ghost thumb
+      // invites it. B7: the 「ドラッグでねらう」 line only until the first drag ever, in the fort band left of the ghost
+      this.holdForTouch = true;
+      this.hintState.ghost = true;
+      const dragHint = !store.load().seenHints?.[DRAG_DONE];
+      this.ui.labels.ghostThumb({ mode: 'press-drag', fromX: dragHint ? 0.73 * this.W : 0.5 * this.W, y: 0.88 * this.H });
+      if (dragHint) this.showHint('drag', 'ドラッグでねらう', 1e9, undefined, false);
+    }
     if (this.opts.stageId === 2) this.showHint('dig', 'ほって あけよう', 4, 'shovel');
     if (this.opts.stageId === 5) this.audio.sfx('boss_roar');
     const names: Record<number, string> = { 1: 'まきば', 2: 'もりのみち', 3: 'こおりのどうくつ', 4: 'オーロラのよる', 5: 'あかいとりで' };
@@ -270,15 +321,21 @@ class Game {
     });
   }
 
-  /** Compact pause-menu credits: music tracks grouped by author, then sample sources (CC BY needs credit; CC0 credited anyway). */
+  /** Compact pause-menu credits (the screen adds a link to ./credits.html with sources, licence links and changes).
+   *  CC BY items keep title + author + licence (grouped by author, music first as the manifest lists it); CC0
+   *  samples need no attribution and are credited as one 「こうかおん」 line. */
   private creditLines(): { title: string; author: string; licence: string }[] {
     const all = this.audio.credits();
-    const groups = new Map<string, { titles: string[]; licence: string }>();
-    const music = all.filter((c) => /bgm|music/i.test((c as { kind?: string; use?: string }).kind ?? (c as { use?: string }).use ?? '') || /Adventureland|Run Amok/.test(c.title));
-    for (const c of music) { const g = groups.get(c.author) ?? { titles: [], licence: c.licence }; g.titles.push(c.title); groups.set(c.author, g); }
-    const out = [...groups.entries()].map(([author, g]) => ({ title: g.titles.join(' / '), author, licence: g.licence }));
-    const rest = all.filter((c) => !music.includes(c));
-    if (rest.length) out.push({ title: 'こうかおん', author: [...new Set(rest.map((c) => c.author))].join(', '), licence: [...new Set(rest.map((c) => c.licence))].join(' / ') });
+    const byAuthor = new Map<string, { titles: string[]; licence: string }>();
+    for (const c of all.filter((x) => !/^CC0/i.test(x.licence))) {
+      const k = `${c.author}|${c.licence}`;
+      const g = byAuthor.get(k) ?? { titles: [], licence: c.licence };
+      g.titles.push(c.title);
+      byAuthor.set(k, g);
+    }
+    const out = [...byAuthor.entries()].map(([k, g]) => ({ title: g.titles.join(' / '), author: k.slice(0, k.lastIndexOf('|')), licence: g.licence }));
+    const cc0 = all.filter((x) => /^CC0/i.test(x.licence));
+    if (cc0.length) out.push({ title: 'こうかおん', author: [...new Set(cc0.map((c) => c.author))].join(', '), licence: [...new Set(cc0.map((c) => c.licence))].join(' / ') });
     return out;
   }
 
@@ -289,15 +346,42 @@ class Game {
     this.hintTimers = {};
   }
 
-  private showHint(id: string, text: string, secs: number, icon?: string) {
-    const save = store.load();
-    if (save.seenHints && save.seenHints[id] && id !== 'drag') return;
+  /** once = a one-time hint keyed by id in seenHints; once=false = the caller decides (drag: until the first drag ever,
+   *  FEVER: every READY until the player started FEVER 3 times) */
+  private showHint(id: string, text: string, secs: number, icon?: string, once = true) {
+    if (once) {
+      const save = store.load();
+      if (save.seenHints && save.seenHints[id]) return;
+      store.update((d) => { d.seenHints = { ...(d.seenHints || {}), [id]: true }; });
+    }
     this.hintTimers[id] = secs;
     this.hintText[id] = { text, icon };
-    store.update((d) => { d.seenHints = { ...(d.seenHints || {}), [id]: true }; });
+  }
+  private feverSelfCount(): number {
+    const seen = store.load().seenHints || {};
+    return FEVER_SELF.filter((k) => seen[k]).length;
   }
   private hintTimers: Record<string, number> = {};
   private hintText: Record<string, { text: string; icon?: string }> = {};
+  private hintW = new Map<string, number>();
+  /** laid-out width of a hint bubble (measured once per text from the DOM; `guess` until it has been laid out) */
+  /** R1: hint bubbles take a free slot on the label board (never over gate/jackpot plates, pills or pops).
+   *  The bubble hangs ~52 px above its anchor (40 px box). Hidden when no slot is free. */
+  private placeHint(k: string, x: number, anchorY: number, text: string, icon: string | undefined, w: number): void {
+    const L = this.ui.labels, h = 40;
+    const q = L.board.place(x, anchorY - 26, w, h, { y0: 0.2 * this.H, y1: this.H - h / 2, pad: 4, xs: [x, x + w * 0.6, x - w * 0.6] }, 1);
+    if (!q) { L.hint(k, { x: 0, y: 0, visible: false }); return; }
+    L.hint(k, { x: Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, q.x)), y: q.y + 26, text, icon, visible: true });
+  }
+
+  private hintWidth(id: string, text: string, guess: number): number {
+    const key = id + '|' + text;
+    const w = this.hintW.get(key);
+    if (w) return w;
+    const el = document.querySelector(`[data-hint="${id}"] .gr-hint-in`) as HTMLElement | null;
+    if (el && el.textContent === text && el.offsetWidth > 0) { this.hintW.set(key, el.offsetWidth); return el.offsetWidth; }
+    return guess;
+  }
 
   // ---------------- main loop ----------------
   private frame(tNow: number): void {
@@ -313,7 +397,9 @@ class Game {
     this.director.update(playing || this.mode === 'result' ? dt : 0);
     if (playing && ses) {
       const scale = this.director.timeScale();
-      this.acc += dt * scale;
+      // B6 guard: the held stage-1 sim starts on the first touch of the attempt (ticks resume from t = 0)
+      if (this.holdForTouch && this.input.touchedOnce) { this.holdForTouch = false; this.acc = 0; }
+      if (!this.holdForTouch) this.acc += dt * scale;
       let ticks = 0;
       while (this.acc >= DT && ticks < 8) {
         this.acc -= DT; ticks++;
@@ -356,8 +442,27 @@ class Game {
 
   private updateOnboarding(dt: number): void {
     const ses = this.ses!;
+    const s = ses.s, hs = this.hintState;
+    // first drag ever: the steering target moved away from where the attempt began -> never show the drag line again
+    if (this.hintTimers.drag != null && this.hintTimers.drag > 0.6 && Math.abs(this.input.targetX - hs.dragX0) > 0.4) {
+      this.hintTimers.drag = Math.min(this.hintTimers.drag, 0.6);
+      if (!store.load().seenHints?.[DRAG_DONE]) store.update((d) => { d.seenHints = { ...(d.seenHints || {}), [DRAG_DONE]: true }; });
+    }
+    // FEVER teaching (A4): on every READY until the player has started FEVER by flick / ring tap 3 times (saved).
+    // A FEVER that starts before the 8 s auto-fire was the player's own.
+    const ready = !s.fever.active && s.meter >= s.meterCap;
+    if (s.fever.count > hs.feverCount) {
+      if (hs.readyT < K.FEVER_AUTO - 0.3) {
+        const n = this.feverSelfCount();
+        if (n < FEVER_SELF.length) store.update((d) => { d.seenHints = { ...(d.seenHints || {}), [FEVER_SELF[n]]: true }; });
+      }
+      if (this.hintTimers.flick != null) this.hintTimers.flick = 0;
+    } else if (ready && !hs.ready && this.feverSelfCount() < FEVER_SELF.length) {
+      this.showHint('flick', FEVER_HINT_FLICK, K.FEVER_AUTO + 1, 'down', false);
+    }
+    if (!ready && this.hintTimers.flick != null) this.hintTimers.flick = 0;
+    hs.ready = ready; hs.readyT = ready ? s.readyT : 0; hs.feverCount = s.fever.count;
     for (const k of Object.keys(this.hintTimers)) {
-      if (k === 'drag') { if (this.input.touchedOnce && ses.s.t > 1.5) this.hintTimers[k] = Math.min(this.hintTimers[k], 0.6); }
       this.hintTimers[k] -= dt;
       if (this.hintTimers[k] <= 0) { delete this.hintTimers[k]; this.ui.labels.hint(k, { x: 0, y: 0, visible: false }); }
     }
@@ -380,42 +485,151 @@ class Game {
     }
   }
 
+  // ---------------- world labels: one reserved slot per label (QA C10) ----------------
+  // The numeral plates (gate row + jackpot) are projected from the renderer each frame and reserved on the slot
+  // board first; then wall HP, lane counts, the jackpot counter and the chain label take the free spot nearest to
+  // where they want to be. Pops (spawned by the director) are placed against the same board; banners use the band
+  // between the lane clock and the first plate. No DOM reads: label sizes come from the labels' size cache.
+
+  /** Screen rect of a numeral plate centred at (x, y, simZ), w x h u, leaning back like render/models/gate.ts
+   *  (PLATE_TILT -0.62 rad, quad 0.08 u in front of its slab; display z = -0.7 x sim z). */
+  private plateRect(x: number, y: number, z: number, w: number, h: number): [number, number, number, number] {
+    const c = 0.81388, s = -0.58104; // cos / sin of PLATE_TILT
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let k = 0; k < 4; k++) {
+      const lx = (k & 2 ? 0.5 : -0.5) * w, ly = (k & 1 ? 0.5 : -0.5) * h;
+      const p = this.r.project(x + lx, y + ly * c - 0.08 * s, z - (ly * s + 0.08 * c) / 0.7);
+      if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y;
+    }
+    return [x0, y0, x1, y1];
+  }
+
+  /** gate-row plate rects (4) + the jackpot plate with its charge coins (or null), in CSS px */
+  plateRects(): { gates: [number, number, number, number][]; jp: [number, number, number, number] | null; jpLane: number } {
+    const p = STAGES[this.opts.stageId as 1];
+    const v = this.ses?.view;
+    const gates = [0, 1, 2, 3].map((i) => {
+      const lc = laneCentre(i);
+      // punch scale (x1.14 for 90 ms) is covered by a 4 % margin + the board padding
+      if (p.gateType === 'moving') return this.plateRect(lc, 0.6, K.GATE_Z - 1.0 / 0.7, 2.18 * 1.04, 0.92 * 1.04); // rail sign
+      if (p.gateType === 'split') return this.plateRect(lc + 0.03, 1.8, K.GATE_Z - 0.12 / 0.7, 2.9 * 1.04, 1.16 * 1.04); // good plate + ÷2 board
+      return this.plateRect(v ? v.lanes[i].gateX : lc, 1.8, K.GATE_Z - 0.12 / 0.7, 2.78 * 1.04, 1.16 * 1.04);
+    });
+    let jp: [number, number, number, number] | null = null;
+    const jpLane = p.jp ? p.jp.lane : -1;
+    if (p.jp) {
+      const lc = laneCentre(p.jp.lane), z = p.jp.z;
+      const a = this.plateRect(lc, 1.34, z - 0.16 / 0.7, 2.95 * 1.06, 1.24 * 1.06);
+      // charge coins: rows of <= 10 above the arch (render/models/gate.ts layoutCoins)
+      const n = Math.max(1, p.jp.ch), per = Math.min(n, 10), rows = Math.ceil(n / per), sp = n > 10 ? 0.3 : 0.48;
+      const b = this.plateRect(lc, 2.62 + (rows - 1) * 0.17, z + 0.05 / 0.7, (per - 1) * sp + 0.5, (rows - 1) * 0.34 + 0.5);
+      jp = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+    }
+    return { gates, jp, jpLane };
+  }
+
+  private labPrev = new Map<string, { x: number; y: number }>();
+  private labSes: Session | null = null;
+
   private updateLabels(): void {
     const ses = this.ses!, v = ses.view, L = this.ui.labels, now = performance.now() / 1000;
+    const B = L.board, W = this.W, H = this.H;
+    if (this.labSes !== ses) { this.labSes = ses; this.labPrev.clear(); }
+    const prev = this.labPrev;
+    const keep = (k: string, q: { x: number; y: number } | null): void => { if (q) prev.set(k, q); else prev.delete(k); };
+    // bands: below the lane clock + cannon marker (HUD 3.5: clock centred at 14 %, 22 px, marker hangs 8 px below)
+    // and above the thumb band (GDD 3.4: bottom 25 % is the thumb's)
+    const top = this.safeTop + 0.14 * H + 21, bottom = 0.76 * H;
+    const plates = this.plateRects();
+    let platesTop = 1e9, gateBottom = -1e9, gateTop = 1e9;
+    B.reset();
+    for (const g of plates.gates) {
+      B.add(g[0], g[1], g[2], g[3], 0);
+      platesTop = Math.min(platesTop, g[1]); gateTop = Math.min(gateTop, g[1]); gateBottom = Math.max(gateBottom, g[3]);
+    }
+    const jr = plates.jp;
+    if (jr) { B.add(jr[0], jr[1], jr[2], jr[3], 0); platesTop = Math.min(platesTop, jr[1]); }
+    // the cannon (and its hat) is not a label slot either
+    const cx = v.cannonX;
+    const ca = this.r.project(cx - 0.95, 0.8, 0), cb = this.r.project(cx + 0.95, 0.8, 0);
+    const cTop = this.r.project(cx, 2.1, 0).y, cBase = this.r.project(cx, 0, -0.7).y;
+    B.add(ca.x, cTop, cb.x, cBase, 0);
+    L.frame({ top, bottom, bannerTop: top + 2, bannerBottom: platesTop - 4 });
+    const band = (hh: number, y0 = top, y1 = bottom): { y0: number; y1: number } => ({ y0: y0 + hh / 2, y1: Math.max(y0 + hh / 2, y1 - hh / 2) });
+
+    // 1) wall HP: one pill per lane (the wall being dug; double walls show the next one after the first breaks),
+    //    on the wall's face, slid below the jackpot plate when they would touch
     for (let i = 0; i < 4; i++) {
       const lv = v.lanes[i];
-      const fz = this.r.drawnFront(i);
-      // the pill sits on the floor just IN FRONT of the front rank (never over the army, never under the lane clock)
-      // ...except when that would cover a jackpot plate (front 0-3.5 u above it): then it rides above the front rank
-      const fzc = Math.min(fz, K.RIM);
-      const overJp = !!lv.jp && fzc - lv.jp.z > -0.6 && fzc - lv.jp.z < 3.5;
-      let py: number, px: number;
-      if (overJp) { const q = this.r.project(laneCentre(i), 2.4, fzc + 0.5); px = q.x; py = q.y - 14; }
-      else { const q = this.r.project(laneCentre(i), 0, fzc - 0.35); px = q.x; py = q.y + 17; }
-      L.lanePill(i, { x: px, y: py, value: Math.ceil(lv.m), visible: !lv.cleared, flash: now < this.flash[i], regen: lv.regen });
-      // walls
-      lv.walls.forEach((w, wi) => {
-        const q = this.r.project(laneCentre(i), 1.9, w.z);
-        L.wall(i * 2 + wi, { x: q.x, y: q.y, hp: Math.ceil(w.hp), hp0: w.hp0, visible: w.hp > 0 && !lv.cleared, overrun: w.hp > 0 && !w.live });
-      });
-      // jackpot counter
-      const c = this.jpCount[i];
-      if (lv.jp) {
-        const q = this.r.project(laneCentre(i), 3.0, lv.jp.z);
-        if (c.v > c.shown) c.shown = Math.min(c.v, c.shown + Math.max(1, c.v / 0.6 / 60) * 1);
-        const soldShown = c.sold > 0 && now >= c.sold && now < c.sold + 1.6;
-        L.jackpot(i, { x: q.x, y: q.y, text: now < c.until ? `+${Math.round(c.shown)}` : 'SOLD OUT', visible: now < c.until || soldShown });
+      let pick = -1;
+      for (let wi = 0; wi < lv.walls.length; wi++) { const w = lv.walls[wi]; if (w.hp > 0 && w.live) { pick = wi; break; } }
+      if (pick < 0) for (let wi = 0; wi < lv.walls.length; wi++) if (lv.walls[wi].hp > 0) { pick = wi; break; }
+      for (let wi = 0; wi < lv.walls.length; wi++) {
+        const w = lv.walls[wi], key = `w${i}${wi}`;
+        if (wi !== pick || lv.cleared) { L.wall(i * 2 + wi, { x: 0, y: 0, hp: w.hp, hp0: w.hp0, visible: false }); keep(key, null); continue; }
+        const hp = Math.ceil(w.hp);
+        const sz = L.measure('wall', formatNum(hp));
+        const q = this.r.project(laneCentre(i), 0.55, w.z);
+        const at = B.place(q.x, q.y, sz.w, sz.h, { ...band(sz.h), prev: prev.get(key), pad: 3 }) ?? { x: q.x, y: q.y };
+        keep(key, at);
+        L.wall(i * 2 + wi, { x: at.x, y: at.y, hp, hp0: w.hp0, visible: true, overrun: !w.live });
       }
-      // chain label on the fed lane (above the gate row)
-      const fed = i === v.activeLane && v.firing && !lv.cleared && lv.f > K.GATE_Z;
-      const g = this.r.project(lv.gateX, 2.6, K.GATE_Z + 0.9);
-      const rate = Math.round(ses.s.fr * (v.fever ? 1.5 : 1) * lv.N);
-      const ctext = v.fever ? `FEVER +${rate}/s` : `+${rate}/s`;
-      // keep the label fully on screen in the outer lanes (width measured once per distinct text)
-      const half = (this.chainW.get(ctext) ?? 10 + ctext.length * 8) / 2 + 4;
-      L.chain(i, { x: Math.max(half, Math.min(this.W - half, g.x)), y: g.y, text: ctext, visible: fed, hot: v.fever });
-      if (fed && !this.chainW.has(ctext)) { const el = document.querySelector(`[data-chain="${i}"] .gr-chain-in`) as HTMLElement | null; if (el && el.textContent === ctext) this.chainW.set(ctext, el.getBoundingClientRect().width); }
     }
+
+    // 2) lane counts, nearest front first: on the floor just in front of the front rank; when that spot is a plate
+    //    (or another label) the pill slides above the front rank / past the plate and stays on that side
+    const order = [0, 1, 2, 3].sort((a, b) => this.r.drawnFront(a) - this.r.drawnFront(b));
+    for (const i of order) {
+      const lv = v.lanes[i], key = `p${i}`;
+      if (lv.cleared) { L.lanePill(i, { x: 0, y: 0, value: 0, visible: false }); keep(key, null); continue; }
+      const fzc = Math.min(this.r.drawnFront(i), K.RIM);
+      const value = Math.ceil(lv.m);
+      const sz = L.measure('pill', formatNum(value));
+      const q = this.r.project(laneCentre(i), 0, fzc - 0.35);
+      const at = B.place(q.x, q.y + 17, sz.w, sz.h, { ...band(sz.h), prev: prev.get(key), pad: lv.regen ? 6 : 4 })
+        ?? { x: q.x, y: q.y + 17 };
+      keep(key, at);
+      L.lanePill(i, { x: at.x, y: at.y, value, visible: true, flash: now < this.flash[i], regen: lv.regen });
+    }
+
+    // 3) jackpot counter (0 -> total) and then a small SOLD OUT stamp, just below the jackpot plate
+    for (let i = 0; i < 4; i++) {
+      const lv = v.lanes[i];
+      if (!lv.jp) continue;
+      const c = this.jpCount[i], key = `j${i}`;
+      const counting = now < c.until;
+      const sold = !counting && c.sold > 0 && now >= c.sold && now < c.sold + 1.6;
+      if (!counting && !sold) { L.jackpot(i, { x: 0, y: 0, text: '', visible: false }); keep(key, null); continue; }
+      const text = sold ? 'SOLD OUT' : `+${Math.max(0, Math.round(c.v))}`;
+      const sz = L.measure(sold ? 'sold' : 'jp', text);
+      const lc = this.r.project(laneCentre(i), 0, lv.jp.z);
+      const lw = Math.abs(this.r.project(laneCentre(i) + 3, 0, lv.jp.z).x - lc.x);
+      const y = (jr && i === plates.jpLane ? jr[3] : lc.y) + sz.h / 2 + 4;
+      const at = B.place(lc.x, y, sz.w, sz.h, { ...band(sz.h, top, gateTop), xs: [lc.x, lc.x + 0.8 * lw, lc.x - 0.8 * lw], prev: prev.get(key), pad: 4, maxShift: 140 });
+      keep(key, at);
+      L.jackpot(i, { x: at ? at.x : 0, y: at ? at.y : 0, text, visible: !!at, sold });
+    }
+
+    // 4) chain label of the fed lane: beside the stream (next to the cannon, between the gate row and the cannon),
+    //    never on the gate row
+    for (let i = 0; i < 4; i++) {
+      const lv = v.lanes[i], key = `c${i}`;
+      const fed = i === v.activeLane && v.firing && !lv.cleared && lv.f > K.GATE_Z;
+      if (!fed) { L.chain(i, { x: 0, y: 0, text: '', visible: false }); keep(key, null); continue; }
+      const rate = Math.round(ses.s.fr * (v.fever ? 1.5 : 1) * lv.N);
+      const text = v.fever ? `FEVER +${rate}/s` : `+${rate}/s`;
+      const sz = L.measure(v.fever ? 'chainHot' : 'chain', text);
+      const cxp = (ca.x + cb.x) / 2, side = (cb.x - ca.x) / 2 + sz.w / 2 + 6;
+      const clampX = (x: number): number => Math.max(sz.w / 2 + 4, Math.min(W - sz.w / 2 - 4, x));
+      const toward = cxp < W / 2 ? 1 : -1; // prefer the side toward the screen centre (more room)
+      const xs = [clampX(cxp + toward * side), clampX(cxp - toward * side)];
+      const y = (gateBottom + cTop) / 2;
+      const at = B.place(xs[0], y, sz.w, sz.h, { ...band(sz.h, gateBottom + 2, Math.min(bottom, cBase + 24)), xs, prev: prev.get(key), pad: 4 });
+      keep(key, at);
+      L.chain(i, { x: at ? at.x : 0, y: at ? at.y : 0, text, visible: !!at, hot: v.fever });
+    }
+    // pops: cut the ones a label moved onto, reserve the rest for the next pops; banners follow the band
+    L.endFrame();
     // onboarding x20 arrow (stage 1, L3 jackpot)
     if (this.opts.stageId === 1) {
       const jp = v.lanes[2].jp;
@@ -425,13 +639,28 @@ class Game {
         L.hint('x20', { x: q.x, y: q.y, icon: 'arrow', visible: true });
       } else L.hint('x20', { x: 0, y: 0, visible: false });
     }
+    // B7 / A4: the drag and FEVER lines live in the fort band (top of the parapet .. page bottom), never on the cannon,
+    // the gate plates or the field. A hint bubble hangs 52 px above its anchor (40 px box + 12 px tail gap); the anchor
+    // is clamped to the page bottom (the band moves with the 1.4 s intro camera).
+    const fortTop = this.r.project(v.cannonX, 1.0, ARENA.FORT_Z).y;
     for (const k of Object.keys(this.hintTimers)) {
       const h = this.hintText[k];
       if (!h) continue;
-      if (k === 'drag') L.hint(k, { x: this.W / 2, y: 0.8 * this.H, text: h.text, visible: true });
-      else if (k === 'flick') { const q = this.r.project(v.cannonX, 2.4, 0); L.hint(k, { x: q.x, y: q.y - 18, text: h.text, icon: 'down', visible: true }); }
-      else if (k === 'dig') { const q = this.r.project(laneCentre(2), 3.2, 7.6); L.hint(k, { x: q.x, y: q.y, text: h.text, icon: h.icon, visible: true }); }
-      else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); L.hint(k, { x: q.x, y: q.y + 44, text: h.text, icon: 'regen', visible: true }); }
+      if (k === 'drag') {
+        // left half of the band, level with the ghost thumb (0.88 H) that runs on the right half (begin())
+        const w = this.hintWidth(k, h.text, 165);
+        const y = Math.min(this.H, Math.max(fortTop + 60, 0.88 * this.H + 32));
+        L.hint(k, { x: Math.max(w / 2 + 6, Math.min(0.27 * this.W, this.W / 2 - w / 2)), y, text: h.text, icon: 'none', visible: true });
+      } else if (k === 'flick') {
+        // both FEVER inputs, alternating every 1.6 s, right under the snowman (clamped on screen)
+        const tap = Math.floor(now / 1.6) % 2 === 1;
+        const text = tap ? FEVER_HINT_TAP : FEVER_HINT_FLICK;
+        const w = this.hintWidth(k, text, tap ? 250 : 190);
+        const cx = this.r.project(v.cannonX, 0, 0).x;
+        this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, cx)), Math.min(this.H, fortTop + 62), text, tap ? 'hand' : 'down', w);
+      }
+      else if (k === 'dig') { const q = this.r.project(laneCentre(2), 3.2, 7.6); this.placeHint(k, q.x, q.y, h.text, h.icon, this.hintWidth(k, h.text, 170)); }
+      else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, 'regen', this.hintWidth(k, h.text, 150)); }
       else L.hint(k, { x: this.W / 2, y: 0.5 * this.H, text: h.text, visible: true });
     }
   }
@@ -486,13 +715,19 @@ class Game {
       });
     } else {
       const br = res.breached;
-      const reason = res.reason === 'timeout' ? 'じかんぎれ' : br.length === 1 ? `${LANE_NAMES[br[0]]} が とっぱされた` : br.length > 1 && br.length < 4 ? `${br.map((b) => LANE_NAMES[b]).join('・')} が とっぱされた` : 'ぜんぶ ふせげなかった';
+      // lanes by the numbers on the lane clock (QA C11): 「2ばんと 4ばんが とっぱされた」 / 「ぜんぶ とっぱされた」 / 「じかんぎれ」
+      const reason = loseReasonText(br, res.reason === 'timeout');
       this.ui.screens.lose({
         stageId: id, reason, leftPct: Math.max(1, Math.round(res.leftPct)), near: res.leftPct < 15, breached: br,
         onRetry: () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.prepare(this.opts); this.begin(); },
         onSelect: () => { this.audio.unlock(); this.showSelect(); },
       });
     }
+    // the director stopped the music for the win/lose sting: bring it back softly under the result screen, so the
+    // result, stage select and the next stage keep one continuous track (startMusic is a no-op while playing)
+    this.audio.startMusic(1.5);
+    // a pending app update may reload here once the player has seen the result (progress is already saved)
+    notifySafeScreen(3500);
   }
 
   // ---------------- debug hook (tests, iOS inspector) ----------------

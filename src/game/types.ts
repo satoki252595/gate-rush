@@ -15,7 +15,7 @@ export interface BodiesView { n: number; id: Uint32Array; x: Float32Array; z: Fl
 
 export interface RenderView {
   t: number; stageId: number; cannonX: number; firing: boolean; touch: boolean; face: Face;
-  meter: number; meterCap: number; ready: boolean; fever: boolean; feverT: number;
+  meter: number; meterCap: number; ready: boolean; fever: boolean; feverT: number; /** FEVER length of this run (7 s, Frost Heart 11 s) */ feverDur: number;
   activeLane: number;
   bodies: BodiesView;
   lanes: LaneView[];
@@ -46,7 +46,7 @@ export interface AudioLike {
   readonly status: SoundStatus;
   onStatus(cb: (s: SoundStatus) => void): void;
   setMuted(m: boolean): void;
-  startMusic(): void; stopMusic(fadeS?: number): void;
+  startMusic(fadeInS?: number): void; stopMusic(fadeS?: number): void;
   update(dt: number, s: { fever: boolean; danger: boolean }): void;
   sfx(name: string, o?: { n?: number; tier?: number; frac?: number; pitch?: number; star?: 1 | 2 | 3 }): void;
   duck(seconds?: number): void; lowpassDip(seconds?: number): void;

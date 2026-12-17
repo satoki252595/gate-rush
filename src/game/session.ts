@@ -23,7 +23,7 @@ export class Session {
     this.prevCannon = this.s.cannon.x;
     this.view = {
       t: 0, stageId, cannonX: this.s.cannon.x, firing: false, touch: false, face: 'normal',
-      meter: 0, meterCap: this.s.meterCap, ready: false, fever: false, feverT: 0, activeLane: laneOf(this.s.cannon.x),
+      meter: 0, meterCap: this.s.meterCap, ready: false, fever: false, feverT: 0, feverDur: (this.s as { feverDur?: number }).feverDur ?? 7, activeLane: laneOf(this.s.cannon.x),
       bodies: { n: 0, id: new Uint32Array(CAP), x: new Float32Array(CAP), z: new Float32Array(CAP), w: new Uint16Array(CAP), fev: new Uint8Array(CAP) },
       lanes: this.s.lanes.map(() => ({} as LaneView)),
       surge: false, rage: 0, timeScale: 1, over: null, playing: true,

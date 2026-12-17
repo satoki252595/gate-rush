@@ -1,7 +1,7 @@
 # GATE RUSH: SNOW LINE (ゆきのとりで) - FINAL GDD v4
 
 Status: authoritative. Supersedes synthesized v3. Where this document and any earlier text disagree, this document wins.
-Reference implementation of the simulation: `/Users/satoki252595/Library/Caches/gamebot-ios-web-qa/design/gate-rush-v2/sim/` (`sim.js`, `stages.js`, `bots.js`, `ci.js`). Copy `sim.js` and `stages.js` into the game unchanged as its logic module. Section 5 states every rule as arithmetic so the code can be checked against this text, and the numbers in section 5.9 are identical to `stages.js`.
+Reference implementation of the simulation: the design-phase reference sim (`sim.js`, `stages.js`, `bots.js`, `ci.js`), now kept in this repository under `src/sim/`. Copy `sim.js` and `stages.js` into the game unchanged as its logic module. Section 5 states every rule as arithmetic so the code can be checked against this text, and the numbers in section 5.9 are identical to `stages.js`.
 
 How to read the "proven / unproven" labels used below:
 - PROVEN = played by the bots in the reference sim; 59 of 59 CI checks pass on these numbers.
@@ -24,7 +24,7 @@ How to read the "proven / unproven" labels used below:
 ---------------------------------------------------------------
 ## 1. Overview and pillars
 
-You are a cute snow-fort cannon at the bottom of the screen. A red horde stands in four lanes (L1..L4) at the top. Each lane is its own mass with its own front line marching down at your fort. Hold a thumb down and the cannon fires 8 blue soldiers per second straight up the lane you steer into. A gate in that lane turns each soldier into x3..x6 soldiers (that many literal bodies). Soldiers that reach the red front kill 1 red unit per unit of weight AND shove that lane's front back up the field. You can be in one lane at a time, so the other three fronts keep marching. Jackpot gates (x20 / x99 / x999) sit behind snow walls: dig the wall (soldiers shot at a wall dig it and hit nothing else), then the jackpot swallows soldiers and the lane front is slammed back. The decisions: which lane is about to breach, when to leave a lane, when to dig, when to cash a jackpot, when to FEVER. Idle, sweeping, holding one lane, or always doing one thing all lose on a hard clock (section 9).
+You are a cute snow-fort cannon at the bottom of the screen. A red horde stands in four lanes (L1..L4 in design docs; the player sees them numbered 1-4) at the top. Each lane is its own mass with its own front line marching down at your fort. Hold a thumb down and the cannon fires 8 blue soldiers per second straight up the lane you steer into. A gate in that lane turns each soldier into x3..x6 soldiers (that many literal bodies). Soldiers that reach the red front kill 1 red unit per unit of weight AND shove that lane's front back up the field. You can be in one lane at a time, so the other three fronts keep marching. Jackpot gates (x20 / x99 / x999) sit behind snow walls: dig the wall (soldiers shot at a wall dig it and hit nothing else), then the jackpot swallows soldiers and the lane front is slammed back. The decisions: which lane is about to breach, when to leave a lane, when to dig, when to cash a jackpot, when to FEVER. Idle, sweeping, holding one lane, or always doing one thing all lose on a hard clock (section 9).
 
 Pillars:
 1. The player is the cause. No auto-fire except the first 1.5 s of stage 1.
@@ -39,15 +39,15 @@ Platform: iPhone Safari, portrait, minimum visible page 375x549 (iPhone SE class
 
 Loop (every 4-8 s): read the lane clock -> choose a lane -> stream soldiers through its gate -> watch its front shove back and its red number fall -> another lane clock turns amber -> switch. Medium loop (30-80 s): dig a wall, cash a jackpot, fill the FEVER meter, answer the SURGE horn. Meta loop: stars, Snowpack pick, hats, Daily.
 
-Second by second (stage 1, from the tap on the title):
-- t=0.00 title tap: audio unlock (13.4), BGM starts, title fades 0.25 s over the already-rendered stage. Cannon stands on L2 centre.
-- t=0.033 (tick 1): first soldier leaves the muzzle (stage 1 auto-fire window 0-1.5 s).
+Second by second (stage 1; sim time t starts at the player's first touch):
+- title tap: audio unlock (13.4), BGM starts, title fades 0.25 s over the already-rendered stage, 1.4 s intro camera. Cannon stands on L2 centre. v2 r1: stage 1 then HOLDS (no sim ticks, no auto-fire, every stage-1 attempt) until the first touch; the ghost thumb invites it. A player who reads first no longer loses at 32 s.
+- t=0.033 (tick 1 = first touch): first soldier leaves the muzzle (stage 1 auto-fire window 0-1.5 s after that touch).
 - t=0.27 (8 ticks later): the soldier reaches the gate row z=3.8 on L2 (x6 gate): 1 becomes 6 bodies, chime. This is before 1.0 s. No text.
-- t=0-1.5: ghost thumb (press and drag) on the bottom band with one line "ドラッグでねらう". It keeps pulsing until the first real touch.
-- t=1.5: auto-fire ends. The player touches: first flood (a ribbon of 48 bodies/s on the x6 lane) reaches the red slab within about 1.5 s; red ranks pop, the lane number falls. The front is still near the RIM (it starts at 16.5), so the early shove is small; the readable feedback in the first seconds is ranks vanishing and the number falling, not the front moving (see 7, 12.4).
+- before the first touch: ghost thumb (press and drag) on the right half of the fort band; the line "ドラッグでねらう" sits in the fort band left of it (never on the cannon) and stays until the player's first drag EVER (`seenHints.dragDone`). The ghost thumb fades on the first touch.
+- t=1.5: auto-fire ends; fire continues while the finger is down: first flood (a ribbon of 48 bodies/s on the x6 lane) reaches the red slab within about 1.5 s; red ranks pop, the lane number falls. The front is still near the RIM (it starts at 16.5), so the early shove is small; the readable feedback in the first seconds is ranks vanishing and the number falling, not the front moving (see 7, 12.4).
 - t=4-8: lane clock bar and strips readable; L3 open gold x20 glows with a bouncing arrow once.
 - t=10-16: first amber lane clocks. Unattended from the RIM, stage 1 (vr 0.42) takes (16.5-6)/0.42 + 4/0.84 = 29.8 s to breach, so every unattended lane turns amber (tb < 14 s) at about 16 s and red (tb < 7 s) at about 23 s. If the player has stayed in one lane over 10 s, an animated ghost thumb drags to the amber lane (no toast).
-- t~20: FEVER ring fills: ring pulse and a down-arrow glyph on the ring ("したに はじく!" once).
+- t~20: FEVER ring fills: ring pulse; a hint in the fort band right under the snowman alternates "したに はじく!" and "ゆきだるまを タップ!" (both FEVER inputs) while READY. It repeats on every READY until the player has started FEVER themselves 3 times (`seenHints.feverSelf1..3`).
 - t=30 SURGE horn (all fronts x1.8 for 5 s). t=45-55 last lane dies: slow-mo last pop, confetti, result. Par 52 s.
 
 ---------------------------------------------------------------
@@ -96,12 +96,12 @@ CI render test (not just the formula): load the real scene in a headless browser
 
 ### 3.3 Steering (relative drag, one thumb, no second finger, no double tap)
 - Drag anywhere on the page except the menu/sound buttons, and ignore for STEERING any touch that starts within 16 px of the screen's left or right edge (it can only fire). This avoids the iOS back-swipe.
-- `targetX += dx_px / travelPerU`, with `travelPerU = max(1.25 x pxPerU_at_cannon_row, 31)`. The cannon moves 0.8x the finger: one lane (3 u) = `3 x travelPerU`, a stage 3 good half (1.3 u) = `1.3 x travelPerU`.
-- Finger travel table (px): 375x549: 33.5 px/u => lane 100 px, good half 1.3 u = 44 px (>= 40 px rule met), full L1-L4 centre span (9 u) = 301 px. 402x714: 36 px/u => lane 108 px, half 47 px. 430x932: 38.6 px/u => lane 116 px, half 50 px. 480 column: 42.9 px/u => lane 129 px, half 56 px.
-- Dead zone 3 px at touch-down. Cannon follows with 60 ms smoothing (a = 1 - exp(-dt/0.06)), max 22 u/s, clamp [-5.6, +5.6]. With no finger down the cannon cannot be steered (the sim locks the target when `touch` is false).
-- Lane assist (input-side only; the sim sees a plain target x): while the finger is down and its speed has been under 1 u/s (in sim units) for 120 ms, the target eases to the lane centre if within 0.6 u. Stage 3: eases to the centre of the nearest GOOD half instead (lane centre +-0.65 per the zig-zag table). Stage 4: assist is OFF (the moving gate is a tracking test; the ghost and the reticle show where to be). No snap on lift.
+- `targetX += dx_px / travelPerU` for EVERY pointer sample (coalesced events included, the pointerup position applied as a final move), from the first pixel: 1:1 tracking at every speed (release R1). `travelPerU = clamp(max(1.25 x pxPerU_at_cannon_row, 31), 22, 0.6 x W / 9)` so lane-1-centre to lane-4-centre takes at most 60% of the page width (R1 reach fix; the old rule needed 81% on a 440 px page).
+- Finger travel (px, R1): 375 wide: 25.0 px/u => lane 75 px, stage-3 good half 32.5 px, lane 1 to 4 = 225 px; 402: 26.8 px/u => lane 80, half 34.8, span 241; 440: 29.3 px/u => lane 88, half 38.1, span 264. (The old >= 40 px good-half rule is traded for one-hand reach.)
+- No steering dead zone (the 3 px threshold only classifies taps / the FEVER ring tap). Cannon follows with 60 ms smoothing (a = 1 - exp(-dt/0.06)), max 22 u/s, clamp [-5.6, +5.6]. With no finger down the cannon cannot be steered (the sim locks the target when `touch` is false).
+- Lane assist (input-side only; the sim sees a plain target x): acts only after the touch has moved, the finger has RESTED (no pointermove with |dx| >= 0.25 px for 150 ms; the window stretches up to 1 s while the finger creeps under 50 px/s so a very slow drag is never mistaken for rest), and only toward the direction of the last ~100 ms of finger motion: then the target eases to the lane centre if within 0.6 u. Stage 3: eases to the centre of the nearest GOOD half instead. Stage 4: assist is OFF. Never on a fresh touch that has not moved; no snap on lift.
 - Fire: while a finger is down plus a 6-tick (0.2 s) grace after lift. Rate 8 bodies/s. The first body spawns on the touch tick only if the previous grace has expired (stops tap-spam gaining shots). Stage 1 only: free auto-fire for the first 1.5 s.
-- FEVER trigger, two ways, both allowed: (1) flick the same thumb DOWN: vertical travel >= 48 px within 250 ms, |dy| > 2|dx|, only evaluated while the finger is above 80% of page height (so the flick cannot run off the screen). (2) When READY, a 64x64 px ring-button around the cannon appears; a fresh touch that starts within 44 px of the cannon and lifts within 250 ms with < 10 px travel fires FEVER instead of steering. (3) If READY is unused for 8 s it fires automatically (sim rule). Firing and steering are not interrupted by (1).
+- FEVER trigger, two ways, both allowed: (1) flick the same thumb DOWN: vertical travel >= 48 px within 250 ms, |dy| > 2|dx|, from anywhere on the page (R1: the old 80 %-height rule excluded the thumb's resting zone). (2) When READY, a 64x64 px ring-button around the cannon appears; a fresh touch that starts within 44 px of the cannon and lifts within 250 ms with < 10 px travel fires FEVER instead of steering. (3) If READY is unused for 8 s it fires automatically (sim rule). Firing and steering are not interrupted by (1).
 - Page hardening (checklist 24): `touch-action:none`, `overscroll-behavior:none`, `position:fixed` body, `user-select:none`, `-webkit-touch-callout:none`, `-webkit-user-select:none`, `-webkit-tap-highlight-color:transparent`, `gesturestart/gesturechange/gestureend` preventDefault, `contextmenu` preventDefault, Pointer Events, `pointercancel` ends the touch, extra touches ignored, `visibilitychange` pauses the sim and shows "tap to resume" (the tap also resumes audio).
 - Buttons: menu 48x48 top-right, sound 48x48 immediately left of it, both 16 px from the edge/safe area. Result buttons >= 56 px high and fully above the bottom 20% of the page.
 
@@ -109,13 +109,13 @@ CI render test (not just the formula): load the real scene in a headless browser
 Steering is relative, so the thumb can rest anywhere. The design puts it in the bottom band (bottom 25% of the page = fort wall, lane flags, decoration, no information). The ghost thumb in onboarding is drawn there (y = 88%). A 70 px circle centred at 88% of page height must not cover: the cannon (69-74%), the lane-clock bar, any reticle, any lane number or chain label. This is asserted in the screenshot test with the occlusion overlay.
 Rules that follow:
 - The lane clock is the screen-space bar at y 11-17% (5th HUD item, 3.5); the in-world danger strips are decoration/reinforcement only.
-- Floor chain labels (live multiplier, e.g. "x4", "FEVER x9") and the aim-reticle readout sit above the gate row (display just above z=3.8), not near the cannon.
+- Chain labels (live rate, e.g. "+48/s", "FEVER +108/s") sit beside the cannon between the gate row and the cannon (R1: above the gate row they covered the numerals). Every DOM label takes a reserved slot on a per-frame slot board: gate numeral plates, jackpot plates and the cannon are never covered; pills avoid plates and each other; banners stay in the band between the lane clock and the first plate and clear within ~0.6 s (tests/render/label-overlap.mjs).
 - The aim ray starts at the muzzle but its readout (reticle text) is at its end.
 - A small mirrored cannon-lane marker (blue triangle) sits on the lane-clock bar so the player knows which lane they are in without seeing the cannon.
 - Cannon at 69-74% height. If a finger does rest on the cannon, the lit floor stripe, the beam to the gate and the bar marker still tell the lane.
 
 ### 3.5 HUD (exactly 5 items)
-1. Hearts, top-left (5 pips, 6 with Thick Fort). 2. HORDE total, top-centre: red total on a dark pill + thin bar. 3. Menu + sound buttons, top-right (a button cluster counted as one item). 4. Lane-clock bar (below the HUD row, y 11-17%, four segments aligned to the four lane columns). 5. FEVER ring around the cannon (diegetic).
+1. Hearts, top-left (5 pips, 8 with Thick Fort since v2 r1; the row must fit 8 pips without touching the HORDE pill). 2. HORDE total, top-centre: red total on a dark pill + thin bar. 3. Menu + sound buttons, top-right (a button cluster counted as one item). 4. Lane-clock bar (below the HUD row, y 11-17%, four segments aligned to the four lane columns). 5. FEVER ring around the cannon (diegetic).
 Everything else is world-space: per-lane red mass number at the front, gate numerals, wall HP + bar, jackpot charge pips, "+N" pops, the front dust line.
 
 Lane-clock bar segment (per lane, from sim `tb` in 5.5):
@@ -153,7 +153,7 @@ Fixed dt = 1/30 s, integer tick counter, `t = tick * dt` (t is incremented first
 cannon{x, tx}; fireAcc; sinceLift (ticks); prevTouch; bodies[] {id, x, z, w (int weight), r (fever attribution), gp (gate passed), dead} (cap 1800 live); lanes[4] each {m (mass, float), m0, f (front z, float), cleared, par (÷2 parity counter), walls[] {hp, hp0, z}, jp {M, ch, ch0, z} or null}; hearts (float); meter (int) + readyT; fever {active, t}; t, tick.
 
 ### 5.3 Constants
-RIM 16.5; BREACH 2.0; SPRINT 6.0; GATE_Z 3.8; GATE_HW 1.3; PUSH 30; BODY_SPEED 11 u/s; SPAWN_Z 1.2; FIRE_RATE 8/s (FEVER x1.5 = 12/s; Rapid pick +0.5); GRACE_TICKS 6; hearts 5 (Thick Fort +1); bleed 1 heart per 1.2 s per breached lane (several lanes add); FEVER_DUR 7.0 s; FEVER_AUTO 8.0 s after READY; FEVER stomp = 3% of the stage's starting total mass, +4 u front push; OVERKILL_SPILL 0.5, SPILL_CAP 300; CAP_BODIES 1800; X_MAX 5.6; CANNON_VMAX 22 u/s; SMOOTH 0.06 s; SURGE x1.8 for 5 s starting at ts; RAGE after tr: mult = 1.8 + (t - tr)/10, unbounded, replaces the surge multiplier; HARD_END 200 s (timeout loss).
+RIM 16.5; BREACH 2.0; SPRINT 6.0; GATE_Z 3.8; GATE_HW 1.3; PUSH 30; BODY_SPEED 11 u/s; SPAWN_Z 1.2; FIRE_RATE 8/s (FEVER x1.5 = 12/s; Rapid pick +0.5); GRACE_TICKS 6; hearts 5 (Thick Fort +3 = THICK_HEARTS); bleed 1 heart per 1.2 s per breached lane (several lanes add); FEVER_DUR 7.0 s (Frost Heart: FROST_FEVER_DUR 11.0 s); FEVER_AUTO 8.0 s after READY; FEVER stomp = 3% of the stage's starting total mass, +4 u front push; OVERKILL_SPILL 0.5, SPILL_CAP 300; CAP_BODIES 1800; X_MAX 5.6; CANNON_VMAX 22 u/s; SMOOTH 0.06 s; SURGE x1.8 for 5 s starting at ts; RAGE after tr: mult = 1.8 + (t - tr)/10, unbounded, replaces the surge multiplier; HARD_END 200 s (timeout loss).
 
 ### 5.4 Tick order
 1 input (target x updates only while `touch`) -> 2 cannon (x += clamp((tx-x)*a, +-22*dt), a = 1 - exp(-dt/0.06)) -> 3 fire -> 4 bodies in id order -> 5 FEVER (timers; stomp at the end) -> 6 boss regen -> 7 red advance -> 8 breach / hearts -> 9 win / lose.
@@ -188,7 +188,7 @@ Bodies (step 4): iterate bodies in id order; each body advances 11*dt; within th
 - Pool = ch x M units. Pools never exceed 60% of their lane or 34% of the stage total (CI rule 6).
 
 ### 5.8 FEVER and the Giant Snowman stomp
-READY when meter == cap. Flick, ring-tap or 8 s auto-fire starts FEVER: 7.0 s, fire x1.5 (12/s), gates +50%. Presentation: 0.25 s hit-stop, FOV +8, golden bodies with trails, speed lines, BGM crossfade to the pinch track on the next beat, "FEVER!". During the last 1.5 s a giant shadow marker follows the cannon's lane; at the end the Giant Snowman (4 u tall, cute) drops in the lane the cannon occupies on that tick: damage = min(m, 0.03 x stageTotalMass), lane front += 4 u (cap RIM), ignores walls; shockwave ring, shake. FEVER-attributed damage share is measured as the extra damage over what the same bodies would have done unboosted (fever-fired bodies carry factor 8/12, gates N/ceil(1.5N), the stomp counts fully). CI gate: <= 28% for competent bots. Proven range 16-24% (S1 24-27% worst variant).
+READY when meter == cap. Flick, ring-tap or 8 s auto-fire starts FEVER: 7.0 s (11.0 s with Frost Heart), fire x1.5 (12/s), gates +50%. Presentation: 0.25 s hit-stop, FOV +8, golden bodies with trails, speed lines, BGM crossfade to the pinch track on the next beat, "FEVER!". During the last 1.5 s a giant shadow marker follows the cannon's lane; at the end the Giant Snowman (4 u tall, cute) drops in the lane the cannon occupies on that tick: damage = min(m, 0.03 x stageTotalMass), lane front += 4 u (cap RIM), ignores walls; shockwave ring, shake. FEVER-attributed damage share is measured as the extra damage over what the same bodies would have done unboosted (fever-fired bodies carry factor 8/12, gates N/ceil(1.5N), the stomp counts fully). CI gate: <= 28% for competent bots. Proven range 16-24% (S1 24-27% worst variant).
 
 ### 5.9 Per-stage data (PROVEN; identical to `stages.js`)
 Lane order L1..L4. Total = sum of lane masses. All lanes start at f = 16.5. startX = -1.5 (L2 centre).
@@ -197,13 +197,15 @@ Lane order L1..L4. Total = sum of lane masses. All lanes start at f = 16.5. star
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 420 / 700 / 460 / 420 | 2000 | 3 / 6 / 4 / 3 | none | L3 OPEN x20 x 6 ch @9.0 | 120 (6.0%) | 0.42 | 30 / 62 | 140 | 52 | 18 |
 | 2 | 363 / 440 / 1210 / 363 | 2376 | 3 / 4 / 4 / 3 | L3: 120 @7.6 | L3 x20 x 28 ch @9.0 | 560 (23.6%, 46% of lane) | 0.47 | 34 / 64 | 140 | 58 | 28 |
-| 3 | 540 / 1560 / 600 / 540 | 3240 | split good halves 4 / 5 / 4 / 4 | L2: 240 @7.6 | L2 x99 x 9 ch @9.0 | 891 (27.5%, 57% of lane) | 0.47 | 36 / 66 | 150 | 64 | 39 |
-| 4 | 479 / 756 / 1575 / 479 | 3289 | moving 4 / 6 / 5 / 4 | L3: 150 @7.2 + 150 @8.2 | L3 x99 x 8 ch @9.4 | 792 (24.1%, 50% of lane) | 0.47 | 38 / 70 | 170 | 68 | 40 |
+| 3 | 540 / 1560 / 600 / 540 | 3240 | split good halves 4 / 5 / 4 / 4 | L2: 240 @7.6 | L2 x99 x 9 ch @9.0 | 891 (27.5%, 57% of lane) | 0.41 (v2 r1; was 0.47) | 36 / 70 (was 66) | 150 | 64 | 39 |
+| 4 | 479 / 756 / 1575 / 479 | 3289 | moving 4 / 6 / 5 / 4 | L3: 150 @7.2 + 150 @8.2 | L3 x99 x 8 ch @9.4 | 792 (24.1%, 50% of lane) | 0.42 (v2 r1; was 0.47) | 38 / 70 | 170 | 68 | 40 |
 | 5 | 384 / 1700 / 768 / 384 | 3236 | 4 / 6 / 5 / 4 | L2: 200 @7.2 + 200 @8.2 | L2 x999 x 1 ch @9.4 | 999 (30.9%, 59% of lane) | 0.43 | 40 / 72 | 190 | 84 | 43 |
 
 Stage 5 boss: L2 and L3 regenerate 12/s while 0 < m < m0. Lane masses shown are the no-pick values.
 
-Snowpack mass compensation: when any pick is active, all lane masses (and nothing else) are multiplied by `pickMass` = S2 1.12, S3 1.12, S4 1.08, S5 1.02, S1 1.0 (rounded). The pick card says "あいて ちょっと つよく" so the trade is not hidden.
+v2 r1 casual-wall fix (balance QA 5.1): S3 vr 0.47 -> 0.41 and RAGE 66 -> 70 s, S4 vr 0.47 -> 0.42. The casual human model (`src/sim/human.js`: 0.8 s reaction, 15% wrong-lane decisions, 10 u/s thumb, auto FEVER only; 100 seeds) went from S3 0% / S4 0% to S3 69% / S4 61% (targets 70 / 55); S1 100, S2 83, S5 49 unchanged; competent and every lazy bot row unchanged in verdict (CI 59/59).
+
+Snowpack mass compensation: the three SHIPPED picks (Rapid Barrel, Thick Fort, Frost Heart) carry NO enemy-mass cost since v2 r1: with any cost they lowered the casual win rate (a pick was a trap). `pickMass` = S2 1.05, S3 1.05, S4 1.04, S5 1.02, S1 1.0 (was 1.12 / 1.12 / 1.08 / 1.02) now applies only to the unshipped CI picks (Slow Horde, Sharp Shovel, Lucky). No pick card may say "あいて ちょっと つよく".
 
 Stage notes (correct play vs wrong):
 1. Meadow: forgiving by design. Serve the lane whose lane-clock goes amber; start on the L2 x6 (700 = 14.6 s of plain fire); cash the free x20 in L3 when that front is deep (30 x 120/460 = 7.8 u shove); flick FEVER around 20-25 s; answer the horn. Wrong: parking.
@@ -215,7 +217,7 @@ Stage notes (correct play vs wrong):
 ### 5.10 Stars, picks, score, saves
 - Stars: 1 = clear; 2 = clear within par; 3 = clear within par AND zero heart bleed AND every jackpot charge cashed (stage 1's x20 is open; cash it).
 - Score = stars*1000 + units delivered + 200*max(0, hearts) + max(0, par - time)*20. Loss scores 0.
-- Snowpack pick between stages (1 of 3 random from the 3 cut-down picks) applies to the NEXT stage only; never stacks: Rapid Barrel (+0.5 shot/s), Thick Fort (+1 heart), Frost Heart (meter starts at 30% of cap). All 6 original picks were CI-tested (a superset); only these three ship. Mass compensation as above.
+- Snowpack pick between stages (1 of 3 random from the 3 cut-down picks) applies to the NEXT stage only; never stacks. v2 r1 (pure gifts, no mass cost): Rapid Barrel (+0.5 shot/s, card 「はやく うつ」), Thick Fort (+3 hearts = 8 and RAGE starts 4 s later = THICK_RAGE_DELAY, card 「ハート+3 いかり おそく」), Frost Heart (every FEVER lasts 11 s instead of 7 s, card 「FEVER ながい」; was "meter starts at 30% of cap", which lowered the casual win rate on S3/S4 to 25/35%). The bot CI gates lazy bots with each of these three (PICK rows) and prints the casual curve per pick (INFO block). Casual win % (100 seeds) none / Rapid / Thick / Frost: S2 83/95/91/90, S3 69/77/81/83, S4 61/75/76/88, S5 49/86/74/80 (every pick raises every stage; Thick needed the RAGE delay because casual S5 losses end in RAGE).
 - localStorage `grs3` = {v:3, stars[5], bestTime[5], bestScore[5], mute, seenHints{}, hats[5], dailyBest{date,score}, dailyStreak{date,count}, audioHintSeen}. Wrapped in try/catch (private mode = in-memory only). Never store secrets.
 
 ### 5.11 Hats (cheap collection)
@@ -237,14 +239,14 @@ Daily uses the proven sim with a date-selected configuration: stage = 1 + (YYYYM
 
 | time | event |
 |---|---|
-| 0 s | tap title; cannon stands at L2 centre; audio starts |
-| tick 1 | first shot (stage 1 auto-fire window 0-1.5 s) |
+| before the first touch | tap title; cannon stands at L2 centre; audio + intro camera start. Stage 1 HOLDS (v2 r1, every stage-1 attempt): no sim ticks, no auto-fire, until the player's first touch of the attempt. First launch only: the sound line 「おと: ON ♪ / マナーモードなら OFF にしてね」 shows 3 s over the top HUD row (never over the fronts or the cannon) |
+| before the first touch | ghost thumb in the fort band (right half): PRESS then DRAG left-right. The line "ドラッグでねらう" sits in the fort band left of it (never on the cannon) and stays until the player's first drag EVER (`seenHints.dragDone`); later attempts show the ghost thumb only |
+| tick 1 = first touch | first shot (stage 1 auto-fire window 0-1.5 s of sim time) |
 | 0.27 s later | first multiplication on L2 x6; chime; no text |
-| 0-1.5 s | ghost thumb in the bottom band: PRESS then DRAG left-right; one line "ドラッグでねらう". It keeps pulsing until the first real touch, then fades |
-| on first touch | gate numerals brighten; the lit floor stripe and beam appear (they are always on after this) |
+| on first touch | ghost thumb fades; gate numerals brighten; the lit floor stripe and beam appear (they are always on after this) |
 | about 4 s | bouncing arrow on the open x20 (L3), once |
 | about 10-16 s | if the player has stayed in one lane > 10 s, an animated ghost thumb drags from the current lane to the amber lane; no text |
-| about 20 s | FEVER ring pulse with a down-arrow glyph, once |
+| every FEVER READY | ring pulse; in the fort band right under the snowman (not on its face, not on the gate plates) a hint alternates 「したに はじく!」 (down arrow) and 「ゆきだるまを タップ!」 (hand) every 1.6 s until FEVER starts. Repeats on every READY (any stage) until the player has started FEVER by flick / ring tap 3 times (`seenHints.feverSelf1..3`; an auto-fired FEVER does not count) |
 
 Stage-specific one-time hints (icon first, 4 words max, all keyed in `seenHints`): S2 wall HP flashes with a shovel icon "ほって あけよう"; S3 the first ÷2 half flashes red; S4 the ghost outlines and a reticle-to-ghost arrow; S5 boss number shows a green regen pulse "かいふく中".
 
@@ -261,7 +263,7 @@ Honesty note: all lane fronts start at the RIM (a PROVEN sim fact). The first fl
 
 ---------------------------------------------------------------
 ## 9. Why each lazy or always-same policy fails (PROVEN by bots)
-Lane clock: unattended from the RIM a front takes (16.5-6)/vr + 4/(2vr) = 26.6 s at vr 0.47 (about 28 s at the 0.43-0.47 stage values) to breach, then 5 hearts drain in 1.5 s with four breached lanes. Hard ceiling for any policy that leaves a lane unattended: loss at about 28-33 s unless pushback holds it.
+Lane clock: unattended from the RIM a front takes (16.5-6)/vr + 4/(2vr) = 26.6 s at vr 0.47 (about 28-31 s at the 0.41-0.47 stage values; S3 0.41 = 30.5 s, S4 0.42 = 29.8 s) to breach, then 5 hearts drain in 1.5 s with four breached lanes. Hard ceiling for any policy that leaves a lane unattended: loss at about 28-33 s unless pushback holds it.
 
 Every row below is the 30-seed bot result (sim README / `last-ci-output.txt`): see section 12.3 for the full table.
 - IDLE: loses at 28-32 s with 96-100% of the horde left on every stage.
@@ -329,7 +331,7 @@ A pool opens and empties in 0.2-1 s of sim time (S2: 28 charges at about 32 bodi
 ## 12. Bots, CI gates, proven results
 
 ### 12.1 Bot suite (Node, runs the real sim)
-idle; centre-hold; hold-L1..L4; best-lane-hold; sine sweep (periods 3.2/6/9, amplitudes 5.6/4.5/3.0, auto-FEVER on); random wiggle; always-greedy; always-safe (strict never-dig); competent EDF (hysteresis 22/26/30/34 variants and a no-deliberate-dig "line-holder"); noisy-competent (0.25 u aim noise, 0.3-0.7 s reaction, 25% lapses); lookahead search. Each lazy bot also re-run with each of the 6 picks and Rapid+Slow together. Run: `node ci.js --seeds 30 --lookahead 30 --json results.json` (about 10 s; writes `last-ci-output.txt`).
+idle; centre-hold; hold-L1..L4; best-lane-hold; sine sweep (periods 3.2/6/9, amplitudes 5.6/4.5/3.0, auto-FEVER on); random wiggle; always-greedy; always-safe (strict never-dig); competent EDF (hysteresis 22/26/30/34 variants and a no-deliberate-dig "line-holder"); noisy-competent (0.25 u aim noise, 0.3-0.7 s reaction, 25% lapses); lookahead search. Each lazy bot also re-run with each of the 3 shipped picks (Rapid, Thick, Frost; v2 r1 - the cut Slow Horde / Sharp / Lucky and Rapid+Slow are no longer gated). INFO blocks (no gate): lookahead, thumb model (`thumb-bot.js`), and since v2 r1 the casual human model per stage x {none, Rapid, Thick, Frost} (`human.js`, 100 seeds, `--casual N`). Run: `npm run test:bots` (`node src/sim/ci.js --seeds 30 --lookahead 30`, about 15 s).
 
 ### 12.2 CI gates (all 59 pass on the shipped numbers)
 1. Idle loses < 35 s with >= 95% left. 2. Centre-hold, hold-lane, sweep, wiggle, greedy, strict never-dig: win <= 5% on S2-S5 and leave >= 25%. 3. Sweep + auto-FEVER loses S2-S5. 4. Competent wins >= 70% on S1-S3 and >= 45% on S4-S5 across 4 hysteresis variants x 12 seeds; noisy-competent >= 45% on S1-S3. 5. FEVER share <= 28%. 6. Pool <= 34% of the stage and <= 60% of its lane. 7. Dig route: pool/wallHP >= 1.5 (analytic) and units delivered at 30 s. Plus unit caps (blue <= 1800, red drawn <= 160), durations (competent mean win time 0.8-1.3x par, every loss ends <= 90 s), determinism (same seed + same input = same hash), decision depth (competent beats greedy and safe on S2-S5; no fixed lane wins S3-S5), picks (lazy bots still <= 5% with any pick).
@@ -352,6 +354,8 @@ idle; centre-hold; hold-L1..L4; best-lane-hold; sine sweep (periods 3.2/6/9, amp
 | competent line-holder (no deliberate dig) | W 100%, 51 s | W 100%, 55 s | W 87%, 68 s | W 87%, 69 s | W 100%, 76 s | info |
 | noisy-competent | W 100%, 54 s, 1.1 stars | W 100%, 57 s, 2.7 stars | W 87%, 63 s, 1.9 stars | W 90%, 65 s, 2.7 stars | W 83%, 79 s, 2.0 stars | PASS (rule 4) |
 | lookahead search | W 100%, 51 s | W 100%, 52 s | W 97%, 60 s | W 60%, 67 s | W 100%, 72 s | info (not an upper bound) |
+
+v2 r1 (S3 vr 0.41 / tr 70, S4 vr 0.42; the table above is the v4 baseline): rows that moved: idle S3 L 32.0 s, S4 L 31.3 s (still < 35 s, 100% left); wiggle S3/S4 L 39 s, 84% / 79%; always-safe S3 L 50 s, 45%, S4 L 48 s, 42%; competent hy30 S3 W 100% 63 s, S4 W 100% 63 s 3 stars (was 87%); hysteresis variants S3 61-63 s, S4 63-64 s, all 100%; noisy-competent S3 W 100% 64 s, S4 W 100% 64 s; slowest loss S3 79.4 s, S4 78.9 s; lookahead S3 83%, S4 77%; thumb model thumb12 S3 100% (was 50%), S4 100% (was 77%). Every lazy row is still 0% wins with >= 25% left; 59/59 checks pass. Full output: `npm run test:bots` (`/tmp/gate-rush-bot-ci.txt`).
 
 Peak entities (max over all bots and seeds): live blue 586 (S2) / 241 (S3) / 189 (S4) / 164 (S1) / 140 (S5), cap 1800; red drawn 113 (S1) / 84 / 83 / 82 / 76, cap 160. FEVER share (competent) 16-27%, cap 28%. Slowest loss 83.7 s (S4), slowest win 93.9 s (noisy, S5).
 
@@ -415,7 +419,7 @@ Before coding the full renderer, produce a static 375x549 frame (PNG in `design/
 y=0   +----------------------------------------------+ safe top
       | [♥♥♥♥♥]     [ HORDE 2,000 ]    [🔊][≡]       |  HUD row 0-11% (0-60)
 y=60  +----------------------------------------------+
-      | [L1 ⌄ ][L2 ⌄⌄ ][L3 ⌄ ][L4 💀]  lane clock    |  11-17% (60-93) bar, marker ▲
+      | 1 ━━⌄  2 ━━⌄⌄  3 ━━⌄  4 ━━💀  slim lane clock |  11-17% (60-93) bar, marker ▲
 y=93  +----------------------------------------------+
       |  .   .   .   .   .   .   .   .   . (sky/fog) |  93-126 sky band, scenery
 y=129 |  ====== RIM z=16.5 (23%) : red slabs, 4 wide ==|  red numbers on pills

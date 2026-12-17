@@ -14,7 +14,7 @@ const STAGES = arg('stages', '1,2,3,4,5').split(',').map(Number);
 const POLICIES = arg('policies', 'idle,wiggle,sweep,deliberate').split(',');
 const [W, H] = arg('size', '402x714').split('x').map(Number);
 const PAR = Number(arg('par', 4));
-const OUT = arg('out', '/tmp/gamebot-qa/v2/sessions');
+const OUT = arg('out', (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/sessions'); // evidence root: GR_QA_DIR
 const TRACE = process.argv.includes('--trace');
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,7 +31,7 @@ async function session(browser, stage, policy) {
   await page.evaluate((st) => window.__dbg.startStage(st), stage);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
-  let fx = W / 2, fy = 0.88 * H, down = false;
+  let fx = W / 2, fy = 0.88 * H, down = false, idleStarted = false;
   const r = rng(stage * 31 + policy.length);
   const core = competentCore({ anticipate: true, hy: 26, urgent: 8, slack: 5, finish: 3, dig: true, feverMin: 450, digAbort: 3.5, readyTb: 5 });
   let wigTarget = 0, wigNext = 0, lastShot = 0;
@@ -43,7 +43,8 @@ async function session(browser, stage, policy) {
     if (!bv || bv.over || bv.mode !== 'play' || Date.now() - t0 > 200000) break;
     const t = bv.t;
     if (t - lastShot > 15) { lastShot = t; const f = path.join(OUT, `s${stage}-${policy}-${Math.round(t)}s.png`); await page.screenshot({ path: f }); shots.push(f); }
-    if (policy === 'idle') { await sleep(100); continue; }
+    // stage 1 waits for the first touch (release R1): the idle player touches once to start, then never again
+    if (policy === 'idle') { if (!down && bv.t === 0 && !idleStarted) { idleStarted = true; await touch('touchStart', fx, fy); await sleep(60); await touch('touchEnd', fx, fy); } await sleep(100); continue; }
     let desired = bv.target, flick = false;
     if (policy === 'wiggle') { if (t >= wigNext) { wigTarget = (r() * 2 - 1) * 5.6; wigNext = t + 0.5 + r(); } desired = wigTarget; }
     else if (policy === 'sweep') desired = 5.6 * Math.sin((2 * Math.PI * t) / 6);
