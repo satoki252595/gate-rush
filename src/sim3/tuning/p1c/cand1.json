@@ -1,0 +1,77 @@
+{
+ "note": "P1c candidate 1: mult 4, Fr x0.85/0.75/0.9, S2 swing 12 + frequent sorties, R0 trimmed",
+ "P": {
+  "1": {
+   "Fr": 642,
+   "R0": 26000,
+   "glow": {
+    "first": [
+     3,
+     8
+    ],
+    "len": 3,
+    "tele": 3,
+    "gap": [
+     1.5,
+     4
+    ],
+    "mult": 4,
+    "open": true
+   }
+  },
+  "2": {
+   "Fr": 592,
+   "R0": 21600,
+   "glow": {
+    "first": [
+     3,
+     8
+    ],
+    "len": 3,
+    "tele": 3,
+    "gap": [
+     1.5,
+     4
+    ],
+    "mult": 4,
+    "open": true
+   },
+   "swing": {
+    "every": 12
+   },
+   "sortie": {
+    "first": [
+     12,
+     15
+    ],
+    "every": [
+     6,
+     9
+    ],
+    "squad": [
+     20,
+     36
+    ],
+    "warn": 3
+   }
+  },
+  "3": {
+   "Fr": 675,
+   "R0": 18000,
+   "glow": {
+    "first": [
+     3,
+     8
+    ],
+    "len": 3,
+    "tele": 3,
+    "gap": [
+     1.5,
+     4
+    ],
+    "mult": 4,
+    "open": true
+   }
+  }
+ }
+}

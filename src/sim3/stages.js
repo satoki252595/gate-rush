@@ -1,6 +1,6 @@
-// Gate Rush v3 ("Tsunami") - stage data for the headless sim (stages 1-3).
+// Gate Rush v3 ("Tsunami") - stage data for the headless sim (stages 1-3), P1c tuned values.
 // Values are in BASE units (the P1 6 bodies/s game); createStage multiplies every body count by K.SCALE (3):
-// R0, rho, Fr, guard, arm, plug HP, squad sizes (and K.FEVER_FILL). Tuning log: src/sim3/TUNING.md.
+// R0, rho, Fr, guard, arm, plug HP, squad sizes (and K.FEVER_FILL). Tuning log: src/sim3/TUNING.md (P1c section).
 //
 // Corridors: 0 = left, 1 = centre, 2 = right. The gate ROW (types) is x99 left, x20 centre, x999 right
 // (DIRECTION 1.4: the v1 picture, never swapped at random). Stage 2 swings the x20 and x99 arches.
@@ -13,34 +13,34 @@
 //   swing     stage 2 only: { every: s } x20 / x99 arches swap the left and centre corridors
 //   glow      golden gate { first: [lo,hi] s of the first burn, len: s burning, tele: s flicker before a burn,
 //             gap: [lo,hi] s between a burn's end and the next burn, mult: gold body worth, open: only open gates glow }
-//   goldStar  third star "gold rush": share of landed bodies that were gold
+//   goldStar  third star "gold rush": share of landed bodies that were gold (calibrated per stage on pick seeds)
 //   K         constant overrides for this stage only (e.g. FEVER_FILL)
 
-// RULES-v2 2.1 "change to prove": an irregular glow clock with quiet windows
-const GLOW = { first: [3, 8], len: 3, tele: 3, gap: [1.5, 4], mult: 3, open: true };
+// RULES-v2 2.1 "change to prove": an irregular glow clock with quiet windows; P1c round 1: mult 3 -> 4
+export const GLOW = { first: [3, 8], len: 3, tele: 3, gap: [1.5, 4], mult: 4, open: true };
 
 export const STAGES = {
   1: {
     id: 1, name: 'Snow Break',
-    R0: 28000, rho: 16, rhoT: 60, Fr: 755, guard: 0, arm: 0,
+    R0: 26000, rho: 16, rhoT: 60, Fr: 665, guard: 0, arm: 0,                 // golden-gate author: R0 28000, Fr 755
     plug: [36, 0, 160], plugVar: 0.12,
     sortie: { first: [15, 18], every: [10, 14], squad: [20, 36], warn: 3 },
-    glow: GLOW, goldStar: 0.6, K: { FEVER_FILL: 6200 },
+    glow: GLOW, goldStar: 0.29, K: { FEVER_FILL: 6200 },
   },
   2: {
     id: 2, name: 'Swinging Gates',
-    R0: 24000, rho: 16, rhoT: 60, Fr: 790, guard: 0, arm: 0,
+    R0: 21600, rho: 16, rhoT: 60, Fr: 592, guard: 0, arm: 0,                 // author: R0 24000, Fr 790
     plug: [40, 0, 160], plugVar: 0.12,
-    sortie: { first: [15, 18], every: [10, 14], squad: [22, 38], warn: 3 },
-    swing: { every: 8 },
-    glow: GLOW, goldStar: 0.6, K: { FEVER_FILL: 6000 },
+    sortie: { first: [12, 15], every: [6, 9], squad: [20, 36], warn: 3 },    // author: first 15-18, every 10-14, squad 22-38
+    swing: { every: 12 },                                                    // author: 8 s
+    glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 6000 },
   },
   3: {
     id: 3, name: "Giants' Gate",
-    R0: 20000, rho: 16, rhoT: 60, Fr: 750, guard: 2400, arm: 26000,
+    R0: 18000, rho: 16, rhoT: 60, Fr: 650, guard: 2400, arm: 26000,          // author: R0 20000, Fr 750
     plug: [44, 0, 150], plugVar: 0.12,
     sortie: { first: [14, 17], every: [11, 15], squad: [18, 34], warn: 3 },
-    glow: GLOW, goldStar: 0.6, K: { FEVER_FILL: 5800 },
+    glow: GLOW, goldStar: 0.30, K: { FEVER_FILL: 5800 },
   },
 };
 

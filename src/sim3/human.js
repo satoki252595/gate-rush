@@ -26,7 +26,7 @@ export const HUMAN = { react: 0.35, lag: 0.2, slip: 0.25, slipDur: 0.5, lift: 0,
 // from 20 s dig x999 while the red line is above 0.35; answer every horn; go to the golden gate when it burns or is
 // about to (after horns); pop FEVER when full at the x999 plug (else the x99 plug, else where you are); otherwise keep
 // the x999 and x99 rings topped and put the rest into x20.
-export const HUMAN_PLAN = { ...DEFAULT, feeder: 'topup', digOrder: [0, 2], digAt: { 0: 0, 2: 20 }, digMinF: 0.35, x999: 'stream', defend: 'always', defDelay: 0, pop: 'full', popAim: 'plug', digGuard: 2, glow: 'follow', glowLead: 1.7 };
+export const HUMAN_PLAN = { ...DEFAULT, feeder: 'topup', digOrder: [0, 2], digAt: { 0: 0, 2: 20 }, digMinF: 0.35, x999: 'stream', defend: 'always', defDelay: 0, pop: 'full', popAim: 'plug', digGuard: 2, glow: 'idle', glowLead: 1.7 };
 
 export function human(opts = {}) {
   const o = { ...HUMAN, ...opts };
