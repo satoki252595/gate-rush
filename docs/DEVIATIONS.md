@@ -27,8 +27,21 @@ a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below th
 |---|---|---|
 | 2 / 7: stage 1 sim starts at the title tap (auto-fire 0-1.5 s) | Every stage-1 attempt holds the sim (no ticks, no auto-fire) until the first touch of that attempt; intro camera, music, banner and the ghost thumb run meanwhile (`controller.ts` frame loop) | A first-timer who read the screen for ~25 s lost at 32 s with 94% left (SE3 report) |
 | 7: 「ドラッグでねらう」 under the cannon until the first touch, on every stage-1 attempt | In the fort band left of the ghost thumb (ghost on the right half), until the first drag EVER (`seenHints.dragDone`) | It covered the snowman's face for as long as the player did not touch and came back on every retry |
-| 14.5: first-launch sound line at 21% height | Over the top HUD row, scaled 0.86 (`.gr-toast--sound`), while stage 1 is still held | The box covered the enemy fronts and lane pills in the first seconds |
+| 14.5: first-launch sound line at 21% height, again after the tap | Shown once, on the first-launch title screen only (the toast style now sits in the fort band if ever used) | The post-tap repeat covered the fronts (QA); moved to the top it covered the HUD row |
 | 7: FEVER ring pulse with 「したに はじく!」 once, above the cannon | On every READY until the player started FEVER by flick / ring tap 3 times (`seenHints.feverSelf1..3`), alternating 「したに はじく!」 / 「ゆきだるまを タップ!」 in the fort band under the snowman | Players did not discover the ring tap; the old bubble covered gate plates |
+
+## Controls, readability, art and robustness (v2 r1)
+| GDD | v2 r1 | Why |
+|---|---|---|
+| 3.3 3 px steering dead zone, assist when speed < 1 u/s for 120 ms | Every pointer sample steers 1:1 from the first pixel (coalesced events, pointerup applied); the assist acts only after a real rest (no >= 0.25 px move for 150 ms, stretched for creeping thumbs), never on a fresh touch, never against the finger | Real-finger drags below ~40 px/s moved the cannon 0.00 u and quick flicks lost their first event (「操作できない」). Pro Max, real touches: 58/58 drags within 0.03 u (0/58 before) |
+| 3.3 travelPerU = max(1.25 px/u, 31) | capped at 0.6 x W / 9 (floor 22) | Lane 1 to lane 4 took 81 % of a 440 px page; now 60 % on every phone. The stage-3 good half drops to 32-38 px (was >= 40 px) |
+| 3.3 FEVER flick only above 80 % height | Accepted anywhere | The thumb rests in the bottom 20 %: 0/6 -> 6/6 |
+| 3.5 lane clock "L1..L4" segments | Slim numbered gauge 1-4 with the same tier glyphs; lose reason 「2ばんと 4ばんが とっぱされた」 | Developer speak; the chips looked like buttons |
+| 3.4 labels above the gate row / over the front | Per-frame slot board: plates and the cannon are never covered, every label takes a free slot, banners <= 0.65 s outside the gate row (tests/render/label-overlap.mjs) | Pills and counters hid the x20 / x99 / x999 plates on all phones |
+| - | Landscape: full-screen 「たてにしてね」 overlay + pause | Layouts collapsed in landscape |
+| 6 / override 2 floods | Full-size soldiers stream from the jackpot into the horde (x99 about 99, x999 20 knights + >= 600) | The x99 read as a clump of specks |
+| v1 key art, emblems, icons kept | All replaced by in-engine renders of v2's own world (dev/art.*) | v1 art did not match v2 and looked derivative |
+| PWA activate navigates every client and deletes every cache | Deletes only gate-rush-v1/v2 and snowline-* caches; v2 pages in play are never reloaded (they reload themselves on title / result / stage select; pages that do not answer = v1 are navigated); HTML network-first with a 3 s fallback | The origin is shared with other projects; a mid-stage reload lost progress |
 
 ## Director overrides (implemented)
 | GDD | v2 | Why |
