@@ -105,8 +105,8 @@ Stars (RULES-v2 2.1): 1 = clear; 2 = no gate seized; 3 = "gold rush": at least `
 were gold. Par time is not a star any more.
 
 ## 6. The gate row on the field
-The red edge is at the gate row when  equals  (read it from the state: ; 0.25 since
-P1d, 0.30 before). Draw f in [OVERRUN, 1] across the courtyard and f in [0, OVERRUN] down the corridors.
+The red edge is at the gate row when `view().front.f` equals `K.OVERRUN` (read it from the state: `s.K.OVERRUN`;
+0.25 since P1d, 0.30 before). Draw f in [OVERRUN, 1] across the courtyard and f in [0, OVERRUN] down the corridors.
 
 ## 7. Units and scale
 Counts are bodies, exact integers (blue, reds, queues, plugs, squads). The stream is 18 bodies / s; every body count
