@@ -465,3 +465,71 @@ describe('onGesture hook', () => {
     expect(rig.x).toBeCloseTo(30 / TRAVEL, 9);
   });
 });
+
+describe('stale pointer takeover (D9)', () => {
+  const evt = (id: number, x: number, y: number, extra: object = {}) =>
+    ({ pointerId: id, pointerType: 'touch', isPrimary: true, button: 0, clientX: x, clientY: y, target: null, preventDefault() {}, ...extra });
+
+  it('a pointerup that never arrives: a new primary pointerdown after 1 s of silence steers again', () => {
+    const rig = new Rig(4, 0);
+    rig.el.emit('pointerdown', evt(1, 200, 700));
+    rig.wait(20); rig.win.emit('pointermove', evt(1, 230, 700));
+    const x1 = rig.x;
+    rig.wait(900);
+    // 0.9 s of silence: not stale yet, a new primary pointer is still ignored
+    rig.el.emit('pointerdown', evt(2, 100, 700));
+    rig.wait(20); rig.win.emit('pointermove', evt(2, 130, 700));
+    expect(rig.x).toBeCloseTo(x1, 9);
+    rig.wait(300); // > 1 s since the last event of pointer 1
+    rig.el.emit('pointerdown', evt(2, 100, 700));
+    rig.wait(20); rig.win.emit('pointermove', evt(2, 130, 700));
+    expect(rig.x).toBeCloseTo(x1 + 30 / TRAVEL, 9);
+    // the dead pointer's late events are ignored
+    rig.win.emit('pointermove', evt(1, 400, 700));
+    expect(rig.x).toBeCloseTo(x1 + 30 / TRAVEL, 9);
+    rig.win.emit('pointerup', evt(2, 130, 700));
+    expect(rig.inp.down).toBe(false);
+  });
+
+  it('lostpointercapture of the active pointer lets the next primary pointerdown take over at once', () => {
+    const rig = new Rig(4, 0);
+    rig.el.emit('pointerdown', evt(1, 200, 700));
+    rig.wait(20); rig.win.emit('pointermove', evt(1, 215, 700));
+    const x1 = rig.x;
+    rig.win.emit('lostpointercapture', evt(1, 215, 700));
+    rig.wait(40); rig.win.emit('pointermove', evt(1, 225, 700)); // steering continues until the takeover
+    expect(rig.x).toBeCloseTo(x1 + 10 / TRAVEL, 9);
+    const x2 = rig.x;
+    rig.wait(40);
+    rig.el.emit('pointerdown', evt(2, 100, 700));
+    rig.wait(20); rig.win.emit('pointermove', evt(2, 120, 700));
+    expect(rig.x).toBeCloseTo(x2 + 20 / TRAVEL, 9);
+  });
+
+  it('a second finger (non-primary) while the first is live is ignored, even after 1 s of silence', () => {
+    const rig = new Rig(4, 0);
+    rig.el.emit('pointerdown', evt(1, 200, 700));
+    rig.wait(20); rig.win.emit('pointermove', evt(1, 230, 700));
+    const x1 = rig.x;
+    rig.wait(20);
+    rig.el.emit('pointerdown', evt(2, 100, 700, { isPrimary: false }));
+    rig.win.emit('pointermove', evt(2, 150, 700, { isPrimary: false }));
+    expect(rig.x).toBeCloseTo(x1, 9);
+    rig.wait(1500); // resting finger: silent, but the second finger is never primary
+    rig.el.emit('pointerdown', evt(3, 100, 700, { isPrimary: false }));
+    rig.win.emit('pointermove', evt(3, 150, 700, { isPrimary: false }));
+    expect(rig.x).toBeCloseTo(x1, 9);
+    rig.win.emit('pointermove', evt(1, 245, 700));
+    expect(rig.x).toBeCloseTo(x1 + 15 / TRAVEL, 9);
+  });
+
+  it('a live, moving first finger keeps its touch against a second primary pointerdown', () => {
+    const rig = new Rig(4, 0);
+    rig.el.emit('pointerdown', evt(1, 200, 700));
+    for (let i = 1; i <= 10; i++) { rig.wait(100); rig.win.emit('pointermove', evt(1, 200 + i * 5, 700)); }
+    const x1 = rig.x;
+    rig.el.emit('pointerdown', evt(2, 50, 700)); // primary flag set, but pointer 1 spoke 0 ms ago
+    rig.win.emit('pointermove', evt(2, 90, 700));
+    expect(rig.x).toBeCloseTo(x1, 9);
+  });
+});

@@ -63,6 +63,10 @@ export const STEER = {
   FLICK_PX: 48,
   FLICK_MS: 250,
   EDGE_PX: 16,
+  /** a touch that has delivered no event for this long is presumed lost (its up/cancel never came): a new primary
+   *  pointerdown takes over. A live finger, even a resting one, is never primary while another is down (iOS marks
+   *  the second finger non-primary), so this only ever frees a dead pointer. */
+  STALE_MS: 1000,
 } as const;
 
 export class InputController {
@@ -83,6 +87,9 @@ export class InputController {
   onGesture: (() => void) | null = null;
   private cfg: InputConfig | null = null;
   private pid: number | null = null;
+  /** time of the last event of the active pointer; a pointer silent for STALE_MS (or one that lost its capture) is stale */
+  private lastEvT = 0;
+  private captureLost = false;
   private steer = false;
   private startX = 0;
   private startY = 0;
@@ -118,6 +125,9 @@ export class InputController {
     win.addEventListener('pointermove', (e) => this.onMove(e as PointerEvent), opt);
     win.addEventListener('pointerup', (e) => this.onUp(e as PointerEvent), opt);
     win.addEventListener('pointercancel', (e) => this.onUp(e as PointerEvent, true), opt);
+    // the capture of the active pointer was dropped (element removed, browser took the touch ...): if its end event
+    // never comes either, the next primary pointerdown may take over at once. Steering continues meanwhile.
+    win.addEventListener('lostpointercapture', (e) => { if ((e as PointerEvent).pointerId === this.pid) this.captureLost = true; });
     for (const g of ['gesturestart', 'gesturechange', 'gestureend']) doc.addEventListener(g, (e) => e.preventDefault(), opt);
     doc.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
     doc.addEventListener('dblclick', (e) => e.preventDefault(), opt);
@@ -135,7 +145,7 @@ export class InputController {
   setTravel(travelPerU: number): void { if (this.cfg) this.cfg.travelPerU = travelPerU; }
 
   release(): void {
-    this.down = false; this.pid = null; this.steer = false; this.flickPending = false; this.hist.length = 0; this.keyFire = false;
+    this.down = false; this.pid = null; this.captureLost = false; this.steer = false; this.flickPending = false; this.hist.length = 0; this.keyFire = false;
     this.ringCandidate = false; this.moveDir = 0; this.steps.length = 0;
   }
 
@@ -151,10 +161,18 @@ export class InputController {
   private onDown(e: PointerEvent): void {
     this.gesture();
     if (!this.enabled || !this.cfg || this.isUi(e)) return;
-    if (this.pid !== null) return; // extra touches ignored
+    if (this.pid !== null) {
+      // extra touches are ignored while the first one is live; a stale one (no event for STALE_MS, or its capture
+      // was lost) is dropped when a new PRIMARY pointer goes down, so a lost pointerup cannot kill steering
+      const stale = this.captureLost || this.now() - this.lastEvT > STEER.STALE_MS;
+      if (!(stale && e.isPrimary !== false)) return;
+      this.release();
+    }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     this.pid = e.pointerId;
+    this.captureLost = false;
+    this.lastEvT = this.now();
     try { (e.target as Element | null)?.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
     const now = this.now();
     this.down = true;
@@ -186,6 +204,7 @@ export class InputController {
     if (e.pointerId !== this.pid || !this.cfg) return;
     e.preventDefault();
     const now = this.now();
+    this.lastEvT = now;
     let list: ArrayLike<PointerEvent> = [];
     try { list = e.getCoalescedEvents?.() ?? []; } catch { list = []; }
     for (let i = 0; i < list.length; i++) this.sample(list[i].clientX, list[i].clientY, now);
@@ -262,6 +281,7 @@ export class InputController {
     }
     this.down = false;
     this.pid = null;
+    this.captureLost = false;
     this.ringCandidate = false;
     this.hist.length = 0;
   }
