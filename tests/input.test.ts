@@ -369,6 +369,15 @@ describe('FEVER gestures (pm_controls 4, 5)', () => {
     expect(c.fevers).toBe(0);
   });
 
+  it('a held, resting thumb flicks with ONE coarse downward step (R1 device finding); 40 px or a diagonal does not', () => {
+    const a = readyRig(); a.down(200, 700); a.wait(100); a.move(210, 700); a.wait(1200); a.move(210, 760); a.wait(TICK);
+    expect(a.fevers).toBe(1);
+    const b = readyRig(); b.down(200, 700); b.wait(100); b.move(210, 700); b.wait(1200); b.move(210, 740); b.wait(TICK);
+    expect(b.fevers).toBe(0);
+    const c = readyRig(); c.down(200, 700); c.wait(100); c.move(210, 700); c.wait(1200); c.move(250, 760); c.wait(TICK);
+    expect(c.fevers).toBe(0);
+  });
+
   it('only when READY', () => {
     const rig = new Rig(1, 0);
     rig.down(200, 700); for (let i = 1; i <= 3; i++) { rig.wait(33); rig.move(200, 700 + 20 * i); }

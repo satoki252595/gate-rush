@@ -199,6 +199,7 @@ export class InputController {
     if (!cfg || !Number.isFinite(x) || !Number.isFinite(y)) return;
     if (x === this.lastX && y === this.lastY) return;
     const dx = x - this.lastX;
+    const prevX = this.lastX, prevY = this.lastY;
     this.lastX = x;
     this.lastY = y;
     this.lastTouchY = y;
@@ -228,7 +229,14 @@ export class InputController {
     const r = Math.hypot(x - this.startX, y - this.startY);
     if (r > STEER.TAP_PX) this.tapMoved = true;
     if (r >= STEER.RING_PX) this.ringCandidate = false;
-    // flick down: >= 48 px within 250 ms, |dy| > 2|dx|, from anywhere on the page
+    // flick down: >= 48 px within 250 ms, |dy| > 2|dx|, from anywhere on the page.
+    // A stroke that starts from a RESTING thumb is measured from the rest position (the finger left it at most one
+    // frame before this sample): otherwise the start of a quick flick is lost whenever the first pointermove already
+    // carries most of the stroke (coarse / coalesced events), and the flick from a held thumb never fires.
+    // Only when this ONE sample already jumps >= 3/4 of a flick (a coarse or coalesced event): a slow re-grip that
+    // drifts 30 px per sample after a rest must still never fire.
+    const lh = this.hist[this.hist.length - 1];
+    if ((!lh || now - lh.t > STEER.FLICK_MS) && y - prevY >= 0.75 * STEER.FLICK_PX) this.hist.push({ t: now - 17, x: prevX, y: prevY });
     this.hist.push({ t: now, x, y });
     while (this.hist.length > 2 && now - this.hist[0].t > STEER.FLICK_MS + 10) this.hist.shift();
     if (!this.flickUsed && cfg.ready()) {
