@@ -588,6 +588,7 @@ export class Scene3 {
     for (let c = 0; c < 3; c++) {
       const sq = v.corridors[c].squad;
       if (sq && sq.state !== 'announced' && sq.n) squads.push({ c, n: sq.n, seized: sq.state === 'seized', t: now - this.sqAt[c] });
+      else if (sq && sq.state === 'announced') squads.push({ c, n: 0, seized: false, t: 0, announced: true, k: 1 - sq.inS / 3 });
     }
     const dentK = Math.min(1, v.blue / 900) * Math.max(0, Math.min(1, (60000 - v.blue) / 30000));
     const dents = [0, 1, 2].map((c) => (now - this.emitAt[c] < 1.2 && Rc > 0 ? dentK : 0));
@@ -658,7 +659,11 @@ export class Scene3 {
       const dim = open ? 0 : 0.3;
       const seized = cv.squad && cv.squad.state === 'seized';
       const tintA = seized ? 0.55 : Math.max(dim, pu * 0.45, flash);
-      (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.75 : pu > dim || flash ? 1 : 0.6, seized ? 0.2 : pu > dim || flash ? 1 : 0.65, seized ? 0.2 : pu > dim || flash ? 1 : 0.8, tintA);
+      // the golden gate tints the ARCH white-gold (never the board): solid while it burns, flickering before
+      const gq = gp[c];
+      const goldA = gq.burn ? 0.6 * gq.burnK : gq.tele ? 0.5 * gq.flicker * (0.3 + 0.7 * gq.teleK) : 0;
+      if (goldA > tintA && !seized) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.93, 0.6, goldA);
+      else (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.75 : pu > dim || flash ? 1 : 0.6, seized ? 0.2 : pu > dim || flash ? 1 : 0.65, seized ? 0.2 : pu > dim || flash ? 1 : 0.8, tintA);
       w.gates.arches[g].scale.setScalar(1 + pu * 0.1);
       const b = w.gates.boards[g];
       b.scale.setScalar(1 + pu * 0.08 + flash * 0.1);
@@ -672,7 +677,7 @@ export class Scene3 {
       if (on && !this.flickWas[c]) this.teleChimes.push(c + p.teleK); // integer part = corridor, fraction = progress
       this.flickWas[c] = on;
       if (!this.quiet) {
-        const rate = p.burn ? 40 * p.burnK : on ? 10 : 0;
+        const rate = p.burn ? 70 * p.burnK : on ? 18 : 0;
         if (rate > 0 && R() < dtR * rate) for (let k = 0; k < Math.ceil(dtR * rate); k++) {
           w.parts.spawn({ x: CORR_X[c] + (R() - 0.5) * 3.6, y: POST_H + 1.9 + R() * 1.2, z: L.GATE_Z + (R() - 0.5) * 0.6, vx: (R() - 0.5) * 0.6, vy: -0.6 - R(), vz: 0.2, g: 1.2, drag: 0.6, life: 1.1, size: 0.3 + R() * 0.15, color: R() < 0.5 ? '#FFF6C8' : '#FFD84A', kind: PK.Spark, sway: 0.4 });
         }

@@ -133,6 +133,8 @@ export interface Gates {
   /** golden gate: white-gold halo + rim per CORRIDOR (uK burn 0..1, uFlick telegraph 0..1) */
   gold: THREE.ShaderMaterial[];
   goldMeshes: THREE.Mesh[];
+  /** golden gate: a gold light pool on the floor of the mouth per CORRIDOR (uK) */
+  pool: THREE.ShaderMaterial[];
   /** seized gate: red bars across the mouth per CORRIDOR (uOn 0..1) */
   bars: THREE.ShaderMaterial[];
   barMeshes: THREE.Mesh[];
@@ -145,11 +147,24 @@ void main(){
   vec2 q = vUv * 2.0 - 1.0;
   float r = length(q * vec2(0.9, 1.0));
   float k = max(uK, uFlick * 0.75);
-  float core = (1.0 - smoothstep(0.1, 1.0, r)) * (0.55 + 0.12 * sin(uTime * 9.0));
-  float rays = pow(max(0.0, sin(atan(q.y, q.x) * 9.0 + uTime * 1.5)), 6.0) * (1.0 - smoothstep(0.3, 1.0, r)) * 0.45;
-  float a = (core + rays) * k;
+  float core = (1.0 - smoothstep(0.05, 1.0, r)) * (0.85 + 0.15 * sin(uTime * 9.0));
+  float rim = smoothstep(0.42, 0.55, r) * (1.0 - smoothstep(0.62, 0.8, r)) * 0.9;
+  float rays = pow(max(0.0, sin(atan(q.y, q.x) * 9.0 + uTime * 1.5)), 5.0) * (1.0 - smoothstep(0.3, 1.0, r)) * 0.7;
+  float a = (core + rim + rays) * k;
   if (a < 0.004) discard;
   gl_FragColor = vec4(mix(vec3(1.0, 0.86, 0.42), vec3(1.0, 1.0, 0.94), 1.0 - smoothstep(0.0, 0.7, r)), min(1.0, a));
+}`;
+const POOL_FS = /* glsl */ `
+uniform float uTime; uniform float uK; uniform float uFlick;
+varying vec2 vUv;
+void main(){
+  vec2 q = vUv * 2.0 - 1.0;
+  float r = length(q);
+  float k = max(uK, uFlick * 0.7);
+  float ring = smoothstep(0.55, 0.7, r) * (1.0 - smoothstep(0.82, 0.98, r));
+  float a = ((1.0 - smoothstep(0.0, 1.0, r)) * 0.6 + ring * (0.6 + 0.3 * sin(uTime * 10.0 - r * 8.0))) * k;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(mix(vec3(1.0, 0.8, 0.3), vec3(1.0, 0.97, 0.85), 1.0 - r), min(1.0, a));
 }`;
 const BARS_FS = /* glsl */ `
 uniform float uOn; uniform float uTime;
@@ -173,7 +188,7 @@ export function buildGates(time: THREE.IUniform, pitchDeg: number): Gates {
   const rings: THREE.ShaderMaterial[] = [];
   const text: { frac: number; top: number; bot: number }[] = [];
   const movers: THREE.Object3D[][] = [];
-  const gold: THREE.ShaderMaterial[] = [], goldMeshes: THREE.Mesh[] = [];
+  const gold: THREE.ShaderMaterial[] = [], goldMeshes: THREE.Mesh[] = [], pool: THREE.ShaderMaterial[] = [];
   const bars: THREE.ShaderMaterial[] = [], barMeshes: THREE.Mesh[] = [];
   const bts = boardTextures();
   for (let i = 0; i < 3; i++) {
@@ -271,12 +286,23 @@ export function buildGates(time: THREE.IUniform, pitchDeg: number): Gates {
       vertexShader: PORTAL_VS, fragmentShader: GOLD_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: { uTime: time, uK: { value: 0 }, uFlick: { value: 0 } },
     });
-    const gmesh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.0), gm);
+    const gmesh = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.0), gm);
     gmesh.rotation.x = halo.rotation.x;
-    gmesh.position.set(gx, 2.5, GATE_Z - 0.3);
+    gmesh.position.set(gx, 2.9, GATE_Z + 0.2);
     gmesh.renderOrder = 7;
     group.add(gmesh);
     gold.push(gm); goldMeshes.push(gmesh);
+    const pm2 = new THREE.ShaderMaterial({
+      vertexShader: PORTAL_VS, fragmentShader: POOL_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: time, uK: gm.uniforms.uK, uFlick: gm.uniforms.uFlick },
+    });
+    const pg2 = new THREE.PlaneGeometry(3.7, 3.0);
+    pg2.rotateX(-Math.PI / 2);
+    const pmesh = new THREE.Mesh(pg2, pm2);
+    pmesh.position.set(gx, 0.05, GATE_Z + 1.3);
+    pmesh.renderOrder = 2;
+    group.add(pmesh);
+    pool.push(pm2);
     // seized: red bars across the mouth
     const bm = new THREE.ShaderMaterial({
       vertexShader: PORTAL_VS, fragmentShader: BARS_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -288,7 +314,7 @@ export function buildGates(time: THREE.IUniform, pitchDeg: number): Gates {
     group.add(bmesh);
     bars.push(bm); barMeshes.push(bmesh);
   }
-  return { group, arches, archMats, boards, portals, halos, rings, text, pulse: [0, 0, 0], movers, gold, goldMeshes, bars, barMeshes };
+  return { group, arches, archMats, boards, portals, halos, rings, text, pulse: [0, 0, 0], movers, gold, goldMeshes, pool, bars, barMeshes };
 }
 
 // ------------------------------------------------------------------------------------------------

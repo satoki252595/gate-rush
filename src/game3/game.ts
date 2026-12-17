@@ -59,6 +59,7 @@ export class Game {
   private firstEmit = [true, true, true];
   private botMem: BrainMem = newMem();
   private tipT = 0;
+  private lastOverrunWarn = -99;
   /** debug stage overrides of the current attempt (kept for retry / next) */
   params: Record<string, unknown> | undefined;
   readonly frames: { t: number; dt: number; cpu: number }[] = [];
@@ -196,7 +197,7 @@ export class Game {
     this.endAt = -1; this.endShown = false;
     this.tele = this.freshTele(); this.teleSent = false;
     this.firstEmit = [true, true, true];
-    this.lastX999 = -99; this.hushedFor = -1; this.readyBeep = 0; this.shotN = 0;
+    this.lastX999 = -99; this.hushedFor = -1; this.lastOverrunWarn = -99; this.readyBeep = 0; this.shotN = 0;
     this.botMem = newMem();
     this.shownR = this.shownA = -1;
     this.mode = 'play';
@@ -310,7 +311,10 @@ export class Game {
         this.tele.pops.push({ t: +e.t.toFixed(2), aim: e.c, blasted: e.blast });
         break;
       case 'stomp': a.sfx('giant_stomp'); break;
-      case 'overrun': if (e.on) { a.sfx('siren'); this.banner('warn', 'とりでが あぶない!', 1600); } break;
+      case 'overrun':
+        // (hysteresis: the red edge can rock on the gate row; the warning shows at most every 8 s)
+        if (e.on && e.t - this.lastOverrunWarn > 8) { this.lastOverrunWarn = e.t; a.sfx('siren'); this.banner('warn', 'とりでが あぶない!', 1600); }
+        break;
       case 'guard': a.sfx('boss_roar'); this.banner('warn', 'よろいの へいし!', 1700); break;
       case 'swingWarn': a.sfx('tempo_horn'); this.banner('info', 'ゲートが いれかわる!', 1400); break;
       case 'swing': a.sfx('gate_div'); break;
@@ -552,5 +556,6 @@ export function installDebug(g: Game): void {
     rects: (o?: { cartX?: number; shake?: [number, number] }) => g.scene.rects(o),
     peakRects: () => g.scene.peakRects(),
     solver: () => g.scene.solver(),
+    game: g,
   };
 }

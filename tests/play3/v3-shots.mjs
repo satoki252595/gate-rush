@@ -54,7 +54,7 @@ for (const size of sizes) {
   await settle(300); await shot('08-fever-ready'); log.push([size, 'ready', r.ok]);
   r = await ffUntil(() => window.__dbg.state().sim.fever.active, 10, 0.1);
   await settle(250); await shot('09-fever'); log.push([size, 'fever', r.ok]);
-  r = await ffUntil(() => { const f = window.__dbg.state().sim.fever; return f.active && f.leftS < 3.2; }, 6, 0.1);
+  r = await ffUntil(() => { const f = window.__dbg.state().sim.fever; return f.active && f.leftS < 4.6; }, 6, 0.1);
   await settle(150); await shot('10-flood'); log.push([size, 'flood', r.ok]);
   const fin = await page.evaluate(() => window.__dbg.ff(200));
   log.push([size, 'end', fin.sim && fin.sim.result ? fin.sim.result.win : null, fin.t]);

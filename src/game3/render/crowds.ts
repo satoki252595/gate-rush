@@ -205,7 +205,8 @@ void main(){
 interface RSlot { x: number; z: number; j: number; ph: number; vis: boolean; brute: boolean; banner: boolean }
 interface Flung { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; spin: number; yaw: number }
 interface Runner { x: number; z: number; x1: number; z1: number; t: number; dur: number; ph: number }
-export interface SquadView { c: number; n: number; seized: boolean; t: number }
+/** a squad in a gate mouth; announced = the horn blew, the squad gathers behind the arch (k 0..1 through the warning) */
+export interface SquadView { c: number; n: number; seized: boolean; t: number; announced?: boolean; k?: number }
 
 export const DENT_MAX = 0.9;
 
@@ -320,15 +321,27 @@ export class RedHorde {
     this.poofs.length = 0;
     // squads standing in gate mouths (drawn FIRST: they must never lose their instances to the horde) (march in from the front over 0.8 s; seized = dark, hunched)
     for (const q of o.squads) {
-      if (q.n <= 0) continue;
       const gx = CORR_X[q.c];
       const F = Math.min(this.frontAt(gx), GATE_Z - 0.3);
+      if (q.announced) {
+        // the squad gathers: 14 reds run out of the front line to the back of the arch, faster as the strike nears
+        const e = Math.min(1, (q.k ?? 0) * 1.4);
+        for (let k = 0; k < 14 && nh < this.hero.capacity; k++) {
+          const c = k % 7, r = Math.floor(k / 7);
+          const tx = gx + (c - 3) * 0.42, tz = GATE_Z - 0.45 - r * 0.38;
+          const sx = gx + (c - 3) * 0.7, sz = F - 0.2 - r * 0.4;
+          const jog = Math.abs(Math.sin(o.time * 10 + k)) * 0.12;
+          this.hero.set(nh++, sx + (tx - sx) * e, jog, sz + (tz - sz) * e, RED_SCALE * 1.15, k * 1.7, 0, Math.sin(o.time * 8 + k) > 0.6 ? -0.5 : 0, 1, 2.4);
+        }
+        continue;
+      }
+      if (q.n <= 0) continue;
       const show = Math.min(q.n, 36);
       for (let k = 0; k < show && nh < this.hero.capacity; k++) {
         const c = k % 6, r = Math.floor(k / 6);
-        const tx = gx + (c - 2.5) * 0.48 + (r % 2) * 0.2, tz = GATE_Z + 0.45 + r * 0.4;
-        const sx = gx + (c - 2.5) * 0.5, sz = F + 0.1;
-        const u = Math.min(1, q.t / 0.8);
+        const tx = gx + (c - 2.5) * 0.48 + (r % 2) * 0.2, tz = GATE_Z + 1.05 + r * 0.36;
+        const sx = gx + (c - 2.5) * 0.42, sz = GATE_Z - 0.45 - (r % 2) * 0.38;
+        const u = Math.min(1, q.t / 0.45);
         const e = u * u * (3 - 2 * u);
         const flash = Math.sin(o.time * 8 + k) > 0.92 ? -0.6 : 0;
         this.hero.set(nh++, sx + (tx - sx) * e, 0, sz + (tz - sz) * e, RED_SCALE * (q.seized ? 1.2 : 1.1), k * 1.7, 0, q.seized ? -2.6 : flash, q.seized ? 0.9 : 1, q.seized ? 0.6 : 1.6);
