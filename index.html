@@ -37,6 +37,15 @@
   </div>
 </div>
 <noscript>このゲームには JavaScript が必要です。</noscript>
+<script>
+  // Fallback for browsers that cannot run the game bundle at all (very old iOS): if boot never replaced the
+  // loading text, say so in Japanese and offer a reload instead of 「よみこみ中…」 forever.
+  setTimeout(function () {
+    var b = document.getElementById('boot');
+    if (!b || b.getAttribute('data-state')) return;
+    b.innerHTML = '<div style="text-align:center;padding:24px">うまく よみこめなかったみたい…<br><button onclick="location.reload()" style="margin-top:16px;min-height:52px;padding:0 24px;font:inherit;border-radius:16px;border:3px solid #14234B;background:#fff">もういちど よみこむ</button></div>';
+  }, 25000);
+</script>
 <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

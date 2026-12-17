@@ -29,6 +29,7 @@ function swBuildPlugin(): Plugin {
         .replace("const BUILD_ID = '__BUILD_ID__'", `const BUILD_ID = '${id}'`)
         .replace("const PRECACHE = /*__PRECACHE__*/ ['./']", `const PRECACHE = ${JSON.stringify(pre)}`);
       if (src.includes('__BUILD_ID__')) throw new Error('sw.js build id token was not replaced');
+      if (src.includes('/*__PRECACHE__*/')) throw new Error('sw.js precache token was not replaced');
       writeFileSync(swPath, src);
     },
   };

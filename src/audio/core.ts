@@ -138,7 +138,8 @@ export class AudioCore {
   }
 
   // ---------------- music ----------------
-  startMusic(): void {
+  /** fadeInS: 0.06 s at a stage start; longer when music comes back under a result screen */
+  startMusic(fadeInS = 0.06): void {
     this.wantMusic = true;
     if (this.session && Object.keys(this.session).length) return;
     this.session = {};
@@ -149,7 +150,7 @@ export class AudioCore {
     this.xf.normal.hold(t); this.xf.normal.set(1, t);
     this.xf.pinch.hold(t); this.xf.pinch.set(0, t);
     const at = t + 0.03;
-    for (const id of TRACK_IDS) if (this.buffers.has(id)) this.startTrack(id, at, 0.06);
+    for (const id of TRACK_IDS) if (this.buffers.has(id)) this.startTrack(id, at, Math.max(0.01, fadeInS));
   }
 
   private startTrack(id: TrackId, at: number, fadeIn: number): void {

@@ -27,7 +27,7 @@ const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
 const srcDir = process.env.AUDIO_SRC_DIR || cfg.srcDir;
 const SR = cfg.sampleRate;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'grs-music-'));
-const keepDir = process.env.AUDIO_KEEP_DIR || '/tmp/gamebot-qa/v2/audio/build';
+const keepDir = process.env.AUDIO_KEEP_DIR || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/audio/build';
 fs.mkdirSync(keepDir, { recursive: true });
 
 const mono = (ch) => { const n = ch[0].length, m = new Float32Array(n); for (let i = 0; i < n; i++) m[i] = 0.5 * (ch[0][i] + (ch[1] ? ch[1][i] : ch[0][i])); return m; };

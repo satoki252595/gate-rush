@@ -29,10 +29,13 @@ export interface AudioDebug {
 export interface AudioEngine {
   /** Call synchronously inside the pointerup/click handler of a real user gesture (title tap, resume tap, speaker tap). */
   unlock(): void;
-  readonly status: SoundStatus; // 'off' = AudioContext not running (a muted engine reports 'muted')
+  /** 'off' = AudioContext not running, or the music files failed to load (the next unlock() / visibility return
+   *  retries the load). A muted engine reports 'muted'. */
+  readonly status: SoundStatus;
   onStatus(cb: (s: SoundStatus) => void): void;
   setMuted(m: boolean): void;
-  startMusic(): void;
+  /** fadeInS (default 0.06): fade-in of a fresh start; no-op while music is already playing */
+  startMusic(fadeInS?: number): void;
   stopMusic(fadeS?: number): void;
   /** every frame during play; the engine owns the 3 s hysteresis and beat-aligned crossfade */
   update(dt: number, s: { fever: boolean; danger: boolean }): void;

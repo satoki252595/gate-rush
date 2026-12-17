@@ -10,7 +10,7 @@ import { chromium, webkit } from 'playwright';
 import { decode, ebur128 } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const OUT = process.env.OUT || '/tmp/gamebot-qa/v2/audio';
+const OUT = process.env.OUT || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/audio';
 const PORT = 5183;
 const URL_ = `http://localhost:${PORT}/dev/audio.html`;
 const which = process.argv[2] || 'all';

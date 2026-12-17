@@ -9,6 +9,8 @@
 //   switch does not mute Web Audio; the first unlock plays the game_start jingle. Hidden tab -> suspend;
 //   back -> stays 'off' until the next unlock() tap. 'interrupted' and a rejected resume() are retried on the next
 //   tap. Nothing here throws.
+// - Load failures: if the manifest or a music track cannot be fetched/decoded, status is 'off' (the UI shows the
+//   "?" speaker, never "ON") and the missing files are fetched again on the next unlock() and on visibility return.
 import { AudioCore } from './core';
 import { manifestCredits, TRACK_IDS, validateManifest, type AudioManifest, type Credit } from './manifest';
 import { SilentKeeper } from './silent';
@@ -64,6 +66,12 @@ class Engine implements AudioEngine {
   private resumeFails = 0;
   private lastStatus: SoundStatus | null = null;
   private loadStart = 0;
+  /** load state: manifest failed / keys whose fetch or decode failed (cleared when a retry succeeds) */
+  private manifestFailed = false;
+  private readonly failed = new Set<string>();
+  private loading = false;
+  private loadAttempts = 0;
+  private lastAttemptAt = -1e9;
   private firstUnlockMs: number | null = null;
   private runningAtMs: number | null = null;
   private trackStartMs: Record<string, number> = {};
@@ -109,23 +117,47 @@ class Engine implements AudioEngine {
     }
   }
 
+  /** Fetch the manifest (unless already loaded) and every file that is not decoded / fetched / decoding yet.
+   *  Runs at boot and again from retryLoad() after a failure. */
   private async load(): Promise<void> {
+    this.loading = true;
+    this.loadAttempts++;
+    this.lastAttemptAt = now();
     try {
-      const r = await fetch(this.base + 'manifest.json', { cache: 'no-cache' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const m = (await r.json()) as AudioManifest;
-      const errs = validateManifest(m);
-      if (errs.length) this.err('manifest: ' + errs.join(', '));
-      this.manifest = m;
-      this.core?.setManifest(m);
+      if (!this.manifest) {
+        try {
+          const r = await fetch(this.base + 'manifest.json', { cache: 'no-cache' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const m = (await r.json()) as AudioManifest;
+          const errs = validateManifest(m);
+          if (errs.length) this.err('manifest: ' + errs.join(', '));
+          this.manifest = m;
+          this.manifestFailed = false;
+          this.core?.setManifest(m);
+        } catch (e) {
+          this.manifestFailed = true;
+          this.err('manifest load', e);
+          return;
+        }
+      }
+      const m = this.manifest;
+      const want = (key: string) => !this.has(key);
       // the normal track first (it is what the first tap must hear) with the small SFX samples alongside; pinch after
-      const first: [string, string][] = m.tracks?.normal ? [['normal', m.tracks.normal.file]] : [];
-      for (const [id, s] of Object.entries(m.sfx || {})) first.push(['sfx:' + id, s.file]);
+      const first: [string, string][] = m.tracks?.normal && want('normal') ? [['normal', m.tracks.normal.file]] : [];
+      for (const [id, s] of Object.entries(m.sfx || {})) if (want('sfx:' + id)) first.push(['sfx:' + id, s.file]);
       await Promise.all(first.map(([key, file]) => this.fetchOne(key, file)));
-      if (m.tracks?.pinch) await this.fetchOne('pinch', m.tracks.pinch.file);
+      if (m.tracks?.pinch && want('pinch')) await this.fetchOne('pinch', m.tracks.pinch.file);
     } catch (e) {
-      this.err('manifest load', e);
+      this.err('load', e);
+    } finally {
+      this.loading = false;
+      this.emit();
     }
+  }
+
+  /** decoded, fetched (waiting for a context to decode on) or decoding right now */
+  private has(key: string): boolean {
+    return !!this.core?.buffer(key) || this.raw.has(key) || this.decoding.has(key);
   }
 
   private async fetchOne(key: string, file: string): Promise<void> {
@@ -135,8 +167,21 @@ class Engine implements AudioEngine {
       this.raw.set(key, await r.arrayBuffer());
       this.decodePending();
     } catch (e) {
+      this.failed.add(key);
       this.err('fetch ' + file, e);
     }
+  }
+
+  /** the music cannot play: manifest or a track failed to load (SFX samples only degrade the synth layers) */
+  private musicFailed(): boolean {
+    return this.manifestFailed || this.failed.has('normal') || this.failed.has('pinch');
+  }
+
+  /** Fetch again whatever failed. Called from unlock() and onVisible(); one attempt in flight, >= 1.5 s apart. */
+  private retryLoad(): void {
+    if (this.loading || (!this.manifestFailed && this.failed.size === 0)) return;
+    if (now() - this.lastAttemptAt < 1500) return;
+    void this.load();
   }
 
   private decodePending(): void {
@@ -151,8 +196,15 @@ class Engine implements AudioEngine {
         (buf) => {
           this.decodedInfo[key] = { duration: +buf.duration.toFixed(4), sampleRate: buf.sampleRate, ms: Math.round(now() - t0) };
           this.core?.setBuffer(key, buf); // starts the music track if startMusic() is waiting for it
+          this.failed.delete(key);
+          this.emit();
         },
-        (e) => this.err('decode ' + key, e),
+        (e) => {
+          this.decoding.delete(key); // so a retry fetches it again
+          this.failed.add(key);
+          this.err('decode ' + key, e);
+          this.emit();
+        },
       );
     }
   }
@@ -160,7 +212,8 @@ class Engine implements AudioEngine {
   // ---------------- status ----------------
   get status(): SoundStatus {
     if (this.muted) return 'muted';
-    return this.ctx && this.ctx.state === 'running' && !this.hidden ? 'on' : 'off';
+    if (!this.ctx || this.ctx.state !== 'running' || this.hidden) return 'off';
+    return this.musicFailed() ? 'off' : 'on';
   }
 
   onStatus(cb: (s: SoundStatus) => void): void {
@@ -199,6 +252,7 @@ class Engine implements AudioEngine {
       if (this.firstUnlockMs === null) this.firstUnlockMs = Math.round(now() - this.loadStart);
       if (this.unlocks++ === 0 && !this.muted) this.core?.sfx('game_start', undefined, true);
       this.decodePending();
+      this.retryLoad();
       this.emit();
     } catch (e) {
       this.err('unlock', e);
@@ -215,6 +269,7 @@ class Engine implements AudioEngine {
   onVisible(): void {
     // iOS only resumes reliably inside a gesture: stay 'off' (UI shows "tap to resume") until unlock() runs again.
     this.hidden = false;
+    this.retryLoad(); // fetching needs no gesture
     this.emit();
   }
 
@@ -225,9 +280,9 @@ class Engine implements AudioEngine {
   }
 
   // ---------------- music ----------------
-  startMusic(): void {
+  startMusic(fadeInS?: number): void {
     this.wantMusic = true;
-    try { this.core?.startMusic(); } catch (e) { this.err('startMusic', e); }
+    try { this.core?.startMusic(fadeInS); } catch (e) { this.err('startMusic', e); }
   }
 
   stopMusic(fadeS = 0.4): void {
@@ -286,6 +341,7 @@ class Engine implements AudioEngine {
       silentAudio: this.silent.playing,
       audioSession: (() => { try { return (navigator as Navigator & { audioSession?: { type: string } }).audioSession?.type ?? 'n/a'; } catch { return 'n/a'; } })(),
       pending: { fetched: [...this.raw.keys()], decoding: [...this.decoding].filter((k) => !core?.buffer(k)) },
+      load: { manifestFailed: this.manifestFailed, failed: [...this.failed], musicFailed: this.musicFailed(), loading: this.loading, attempts: this.loadAttempts },
       tracks,
       sfx: core ? { voices: core.sfxSynth.activeVoices(), ...core.sfxSynth.stats } : null,
       sinceBootMs: Math.round(now() - this.loadStart),

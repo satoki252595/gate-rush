@@ -1,8 +1,10 @@
 # Credits
 
 Third-party audio used by Gate Rush: Snow Line (ゆきのとりで). Every item is CC0 or CC BY. The licence was checked on
-the source page on 2026-12-17, and the statement found there is quoted below. The game shows the same list on the
-pause menu through `audio.credits()`, which reads `public/audio/manifest.json`.
+the source page on 2026-12-17, and the statement found there is quoted below. The game shows the CC BY items (title,
+author, licence) on the pause menu through `audio.credits()`, which reads `public/audio/manifest.json`, with a link to
+the full credits page `public/credits.html` (served as `./credits.html`: sources, licence links, changes made).
+Keep `public/credits.html` in step with this file when a track or sample changes.
 
 ## Music
 
@@ -51,3 +53,11 @@ Licence statements found:
   `License.txt` in each zip says: "License: (Creative Commons Zero, CC0) http://creativecommons.org/publicdomain/zero/1.0/
   ... Support us by crediting Kenney or www.kenney.nl (this is not mandatory)". "Music Jingles" says "License (Creative
   Commons Zero, CC0) ... Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." We credit Kenney anyway.
+
+## Visual art
+
+All visual art is original and was made for this project. The 3D models, textures, effects and screens are built in
+code (`src/render/`, `src/ui/`). The title diorama (`public/art/title-diorama.jpg`), the win and lose emblems
+(`public/art/emblem-win.jpg`, `public/art/emblem-lose.jpg`) and the app icons (`public/icons/`) are rendered
+in-engine from the same models by `dev/art.ts` + `dev/art.shoot.mjs` (reproducible). No third-party images or fonts are
+shipped and no AI-generated pictures are used. The v1 key art, emblems and icons were removed.

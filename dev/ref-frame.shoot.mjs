@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const base = process.argv[2] || 'http://localhost:5181/dev/ref-frame.html';
-const out = process.argv[3] || '/tmp/gamebot-qa/v2/render';
+const out = process.argv[3] || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/render';
 const tag = process.argv[4] || '';
 const extras = process.argv.includes('--extras');
 fs.mkdirSync(out, { recursive: true });

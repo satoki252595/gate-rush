@@ -18,14 +18,16 @@ npm run test:play -- --url http://localhost:4173/   # idle / wiggle / sweep must
 npm run test:sw               # mirrors production v1, swaps to the new build on one origin, asserts the takeover
 node tests/ui-layout.mjs      # every screen at 4 viewports: button sizes, 80 % line, overlaps, text sizes
 ```
-Evidence goes to `/tmp/gamebot-qa/v2/` (never into git).
+Evidence goes to `$GR_QA_DIR` (default `/tmp/gamebot-qa/v2/`; never into git). Every script also takes `--out`.
+`npm run test:sw -- --skip-build --dist <dir> --skip-mirror --v1 <v1 mirror> --out <dir> --port <port>` re-runs the
+service-worker proof against an existing build (v1 -> v2 takeover, other-project caches kept, no reload mid-stage).
 
 ## 2. Real Safari in the iOS Simulator
 Follow the machine's `ios-sim-web-qa` skill (absolute simctl path, `GameQA-*` devices only, no xcrun/xcodebuild/sudo/safaridriver, no heredocs).
-The real-touch driver lives next to the QA tools (`gamebot-ios-web-qa/v2qa/`):
+The real-touch driver is a local tool outside this repo; its directory is `$GR_SIM_DRIVER_DIR` (ask the owner):
 ```
-node play.mjs --dev se3|i17|pm --url http://localhost:4173/ --stage N --policy deliberate|idle|wiggle|sweep \
-     --open --shots 2,10,30 --video 40 --out /tmp/gamebot-qa/v2/sim/<dev>
+node "$GR_SIM_DRIVER_DIR/play.mjs" --dev se3|i17|pm --url http://localhost:4173/ --stage N --policy deliberate|idle|wiggle|sweep \
+     --open --shots 2,10,30 --video 40 --out "$GR_QA_DIR/sim/<dev>"
 ```
 - It taps the title for real (audio unlock), drives one held finger through `axe serve`, reads `window.__dbg` through the Web Inspector, saves screenshots, an optional video and a JSON with the result and `__dbg.audio()`.
 - Do not edit sources while a dev server run is in progress (HMR reloads the page and the run is void) - prefer `vite preview` of a build.
