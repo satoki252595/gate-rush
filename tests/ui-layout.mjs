@@ -64,6 +64,71 @@ const BLOCKS = [
   '.gr-hearts', '.gr-horde', '.gr-corner', '[data-hud="laneclock"]',
 ];
 
+/** R2.2: on the REAL game (index.html of the same server), stages 2-5 held for the first touch with audio off (no user
+ *  gesture yet, so the AudioContext is suspended), then just after the first touch: the start / drag line, the dig hint,
+ *  the silent-sound line and the ghost hand never overlap each other, and none of them covers the cannon, a gate plate
+ *  or the lane clock, at 375x549 / 402x714 / 440x796. The ghost box is the union of its press-and-drag path. */
+async function fortBand(browser, url) {
+  const fails = [];
+  for (const [w, h] of [[375, 549], [402, 714], [440, 796]]) {
+    const ctx = await browser.newContext({ deviceScaleFactor: 2, hasTouch: true, isMobile: true, viewport: { width: w, height: h } });
+    const page = await ctx.newPage();
+    await page.goto(`${url}/?fort-band`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__dbg && window.__dbg.mode === 'title', null, { timeout: 30000 });
+    await page.evaluate(() => localStorage.setItem('grs3', JSON.stringify({ v: 3, stars: [1, 1, 1, 1, 0], audioHintSeen: true, seenHints: {} })));
+    for (const id of [2, 3, 4, 5]) {
+      for (const phase of ['held', 'touched']) {
+        if (phase === 'held') {
+          await page.evaluate((n) => { localStorage.setItem('grs3', JSON.stringify({ v: 3, stars: [1, 1, 1, 1, 0], audioHintSeen: true, seenHints: {} })); window.__dbg.startStage(n, [], undefined, true); }, id);
+          await page.waitForTimeout(1800); // past the 1.4 s intro camera, the hint bubbles laid out
+        } else {
+          await page.keyboard.down(' '); await page.waitForTimeout(80); await page.keyboard.up(' ');
+          await page.waitForFunction(() => window.__dbg.state().t > 0.2, null, { timeout: 10000 }).catch(() => {});
+          // the key press was a user gesture (audio may run now): force the silent state, so the sound line is in the check
+          await page.evaluate(() => window.__game.audio.onHidden());
+          await page.waitForTimeout(900);
+        }
+        const boxes = {};
+        for (let k = 0; k < 6; k++) { // sample over the 2.6 s ghost cycle: hints are static, the ghost box grows to its path
+          const r = await page.evaluate(() => {
+            const vis = (e) => !!e && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' && Number(getComputedStyle(e).opacity) > 0.05;
+            const rect = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 ? [b.left, b.top, b.right, b.bottom] : null; };
+            const o = {};
+            for (const id2 of ['start', 'drag', 'dig']) { const e = document.querySelector(`[data-hint="${id2}"] .gr-hint-in`) || document.querySelector(`[data-hint="${id2}"]`); const p = e && e.closest('[data-hint]'); if (p && vis(p)) o[id2] = rect(e); }
+            const s = document.querySelector('[data-hud="sound-hint"]'); if (s && s.classList.contains('is-on')) o.sound = rect(s);
+            const g = document.querySelector('.gr-ghost'); const gh = g && g.querySelector('.gr-ghost-hand');
+            if (g && getComputedStyle(g).display !== 'none' && gh) o.ghost = rect(gh);
+            const c = window.__dbg.project('cannon'), cb = window.__dbg.project('cannonBase');
+            o.cannon = [c.x - 26, c.y - 10, c.x + 26, cb.y + 8];
+            const clock = document.querySelector('[data-hud="laneclock"]'); if (clock) o.clock = rect(clock);
+            for (let i = 0; i < 4; i++) { const q = window.__dbg.project('gate' + i); o['gate' + i] = [q.x - 30, q.y - 14, q.x + 30, q.y + 14]; }
+            return o;
+          });
+          for (const [k2, v] of Object.entries(r)) {
+            if (!v) continue;
+            if (!boxes[k2]) boxes[k2] = v.slice();
+            else if (k2 === 'ghost') boxes[k2] = [Math.min(boxes[k2][0], v[0]), Math.min(boxes[k2][1], v[1]), Math.max(boxes[k2][2], v[2]), Math.max(boxes[k2][3], v[3])];
+            else boxes[k2] = v;
+          }
+          await page.waitForTimeout(450);
+        }
+        const hit = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
+        const hints = ['start', 'drag', 'dig', 'sound', 'ghost'].filter((k2) => boxes[k2]);
+        for (let i = 0; i < hints.length; i++) for (let j = i + 1; j < hints.length; j++) {
+          if (hit(boxes[hints[i]], boxes[hints[j]])) fails.push(`${w}x${h} S${id} ${phase}: ${hints[i]} overlaps ${hints[j]} (${boxes[hints[i]].map(Math.round)} / ${boxes[hints[j]].map(Math.round)})`);
+        }
+        for (const k2 of hints.filter((x) => x !== 'ghost')) {
+          for (const o of ['cannon', 'clock', 'gate0', 'gate1', 'gate2', 'gate3']) if (boxes[o] && hit(boxes[k2], boxes[o])) fails.push(`${w}x${h} S${id} ${phase}: ${k2} covers ${o}`);
+        }
+        await page.screenshot({ path: path.join(OUT, `fortband-${w}x${h}-s${id}-${phase}.png`) });
+        console.log(`fort band ${w}x${h} S${id} ${phase}: ${hints.join(', ') || '-'}`);
+      }
+    }
+    await ctx.close();
+  }
+  return fails;
+}
+
 async function startServer() {
   if (process.env.UI_QA_URL) return { url: process.env.UI_QA_URL.replace(/\/$/, ''), close: async () => {} };
   const { createServer } = await import('vite');
@@ -353,6 +418,8 @@ try {
   if (!ONLY) {
     const bf = await behaviour(page, srv.url);
     for (const fl of bf) { report.push(`behaviour: ${fl}`); failCount++; }
+    const ff = await fortBand(browser, srv.url);
+    for (const fl of ff) { report.push(`fort band: ${fl}`); failCount++; }
   }
 } finally {
   await browser.close();

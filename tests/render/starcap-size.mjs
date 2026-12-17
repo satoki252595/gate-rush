@@ -1,5 +1,5 @@
 // R2.1: measure the win card's star captions (クリア / ノーダメージ / あと Nびょう) on the REAL built game:
-// rendered glyph height >= 11 px and every caption inside the card, at 375x549 / 375x667 / 402x714 / 440x796.
+// font size >= 16 px (the game minimum) and every caption inside the card, at 375x549 / 375x667 / 402x714 / 440x796.
 //   node tests/render/starcap-size.mjs --url http://localhost:4173/ [--out DIR]
 // Test setup only: the sim state is edited so stage 2 ends at once with a win (all lanes cleared).
 import { chromium } from 'playwright';
@@ -10,7 +10,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 
 const URL = arg('url', 'http://localhost:4173/');
 const OUT = arg('out', path.join(process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2', 'starcap'));
 fs.mkdirSync(OUT, { recursive: true });
-const MIN_PX = 11;
+const MIN_PX = 16; // R2.2: the real value (the game's minimum text size), not a loose 11 px floor
 let fails = 0;
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fails++; };
 const browser = await chromium.launch();
