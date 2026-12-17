@@ -9,7 +9,8 @@
 //     (render/models/gate.ts; computed here independently of the controller's slot code)
 //   - labels: [data-pill], [data-chain], [data-wall], [data-jp] (jackpot counter / SOLD OUT), [data-pop] pops,
 //     [data-banner] banners (each only while visible)
-// and fails when any label intersects a plate or another label. Banners may cross labels but never a plate.
+// and fails when any label intersects a plate or another label. Banners may cross labels but never a plate or a HUD
+// item (R2: the FEVER! banner used to sit on the sound / menu buttons).
 // Annotated screenshots (plates magenta, labels cyan, violations red) go to <out>/; exit code 1 on any violation.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -93,7 +94,15 @@ function collect() {
   grab('[data-jp]', 'jackpot', '.gr-lab-in');
   grab('[data-pop]', 'pop', null);
   grab('[data-banner]', 'banner', '.gr-banner-in');
-  return { t: s.t, fever: s.fever.active, mode: g.mode, plates, labels };
+  // R2: HUD items a banner must never cover (sound / menu buttons, horde counter, hearts)
+  const hud = [];
+  for (const n of ['sound', 'menu', 'horde', 'hearts']) {
+    const el = document.querySelector(`[data-hud="${n}"]`);
+    if (!el || !vis(el)) continue;
+    const b = el.getBoundingClientRect();
+    if (b.width > 1) hud.push({ name: 'hud:' + n, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom });
+  }
+  return { t: s.t, fever: s.fever.active, mode: g.mode, plates, labels, hud };
 }
 
 const overlap = (a, b, tol = 1) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tol && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > tol;
@@ -101,6 +110,7 @@ const overlap = (a, b, tol = 1) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) >
 function check(f) {
   const bad = [];
   for (const l of f.labels) for (const p of f.plates) if (overlap(l, p)) bad.push({ a: l, b: p, what: `${l.name} covers ${p.name}` });
+  for (const l of f.labels) if (l.kind === 'banner') for (const h of f.hud || []) if (overlap(l, h)) bad.push({ a: l, b: h, what: `${l.name} covers ${h.name}` });
   const ls = f.labels.filter((l) => l.kind !== 'banner');
   for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) if (overlap(ls[i], ls[j])) bad.push({ a: ls[i], b: ls[j], what: `${ls[i].name} overlaps ${ls[j].name}` });
   return bad;
@@ -113,6 +123,7 @@ async function shot(page, f, bad, file) {
     o.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999';
     const add = (r, css) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${r.x0}px;top:${r.y0}px;width:${r.x1 - r.x0}px;height:${r.y1 - r.y0}px;${css}`; o.appendChild(d); };
     for (const p of f.plates) add(p, 'outline:1.5px dashed #ff00ff');
+    for (const p of f.hud || []) add(p, 'outline:1.5px dotted #ffa500');
     for (const l of f.labels) add(l, 'outline:1.5px solid #00e5ff');
     for (const b of bad) { add(b.a, 'background:rgba(255,0,0,.35);outline:2px solid red'); add(b.b, 'outline:2px solid red'); }
     document.body.appendChild(o);

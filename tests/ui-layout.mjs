@@ -5,6 +5,8 @@
 //   - buttons do not overlap each other; key layout blocks do not overlap each other
 //   - every visible text >= 16 px (credits line excepted), titles >= 28 px, text not clipped by its card/button
 //   - lane-clock segments do not overlap; lane pills do not overlap; HUD items do not overlap
+//   - R2: a banner never covers a HUD item, result cards hide the HUD, star-condition lines stay inside the card,
+//     one tap on the lose card retries
 //   - callbacks fire synchronously inside the pointerup listener; the 150 ms double-tap guard holds
 // Exit code 1 on any failure.
 import fs from 'node:fs';
@@ -26,8 +28,15 @@ const STATES = [
   { id: 'win-final', q: 's=win&stars=3&stage=5&hat=4', wait: 1900 },
   { id: 'win-daily', q: 's=win&stars=2&daily=1&stage=2', wait: 1900 },
   { id: 'win-1star', q: 's=win&stars=1&next=1&stage=1', wait: 1900 },
+  // R2 A3: independent star conditions (clear / no damage / within par) with the reason under a missed star
+  { id: 'win-miss-dmg', q: 's=win&next=1&stage=3&cond=1,0,1&time=60', wait: 2300 },
+  { id: 'win-miss-par', q: 's=win&next=1&stage=2&cond=1,1,0&time=71.4', wait: 2300 },
+  { id: 'win-only-clear', q: 's=win&next=1&stage=5&cond=1,0,0&time=95', wait: 2300 },
+  { id: 'win-3-teaser', q: 's=win&next=1&stage=4&cond=1,1,1&time=60', wait: 2300 },
   { id: 'lose-near', q: 's=lose&left=12&lane=2' },
   { id: 'lose-all', q: 's=lose&left=46&lane=-1&stage=4' },
+  // R2 B6: the HUD (horde counter, hearts, buttons) is on when the lose card opens; the card must hide it
+  { id: 'lose-hud', q: 's=lose&left=9&lane=1&hud=1&stage=5', wait: 1200 },
   { id: 'resume', q: 's=resume' },
   { id: 'hud', q: 's=hud&tiers=0,1,2,3&fracs=1,.6,.3,0&hearts=3.5&max=6&horde=1234&sound=off' },
   { id: 'hud-8hearts', q: 's=hud&tiers=0,0,1,2&hearts=7.5&max=8&horde=12345' },
@@ -49,8 +58,8 @@ const BLOCKS = [
   '.gr-logo', '.gr-title-tap-in', '.gr-soundline', '.gr-title-row', '.gr-streak', '.gr-scr-snd',
   '.gr-sel-head', '.gr-daily-row', '.gr-sel-list', '.gr-hatrow',
   '.gr-pause-title', '.gr-pause-btns', '.gr-soundrow', '.gr-credits',
-  '.gr-col .gr-emblem', '.gr-win-title', '.gr-stars', '.gr-score', '.gr-win-line', '.gr-picks-wrap', '.gr-btnrow',
-  '.gr-emblem-wrap--lose .gr-emblem', '.gr-lose-title', '.gr-reason span', '.gr-left', '.gr-left-bar', '.gr-lose-btns',
+  '.gr-col .gr-emblem', '.gr-win-title', '.gr-stars', '.gr-starcaps', '.gr-scorerow', '.gr-score', '.gr-win-line', '.gr-picks-wrap', '.gr-btnrow',
+  '.gr-emblem-wrap--lose .gr-emblem', '.gr-lose-title', '.gr-reason span', '.gr-left', '.gr-left-bar', '.gr-beaten', '.gr-lose-btns',
   '.gr-resume-play', '.gr-resume-t', '.gr-toast',
   '.gr-hearts', '.gr-horde', '.gr-corner', '[data-hud="laneclock"]',
 ];
@@ -67,7 +76,7 @@ async function startServer() {
 function audit(blocks) {
   const W = innerWidth, H = innerHeight, fails = [];
   const SINGLE = '.gr-btn, .gr-ibtn, .gr-title-text, .gr-resume-t, .gr-title-tap-in, .gr-reason, .gr-left, .gr-score, .gr-win-line, '
-    + '.gr-picks-lbl, .gr-pick-name, .gr-stage-name, .gr-stage-meta, .gr-daily-txt, .gr-daily-side, .gr-hatcell, .gr-hatrow-lbl, '
+    + '.gr-picks-lbl, .gr-pick-name, .gr-stage-name, .gr-stage-next, .gr-starcap, .gr-beaten, .gr-stage-meta, .gr-daily-txt, .gr-daily-side, .gr-hatcell, .gr-hatrow-lbl, '
     + '.gr-toast, .gr-streak, .gr-title-row, .gr-logo-en, .gr-hud, .gr-lab-in, .gr-banner-in, .gr-pop, .gr-soundrow';
   const vis = (el) => {
     const r = el.getBoundingClientRect();
@@ -153,6 +162,27 @@ function audit(blocks) {
     if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.boxShadow !== 'none') fails.push(`lane clock ${i + 1}: segment has button chrome`);
     const tr = s.querySelector('.gr-seg-track');
     if (!tr || tr.getBoundingClientRect().height > 12) fails.push(`lane clock ${i + 1}: track missing or thicker than 12 px`);
+  });
+  // R2 rules: (1) a banner (FEVER! etc.) never covers a HUD item (sound / menu buttons, horde counter, hearts);
+  // (2) a result card hides the HUD completely (the lose emblem used to sit on the horde counter);
+  // (3) the star-condition lines are inside the card column and the page, one line each
+  const hudItems = ['sound', 'menu', 'horde', 'hearts'].map((n) => [n, document.querySelector('[data-hud="' + n + '"]')]);
+  document.querySelectorAll('[data-banner]').forEach((b) => {
+    const bi = b.querySelector('.gr-banner-in');
+    const br = bi && vis(bi);
+    if (!br) return;
+    for (const [n, e] of hudItems) { const hr = e && vis(e); if (hr && inter(br, hr) > 1) fails.push('banner covers the HUD ' + n); }
+  });
+  if (document.querySelector('[data-screen="win"], [data-screen="lose"]')) {
+    for (const [n, e] of hudItems) { const hr = e && vis(e); if (hr) fails.push('result screen open but HUD ' + n + ' is visible'); }
+    const hud = document.querySelector('.gr-hud');
+    if (hud && vis(hud)) fails.push('result screen open but the HUD layer is visible');
+  }
+  document.querySelectorAll('.gr-starcap').forEach((c) => {
+    const r = vis(c), col = c.closest('.gr-col');
+    if (!r || !col) return;
+    const cr = col.getBoundingClientRect();
+    if (r.left < cr.left - 1 || r.right > cr.right + 1 || r.left < 0 || r.right > W || r.bottom > 0.8 * H) fails.push('star caption outside the card: ' + c.textContent);
   });
   const reason = document.querySelector('.gr-reason span');
   if (reason && vis(reason) && /L\d/.test(reason.textContent)) fails.push(`lose reason uses lane codes: "${reason.textContent}"`);
@@ -262,6 +292,17 @@ async function behaviour(page, url) {
   e = await last();
   if (!e || e.name !== 'resume' || e.ev !== 'pointerup') fails.push(`pause resume: got ${JSON.stringify(e)}`);
 
+  // lose: tapping the card (not a button) retries; the stage-select button does not
+  await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
+  await page.waitForTimeout(250);
+  await page.touchscreen.tap(187, 60);
+  e = await last();
+  if (!e || e.name !== 'retry' || e.ev !== 'pointerup') fails.push(`lose card tap: expected retry@pointerup, got ${JSON.stringify(e)}`);
+  await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
+  await page.waitForTimeout(250);
+  await tap('[data-screen="lose"] [data-action="select"]');
+  e = await last();
+  if (!e || e.name !== 'select') fails.push(`lose select button: expected select, got ${JSON.stringify(e)}`);
   // lose retry, resume overlay
   await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
   await page.waitForTimeout(250);

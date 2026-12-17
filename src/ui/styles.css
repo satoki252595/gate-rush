@@ -741,11 +741,11 @@
 [data-hc="s"] .gr-score-num { font-size: 30px; }
 [data-hc="s"] .gr-score { margin: -2px 0; }
 [data-hc="s"] .gr-pick { height: 106px; }
-[data-hc="s"] .gr-stars { height: 52px; gap: 62px; }
+[data-hc="s"] .gr-stars { height: 52px; gap: 52px; }
 [data-hc="s"] .gr-stars.has-teaser { height: 84px; }
 [data-hc="s"] .gr-star { width: 46px; height: 46px; }
 [data-hc="s"] .gr-teaser { width: 220px; height: 84px; }
-[data-hc="s"] .gr-starcaps { grid-template-columns: repeat(3, 108px); margin-top: 0; }
+[data-hc="s"] .gr-starcaps { grid-template-columns: repeat(3, 100px); margin-top: 0; }
 [data-hc="s"] .gr-win-line { padding: 2px 12px; }
 [data-hc="s"] .gr-cheer { width: 34px; height: 40px; }
 [data-hc="s"] .gr-pick-ico { width: 30px; height: 30px; }
