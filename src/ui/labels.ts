@@ -294,17 +294,21 @@ export function createLabels(root: HTMLElement): LabelsApi {
     const inn = h('div', 'gr-banner-in');
     el.appendChild(inn);
     fxLayer.appendChild(el);
-    return { el, inn, a: null as Animation | null, t: -1e9, end: -1e9, hgt: 0, y: NaN };
+    return { el, inn, a: null as Animation | null, t: -1e9, end: -1e9, hgt: 0, y: NaN, top: false };
   });
   function bannerSlot(b: (typeof banners)[number]): void {
     if (!fr) return;
     const avail = Math.max(24, fr.bannerBottom - fr.bannerTop);
-    const y = (fr.bannerTop + fr.bannerBottom) / 2;
+    // fit: the 1.14 entry overshoot must stay inside the band too
+    const k = b.hgt > 0 ? Math.min(1, avail / (b.hgt * 1.14)) : 1;
+    // R2: the band is never left through its top edge (the HUD sits above it); the FEVER title hugs the top edge of the
+    // band so it stays clear of the wall-HP pills lower down (they sit on the wall faces, not under the lane clock)
+    const half = b.hgt > 0 ? (b.hgt * 1.14 * k) / 2 : 0;
+    const mid = (fr.bannerTop + fr.bannerBottom) / 2;
+    const y = Math.max(b.top ? fr.bannerTop + half : mid, fr.bannerTop + half);
     if (Math.abs(y - b.y) < 0.5) return;
     b.y = y;
     b.el.style.top = `${y.toFixed(1)}px`;
-    // fit: the 1.14 entry overshoot must stay inside the band too
-    const k = b.hgt > 0 ? Math.min(1, avail / (b.hgt * 1.14)) : 1;
     b.el.style.scale = k < 0.999 ? k.toFixed(3) : '';
   }
 
@@ -486,6 +490,7 @@ export function createLabels(root: HTMLElement): LabelsApi {
       }
       slot.a?.cancel();
       slot.t = tn;
+      slot.top = style === 'fever';
       slot.el.className = `gr-banner gr-banner--${style}`;
       slot.el.style.opacity = '';
       const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));

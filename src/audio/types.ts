@@ -40,6 +40,8 @@ export interface AudioEngine {
   /** every frame during play; the engine owns the 3 s hysteresis and beat-aligned crossfade */
   update(dt: number, s: { fever: boolean; danger: boolean }): void;
   sfx(name: SfxName, o?: SfxOpts): void;
+  /** FEVER show: immediate (not next-beat) music lift: fast crossfade into the pinch track + low-pass sweep open */
+  feverLift(sweepS?: number): void;
   duck(seconds?: number): void;
   lowpassDip(seconds?: number): void;
   setPaused(p: boolean): void;

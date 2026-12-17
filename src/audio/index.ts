@@ -300,6 +300,10 @@ class Engine implements AudioEngine {
     try { this.core.sfx(name, o); } catch (e) { this.err('sfx ' + name, e); }
   }
 
+  feverLift(sweepS?: number): void {
+    try { this.core?.feverLift(sweepS); } catch (e) { this.err('feverLift', e); }
+  }
+
   duck(seconds = 1): void {
     try { this.core?.duck(seconds); } catch (e) { this.err('duck', e); }
   }

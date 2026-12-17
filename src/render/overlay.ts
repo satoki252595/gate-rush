@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const VS = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const FS = /* glsl */ `
-uniform vec4 uFlash; uniform float uRage; uniform float uWash; uniform float uSurge; uniform float uSpeed; uniform float uTime; uniform float uAspect;
+uniform vec4 uFlash; uniform float uRage; uniform float uWash; uniform float uSurge; uniform float uSpeed; uniform float uGold; uniform float uTime; uniform float uAspect;
 varying vec2 vUv;
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 void main() {
@@ -25,6 +25,8 @@ void main() {
     float k = streak * uSpeed * 0.55;
     if (k > a * 0.5) { c = mix(c, vec3(1.0, 0.95, 0.7), k); a = max(a, k); }
   }
+  // FEVER show: warm gold wash, strongest at the screen edge and thin over the lanes (R2 B5, gone by 0.8 s)
+  if (uGold > 0.0) { float k = uGold * (0.1 + 0.5 * edge); c = mix(c, vec3(1.0, 0.84, 0.32), k / max(a + k, 0.001)); a = max(a, k); }
   // lose wash
   if (uWash > 0.0) { float k = uWash * (0.35 + 0.45 * edge); c = mix(c, vec3(0.8, 0.08, 0.08), k / max(a + k, 0.001)); a = max(a, k); }
   // flash on top
@@ -44,13 +46,15 @@ export class Overlay {
   wash = 0;
   surge = 0;
   speed = 0;
+  /** FEVER show gold wash 0..1 (set by FeverShow) */
+  gold = 0;
 
   constructor(time: THREE.IUniform) {
     const g = new THREE.PlaneGeometry(2, 2);
     const m = new THREE.ShaderMaterial({
       vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false,
       uniforms: {
-        uFlash: { value: new THREE.Vector4() }, uRage: { value: 0 }, uWash: { value: 0 }, uSurge: { value: 0 }, uSpeed: { value: 0 },
+        uFlash: { value: new THREE.Vector4() }, uRage: { value: 0 }, uWash: { value: 0 }, uSurge: { value: 0 }, uSpeed: { value: 0 }, uGold: { value: 0 },
         uTime: time, uAspect: { value: 0.68 },
       },
     });
@@ -83,7 +87,8 @@ export class Overlay {
     this.u.uWash.value = this.wash;
     this.u.uSurge.value = this.surge;
     this.u.uSpeed.value = this.speed;
+    this.u.uGold.value = this.gold;
     this.u.uAspect.value = aspect;
-    this.mesh.visible = fa > 0 || this.rage > 0 || this.wash > 0 || this.surge > 0 || this.speed > 0;
+    this.mesh.visible = fa > 0 || this.rage > 0 || this.wash > 0 || this.surge > 0 || this.speed > 0 || this.gold > 0;
   }
 }

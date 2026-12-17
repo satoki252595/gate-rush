@@ -340,15 +340,16 @@ export class SfxSynth {
         this.osc(v, 'sine', 1320, t, 0.4, 0.13, { attack: 0.002 });
         this.osc(v, 'sine', 2640, t, 0.2, 0.03, { attack: 0.002 });
         break;
-      case 'fever_start': { // stinger on the next beat + whoosh up into it
-        const nb = this.hooks.nextBeat(t);
-        const tb = nb !== null && nb - t < 0.6 ? nb : t + 0.05;
-        this.noise(v, Math.max(t, tb - 0.35), 0.4, 0.16, 'bandpass', 300, { f1: 5000, q: 1, attack: 0.3, shape: 'lin' });
+      case 'fever_start': { // R2 show: sub boom + bright chord ON the flash frame, rising bell run + air sweep (0.8 s)
+        const tb = t + 0.02;
+        this.osc(v, 'sine', 90, tb, 0.5, 0.5, { f1: 40, attack: 0.004 });
+        this.noise(v, tb, 0.6, 0.15, 'bandpass', 500, { f1: 7000, q: 1, attack: 0.5, shape: 'lin' });
         for (const m of [60, 64, 67, 72]) {
-          this.osc(v, 'sawtooth', hz(m + ks), tb, 0.6, 0.06, { lp: 600, lp1: 4000, attack: 0.01 });
-          this.osc(v, 'triangle', hz(m + ks), tb, 0.6, 0.08, { attack: 0.005 });
+          this.osc(v, 'sawtooth', hz(m + ks), tb, 0.7, 0.06, { lp: 900, lp1: 5000, attack: 0.01 });
+          this.osc(v, 'triangle', hz(m + ks), tb, 0.7, 0.08, { attack: 0.005 });
         }
-        this.bell(v, 84 + ks, tb, 0.2, 0.5);
+        [72, 76, 79, 84, 88].forEach((m, i) => this.bell(v, m + ks, tb + 0.12 + i * 0.1, 0.14, 0.5));
+        this.noise(v, tb + 0.1, 0.5, 0.05, 'highpass', 8000, { attack: 0.2, shape: 'lin' });
         break;
       }
       case 'giant_stomp':
