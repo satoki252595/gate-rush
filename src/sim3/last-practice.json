@@ -1,0 +1,189 @@
+[
+ {
+  "label": "committed",
+  "P": {
+   "id": 0,
+   "name": "れんしゅう",
+   "look": 1,
+   "R0": 13000,
+   "rho": 6,
+   "rhoT": 40,
+   "Fr": 790,
+   "guard": 0,
+   "arm": 0,
+   "plug": [
+    18,
+    0,
+    48
+   ],
+   "plugVar": 0.1,
+   "sortie": {
+    "first": [
+     25,
+     30
+    ],
+    "every": [
+     14,
+     18
+    ],
+    "squad": [
+     8,
+     12
+    ],
+    "warn": 6,
+    "max": 2
+   },
+   "glow": {
+    "first": [
+     3,
+     8
+    ],
+    "len": 4,
+    "tele": 3,
+    "gap": [
+     1.5,
+     4
+    ],
+    "mult": 4,
+    "open": true
+   },
+   "goldStar": 0.31,
+   "K": {
+    "FEVER_FILL": 3000,
+    "F0": 0.6,
+    "FRONT_FALL_MAX": 0.013
+   }
+  },
+  "rows": [
+   {
+    "name": "newcomer wins",
+    "value": "100%",
+    "ok": true,
+    "target": ">= 85%"
+   },
+   {
+    "name": "newcomer median time",
+    "value": "62.4 s",
+    "ok": true,
+    "target": "45-70 s"
+   },
+   {
+    "name": "newcomer losses: share of the reds defeated (median)",
+    "value": "no losses",
+    "ok": true,
+    "target": ">= 50%"
+   },
+   {
+    "name": "\"nothing\" loses, not before 40 s",
+    "value": "wins 0%, earliest loss 51.0 s",
+    "ok": true,
+    "target": "wins 0%, loss >= 40 s"
+   },
+   {
+    "name": "\"hold x20 only\" wins take at least 80 s",
+    "value": "wins 1%, fastest 103.8 s",
+    "ok": true,
+    "target": "every win >= 80 s"
+   },
+   {
+    "name": "human model wins (25% / 10% slips)",
+    "value": "100% / 100%",
+    "ok": true,
+    "target": ">= 97%"
+   },
+   {
+    "name": "earliest loss, any bot",
+    "value": "51.0 s (nothing)",
+    "ok": true,
+    "target": ">= 40 s"
+   },
+   {
+    "name": "(front, human 25% + 10%) below the gate row, median share of a win (p90)",
+    "value": "0% (0%)",
+    "ok": true,
+    "target": "<= 10%"
+   },
+   {
+    "name": "(front, human 25% + 10%) wins with the line below the gate row in their last 10 s",
+    "value": "0%",
+    "ok": true,
+    "target": "none"
+   },
+   {
+    "name": "(front, human 25% + 10%) median front once x99 is open (wins)",
+    "value": "0.63",
+    "ok": true,
+    "target": ">= 0.45"
+   },
+   {
+    "name": "(front, human 25% + 10%) highest front within 10 s of x999 opening or a FEVER pop (median)",
+    "value": "0.79",
+    "ok": true,
+    "target": ">= 0.6"
+   },
+   {
+    "name": "(front, human 25% + 10%) front when the last red falls (median)",
+    "value": "0.96",
+    "ok": true,
+    "target": ">= 0.85"
+   },
+   {
+    "name": "(front, human 25% + 10%) longest still stretch (front inside 0.02), p90 of runs (max)",
+    "value": "7.00 s (8.50 s)",
+    "ok": true,
+    "target": "<= 8 s"
+   },
+   {
+    "name": "(front, human 25% + 10%) losses: slide from the gate row to the fort, p10 (min)",
+    "value": "19.53 s (19.20 s)",
+    "ok": true,
+    "target": ">= 8 s"
+   },
+   {
+    "name": "newcomer front (as the lines): below / belowEnd / after x99 / after 10 s / at end / still p90",
+    "value": "0% / 0% / 49.2% / 64.5% / 92.8% / 13.0 s",
+    "ok": null
+   },
+   {
+    "name": "front at 30 s / 60 s, median: human / newcomer",
+    "value": "0.89 / undefined; 0.38 / 0.77",
+    "ok": null
+   },
+   {
+    "name": "first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%",
+    "value": "29.3 s (28.0-30.9) / 14.3 s (12.6-16.7)",
+    "ok": null
+   },
+   {
+    "name": "newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean)",
+    "value": "16.4 / 6% / 2.0 / 0.00",
+    "ok": null
+   },
+   {
+    "name": "weaker newcomer (40% slips, 1.2 s reaction, FEVER found after 8 s full): wins / median time / reds defeated in losses",
+    "value": "100% / 66.7 s / no losses",
+    "ok": null
+   },
+   {
+    "name": "human 25%: median time / >95 s / slow reader (0.8 s) wins",
+    "value": "30.4 s / 0% / 100%",
+    "ok": null
+   },
+   {
+    "name": "single and small rules (win%, median time)",
+    "value": "hold-x20 1% 69.1, hold-biggest 100% 66.2, dig-first 100% 32.2, sweep-1 100% 43.0, sweep-2 100% 40.7, sweep-4 100% 40.7, biggest-open 100% 33.6, reactive 0% 57.4, reactive-rings 100% 30.3, x20-fever-x999 1% 69.1, x20-x99-fever-x999 100% 33.9, glow-chaser 1% 69.1",
+    "ok": null
+   },
+   {
+    "name": "planner wins / median time",
+    "value": "100% / 29.1 s",
+    "ok": null
+   },
+   {
+    "name": "gold share of wins (median): human 10% / newcomer; third star share of wins human 10%",
+    "value": "36% / 28%; 81%",
+    "ok": null
+   }
+  ]
+ }
+]

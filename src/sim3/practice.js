@@ -39,6 +39,7 @@ for (const cf of configs) {
   const add = (key, spec, seeds) => { if (seeds > 0) cells.push({ key, st: ST, spec, over, seeds, k0: FRESH }); };
   const H = (slip, react = 0.35) => ({ kind: 'human', opts: { react, slip, plan: HUMAN_PLAN } });
   add('newcomer', { kind: 'human', opts: { ...NEWCOMER } }, SEEDS);
+  add('newcomer-weak', { kind: 'human', opts: { ...NEWCOMER, slip: 0.4, react: 1.2, popDelay: 8 } }, SEEDS); // reported only
   add('h25', H(0.25), SEEDS); add('h10', H(0.1), SEEDS); add('h25-slow', H(0.25, 0.8), SEEDS);
   for (const n of LAZY) add(n, { kind: 'lazy', name: n }, SEEDS);
   add('planner', { kind: 'planner', opts: {} }, PSEEDS);
@@ -82,6 +83,8 @@ for (const cf of configs) {
   info('first FEVER pop, median (p10-p90), runs with x99 open: newcomer / human 25%', ['newcomer', 'h25'].map((k) => { const a = firstPop(X[k]); return `${f1(median(a))} s (${f1(quant(a, 0.1))}-${f1(quant(a, 0.9))})`; }).join(' / '));
   info('newcomer: left plug open (median, s) / x999 open by its FEVER / sorties stood / gates seized (mean)',
     `${f1(median(nc.map((r) => r.plugOpen[0])))} / ${pc(nc.filter((r) => r.plugBlast[2]).length / nc.length)} / ${f1(agg(nc).seized >= 0 ? nc.reduce((x, r) => x + r.sorties, 0) / nc.length : null)} / ${agg(nc).seized.toFixed(2)}`);
+  const nw = X['newcomer-weak'], nwL = nw.filter((r) => !r.win);
+  info('weaker newcomer (40% slips, 1.2 s reaction, FEVER found after 8 s full): wins / median time / reds defeated in losses', `${pc(W('newcomer-weak'))} / ${f1(agg(nw).tMed)} s / ${nwL.length ? pc(median(nwL.map(defeated))) : 'no losses'}`);
   info('human 25%: median time / >95 s / slow reader (0.8 s) wins', `${f1(agg(X.h25).tMed)} s / ${pc(X.h25.filter((r) => r.time > 95).length / X.h25.length)} / ${pc(W('h25-slow'))}`);
   info('single and small rules (win%, median time)', LAZY.filter((n) => n !== 'nothing').map((n) => `${n} ${pc(W(n))} ${f1(agg(X[n]).tMed)}`).join(', '));
   if (X.planner) info('planner wins / median time', `${pc(W('planner'))} / ${f1(agg(X.planner).tMed)} s`);
