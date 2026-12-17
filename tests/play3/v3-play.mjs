@@ -57,7 +57,11 @@ async function playOut(page, W, H, opts = {}) {
       await page.click('#b-resume');
       await sleep(150);
       const c = await page.evaluate(() => ({ mode: window.__dbg.state().mode, enabled: window.__dbg.input().enabled }));
-      checks.pause = { paused: a.mode === 'paused' && a.screen === 'pause', inputOffWhilePaused: !a.enabled, frozen: b2 === a.tick, resumed: c.mode === 'play' && c.enabled };
+      // P2d: after a resume the game is back at hold-to-start: the sim does not run until the thumb is down again
+      const h0 = await page.evaluate(() => ({ tick: window.__dbg.state().tick, holding: window.__dbg.state().holding }));
+      await sleep(400);
+      const h1 = await page.evaluate(() => window.__dbg.state().tick);
+      checks.pause = { paused: a.mode === 'paused' && a.screen === 'pause', inputOffWhilePaused: !a.enabled, frozen: b2 === a.tick, resumed: c.mode === 'play' && c.enabled, holdsAfterResume: h0.holding && h1 === h0.tick };
       await page.mouse.move(fx, fy); await page.mouse.down(); downs++;
       continue;
     }
@@ -76,7 +80,11 @@ async function playOut(page, W, H, opts = {}) {
       await page.mouse.click(Math.round(W / 2), Math.round(H / 2));
       await sleep(200);
       const c = await page.evaluate(() => ({ mode: window.__dbg.state().mode, enabled: window.__dbg.input().enabled }));
-      checks.hidden = { hidden: a.mode === 'hidden', inputOff: !a.enabled, frozen: b2.tick === a.tick, overlay: b2.screen === 'hidden', resumedByTap: c.mode === 'play' && c.enabled };
+      // P2d: after a resume the game is back at hold-to-start: the sim does not run until the thumb is down again
+      const h0 = await page.evaluate(() => ({ tick: window.__dbg.state().tick, holding: window.__dbg.state().holding }));
+      await sleep(400);
+      const h1 = await page.evaluate(() => window.__dbg.state().tick);
+      checks.hidden = { hidden: a.mode === 'hidden', inputOff: !a.enabled, frozen: b2.tick === a.tick, overlay: b2.screen === 'hidden', resumedByTap: c.mode === 'play' && c.enabled, holdsAfterResume: h0.holding && h1 === h0.tick };
       await page.mouse.move(fx, fy); await page.mouse.down(); downs++;
       continue;
     }
