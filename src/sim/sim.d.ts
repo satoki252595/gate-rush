@@ -37,7 +37,10 @@ export interface SimInput { touch: boolean; x: number; flick: boolean }
 export interface SimResult {
   win: boolean; time: number; reason: string | null; hearts: number; leftPct: number; stars: number; score: number; units: number;
   feverShare: number; peakBodies: number; peakRed: number; peakRedRaw: number; breached: number[]; jpCashed: boolean;
+  /** R2: one star each for clear, no heart bleed at all, clear within par (time <= par) */
+  starConds: StarConds;
 }
+export interface StarConds { clear: boolean; noDamage: boolean; inPar: boolean; par: number; time: number; heartsLost: number }
 export type Pick = 'rapid' | 'thick' | 'frost' | 'slow' | 'sharp' | 'lucky';
 export function createStage(stageId: number, seed?: number | null, picks?: Pick[], opts?: { autoFever?: boolean; params?: StageParams; pickMass?: number }): SimState;
 export function step(s: SimState, input: SimInput): SimState;

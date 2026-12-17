@@ -316,18 +316,20 @@ export const isOver = (s) => s.over;
 export function result(s) {
   const left = s.lanes.reduce((a, L) => a + L.m, 0);
   const jpAll = s.lanes.every((L) => !L.jp || L.jp.ch === 0);
-  let stars = 0;
-  if (s.win) {
-    stars = 1;
-    if (s.t <= s.p.par) stars = 2;
-    if (s.t <= s.p.par && s.stats.heartsLost < 1e-9 && jpAll) stars = 3;
-  }
+  // R2 stars: three independent, explainable conditions, one star each (the result and stage-select screens say
+  // which one is missing): clear / no heart bleed at all / clear within par. (v4 tied the 3rd star to par AND no
+  // bleed AND every jackpot charge, so the same no-damage win gave 1 or 3 stars with no reason shown.)
+  const starConds = {
+    clear: s.win, noDamage: s.win && s.stats.heartsLost < 1e-9, inPar: s.win && s.t <= s.p.par,
+    par: s.p.par, time: s.t, heartsLost: s.stats.heartsLost,
+  };
+  const stars = s.win ? 1 + (starConds.noDamage ? 1 : 0) + (starConds.inPar ? 1 : 0) : 0;
   const score = s.win ? stars * 1000 + s.stats.delivered + 200 * Math.max(0, s.hearts) + Math.max(0, s.p.par - s.t) * 20 : 0;
   const breached = s.lanes.map((L, i) => (!L.cleared && L.f <= K.BREACH ? i : -1)).filter((i) => i >= 0);
   return {
     win: s.win, time: s.t, reason: s.reason, hearts: s.hearts, leftPct: (100 * left) / s.total0, stars, score,
     units: s.stats.delivered, feverShare: s.stats.delivered > 0 ? s.stats.feverExtra / s.stats.delivered : 0,
-    peakBodies: s.stats.peakBodies, peakRed: s.stats.peakRed, peakRedRaw: s.stats.peakRedRaw, breached, jpCashed: jpAll,
+    peakBodies: s.stats.peakBodies, peakRed: s.stats.peakRed, peakRedRaw: s.stats.peakRedRaw, breached, jpCashed: jpAll, starConds,
   };
 }
 
