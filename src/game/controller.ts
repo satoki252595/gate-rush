@@ -97,7 +97,8 @@ class Game {
       lanePop: (text, lane, style) => {
         const f = Math.min(this.r.drawnFront(lane), K.RIM);
         const p = this.r.project(laneCentre(lane), 1.2, f);
-        this.ui.labels.pop(text, p.x, p.y, style);
+        const hw = this.ui.labels.measure(`pop-${style}`, text).w * 0.6 + 4; // keep the whole word on screen (lane 4 is at the edge)
+        this.ui.labels.pop(text, Math.max(hw, Math.min(this.W - hw, p.x)), p.y, style);
       },
       lineFly: (lane, z, cost) => {
         const from = this.r.project(laneCentre(lane), 0.3, z);

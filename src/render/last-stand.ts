@@ -40,12 +40,12 @@ void main() {
   float shrink = mix(1.0, 0.45 + 0.4 * h1(di + 9.0), brk);
   float yj = (h1(di + 4.0) - 0.5) * 0.3 * brk;
   float cx = abs(fx - 0.5) / (0.36 * shrink);
-  float cy = abs(vUv.y - 0.5 - yj) / 0.19;
+  float cy = abs(vUv.y - 0.5 - yj) / 0.24;
   float d = max(cx, cy);
   float inside = (1.0 - step(1.0, d)) * (1.0 - drop);
-  float rim = step(0.7, d);
+  float rim = step(0.62, d);
   float pulse = st.z > 0.5 ? 0.6 : 0.5 + 0.5 * sin(uTime * 9.0);
-  vec3 fill = vec3(0.93, 0.97, 1.0);
+  vec3 fill = vec3(0.36, 0.68, 1.0);
   vec3 gc = vec3(1.0, 0.2, 0.15);
   float glow = 0.0;
   if (st.x > 1.5) { fill = mix(vec3(1.0, 0.78, 0.2), vec3(1.0, 0.96, 0.7), pulse * 0.6); gc = vec3(1.0, 0.8, 0.25); glow = 0.55 + 0.25 * pulse; }
@@ -91,7 +91,7 @@ export class LastStandLine {
 
   constructor(readonly line: number, reduced: boolean) {
     this.reduced = reduced;
-    const depth = 1.2; // sim units across the decal (the rope itself is ~0.4 of it)
+    const depth = 1.6; // sim units across the decal (the rope itself is ~0.4 of it)
     const pos: number[] = [], uv: number[] = [], lane: number[] = [], idx: number[] = [];
     for (let i = 0; i < 4; i++) {
       const x0 = laneCentre(i) - 1.45, x1 = laneCentre(i) + 1.45;
@@ -173,7 +173,7 @@ export class TempoMarks {
 
   constructor(reduced: boolean) {
     this.reduced = reduced;
-    const g = new THREE.PlaneGeometry(2.3, 3.0 * ZK).rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(2.7, 3.6 * ZK).rotateX(-Math.PI / 2);
     for (let i = 0; i < 4; i++) {
       const m = new THREE.ShaderMaterial({
         vertexShader: AVS, fragmentShader: AFS, transparent: true, depthWrite: false,
