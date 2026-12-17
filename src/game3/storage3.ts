@@ -15,7 +15,8 @@ export interface Save3 {
   mute: boolean;
   /** one-time hints already shown */
   seen: Record<string, boolean>;
-  /** P2c: best stars on the practice stage (id 0); 0 = never cleared (the title then goes straight into it) */
+  /** P2c: best stars on the practice stage (id 0, out of 2: clear + gates, no gold-rush star); 0 = never cleared (the
+   *  title then goes straight into it) */
   practice: number;
 }
 
@@ -64,7 +65,7 @@ export function unlocked(d: Save3, stageId: number): boolean { return stageId <=
 /** record a finished attempt; returns the updated save */
 export function recordResult(d: Save3, stageId: number, win: boolean, stars: number, time: number): Save3 {
   if (stageId === 0) { // the practice stage keeps its own record (it never unlocks or counts as a stage)
-    if (win) d.practice = Math.max(d.practice, Math.max(1, stars));
+    if (win) d.practice = Math.max(d.practice, Math.max(1, Math.min(2, stars)));
     writeSave3(d);
     return d;
   }

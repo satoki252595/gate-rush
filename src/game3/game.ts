@@ -157,7 +157,7 @@ export class Game {
       b.dataset.stage = String(id);
       const stars = id === 0 ? this.save.practice : this.save.stars[id - 1] || 0;
       if (id === 0) b.classList.add('practice');
-      b.innerHTML = `<span class="n">${id === 0 ? 'れ' : id}</span><span class="t">${info.name}<small>${open || !info.ready ? info.sub : 'まえの ステージを クリア'}</small></span><span class="s">${[1, 2, 3].map((k) => `<b class="${k <= stars ? 'on' : ''}">★</b>`).join('')}</span>`;
+      b.innerHTML = `<span class="n">${id === 0 ? 'れ' : id}</span><span class="t">${info.name}<small>${open || !info.ready ? info.sub : 'まえの ステージを クリア'}</small></span><span class="s">${(id === 0 ? [1, 2] : [1, 2, 3]).map((k) => `<b class="${k <= stars ? 'on' : ''}">★</b>`).join('')}</span>`;
       if (open) b.addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.audio.startMusic(); this.begin(id); });
       list.appendChild(b);
     }
@@ -505,7 +505,9 @@ export class Game {
     this.input.release();
     this.input.enabled = false;
     const r = ses.result();
-    this.save = store.recordResult(this.save, ses.stageId, r.win, r.stars, r.time);
+    // (the practice stage has no gold-rush star: its threshold is not calibrated there, P1e; it counts clear + gates)
+    const stars = ses.stageId === 0 ? (r.win ? 1 + (r.starConds.noSeize ? 1 : 0) : 0) : r.stars;
+    this.save = store.recordResult(this.save, ses.stageId, r.win, stars, r.time);
     this.endRunTelemetry(r.win ? 'win' : 'loss');
   }
 
@@ -550,8 +552,9 @@ export class Game {
       const rows: [boolean, string, string][] = [
         [sc.clear, 'クリア', `しろを おとした (${r.time.toFixed(0)}びょう)`],
         [sc.noSeize, 'ゲートを まもった', sc.seized > 0 ? `とられた ゲート: ${sc.seized}` : 'いちども とられなかった'],
-        [sc.goldRush, 'ゴールドラッシュ', `きんいろ ${pct} (めやす ${need})`],
       ];
+      // the gold-rush star only on the real stages (its threshold is not calibrated for the practice stage)
+      if (ses.stageId !== 0) rows.push([sc.goldRush, 'ゴールドラッシュ', `きんいろ ${pct} (めやす ${need})`]);
       card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}"><i>★</i><span>${t}<small>${why}</small></span></div>`).join('')}</div>
         <div class="row">${ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button><button class="btn" id="r-retry" data-ui>もういちど</button>' : `<button class="btn" id="r-retry" data-ui>もういちど</button>${ses.stageId < LAST_STAGE ? '<button class="btn blue" id="r-next" data-ui>つぎへ</button>' : ''}`}</div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;

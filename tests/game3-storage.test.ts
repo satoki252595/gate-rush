@@ -35,7 +35,8 @@ describe('v3 saves', () => {
     d = recordResult(d, 0, true, 2, 60);
     expect(d.practice).toBe(2);
     expect(d.stars[0]).toBe(0);
-    expect(parseSave3(JSON.stringify({ v: 1, practice: 3 })).practice).toBe(3);
+    expect(recordResult(defaultSave3(), 0, true, 3, 50).practice).toBe(2); // no gold-rush star on the practice
+    expect(parseSave3(JSON.stringify({ v: 1, practice: 2 })).practice).toBe(2);
     expect(parseSave3(JSON.stringify({ v: 1, practice: 'x' })).practice).toBe(0);
   });
   it('keeps the best stars and the best clear time; a loss changes nothing', () => {
