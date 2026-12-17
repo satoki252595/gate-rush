@@ -104,7 +104,16 @@ export function solveCamera(W: number, H: number, safeTop = 0): CameraSolution {
   return { D: fb.D, zt: fb.zt, W, H, safeTop, pxPerU: projectDisplay(fb.D, fb.zt, W, H, 0, 0, 0).s, fallback: true };
 }
 
-/** Finger travel per sim unit (GDD 3.3): max(1.25 x px/u at the cannon row, 31). */
+/** Share of the column width that the lane 1 -> lane 4 centre span (9 u) may need in finger travel (one-hand reach). */
+export const REACH_FRAC = 0.6;
+/** Floor so one lane (3 u) still needs a deliberate move (66 px). */
+export const TRAVEL_FLOOR = 22;
+
+/**
+ * Finger travel per sim unit (GDD 3.3, reach-capped after the pm_controls review):
+ * min(max(1.25 x px/u at the cannon row, 31), 0.6 x W / 9), floored at 22 px/u.
+ * On every phone the reach cap binds: lane 1 -> lane 4 = 60 % of the column width.
+ */
 export function travelPerU(sol: CameraSolution): number {
-  return Math.max(1.25 * sol.pxPerU, 31);
+  return Math.max(TRAVEL_FLOOR, Math.min(Math.max(1.25 * sol.pxPerU, 31), (REACH_FRAC * sol.W) / 9));
 }

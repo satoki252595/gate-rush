@@ -1,8 +1,13 @@
-// One-thumb relative-drag steering (GDD 3.3).
+// One-thumb relative-drag steering (GDD 3.3, revised by the pm_controls review, section 7).
 //  - drag anywhere (except UI buttons); touches starting within 16 px of the screen edge can only fire
-//  - targetX += dx / travelPerU, travelPerU = max(1.25 * px/u at the cannon row, 31); dead zone 3 px
-//  - lane assist (input side only) when the finger rests: ease to the lane centre (S3: good half; S4: off)
-//  - FEVER: down-flick (>= 48 px in 250 ms, |dy| > 2|dx|, finger above 80% height) or ring tap near the cannon
+//  - 1:1 at every speed: targetX += dx / travelPerU for EVERY pointer sample (coalesced samples and the
+//    pointerup position included). No dead zone for steering; the 3 px threshold only classifies taps.
+//  - lane assist (input side only) only while the finger RESTS: no motion step (|cumulative dx| >= 0.25 px)
+//    for 150 ms (stretched to 3x the longest step interval of the last 2 s while the finger creeps below 50 px/s,
+//    max 1 s, so a 1 px/s drag never "rests"), only after the touch has really moved (> 3 px), and never against
+//    the last ~100 ms of motion.
+//    Eases to the lane centre (S3: good half; S4: off) inside the 0.6 u capture band.
+//  - FEVER: down-flick anywhere on the page (>= 48 px in 250 ms, |dy| > 2|dx|) or ring tap near the cannon
 //  - page hardening: gesture*/contextmenu preventDefault, pointercancel ends the touch, extra touches ignored
 import { K, laneCentre, laneOf } from '../sim/sim.js';
 
@@ -19,6 +24,47 @@ export interface InputConfig {
 
 export interface InputFrame { touch: boolean; x: number; flick: boolean }
 
+type Listenable = Pick<EventTarget, 'addEventListener'>;
+
+/** Where the controller listens and what clock it reads. Defaults to window / document / performance.now(). */
+export interface InputHost {
+  win: Listenable;
+  doc: Listenable;
+  now: () => number;
+  /** layout viewport width in CSS px (edge guard) */
+  viewW: () => number;
+}
+
+/** Steering / gesture constants (exported so tests and QA scripts use the same numbers). */
+export const STEER = {
+  /** cumulative finger travel (px) that counts as one motion step (smaller wobble is not "moving") */
+  MOVE_PX: 0.25,
+  /** the finger rests after this long without a motion step ... */
+  REST_MS: 150,
+  /**
+   * ... stretched to REST_GAP_K x the longest interval between creeping steps (same direction, step speed below
+   * CREEP_PXS px/s) of the last CREEP_HIST_MS, capped at REST_MAX_MS. Slow drags deliver steps irregularly
+   * (measured at 3 px/s: 83 ms, 184 ms, 367 ms, ...); a fast step clears the history, so after a swipe it is 150 ms.
+   */
+  REST_GAP_K: 3,
+  CREEP_PXS: 50,
+  CREEP_HIST_MS: 2000,
+  REST_MAX_MS: 1000,
+  /** the assist never pulls against the direction of the last DIR_MS of finger motion */
+  DIR_MS: 100,
+  ASSIST_BAND: 0.6,
+  ASSIST_TAU: 0.08,
+  S3_HALF: 0.65,
+  /** tap classification only (never gates steering) */
+  TAP_PX: 3,
+  RING_R: 44,
+  RING_MS: 250,
+  RING_PX: 10,
+  FLICK_PX: 48,
+  FLICK_MS: 250,
+  EDGE_PX: 16,
+} as const;
+
 export class InputController {
   targetX = -1.5;
   down = false;
@@ -26,36 +72,58 @@ export class InputController {
   touchedOnce = false;
   lastTouchY = 0;
   enabled = false;
+  /** the current touch has strayed > 3 px from its touch-down point (tap classification; never gates steering) */
+  tapMoved = false;
+  onFirstTouch: (() => void) | null = null;
+  onFever: (() => void) | null = null;
+  /**
+   * Called synchronously at the very start of every pointerdown (on the stage element) and every pointerup
+   * (window), before any filtering, i.e. inside the user gesture (audio unlock). Not called for pointercancel.
+   */
+  onGesture: (() => void) | null = null;
   private cfg: InputConfig | null = null;
   private pid: number | null = null;
   private steer = false;
   private startX = 0;
   private startY = 0;
-  private lastX = 0;
   private startT = 0;
-  private moved = false;
+  /** last finger position already applied to targetX */
+  private lastX = 0;
+  private lastY = 0;
   private ringCandidate = false;
   private flickPending = false;
   private flickUsed = false;
   private hist: { t: number; x: number; y: number }[] = [];
-  private slowSince = 0;
+  // rest detection (time based)
+  private anchorX = 0;
+  private lastMoveT = 0;
+  private stepDir = 0;
+  /** intervals between the creeping steps of the last CREEP_HIST_MS (ms), newest last */
+  private creepGaps: { t: number; gap: number }[] = [];
+  /** sign of the finger motion over the last DIR_MS of motion (0 = no motion yet in this touch) */
+  private moveDir = 0;
+  private steps: { t: number; x: number }[] = [];
   private keys = new Set<string>();
   private keyFire = false;
-  onFirstTouch: (() => void) | null = null;
-  onFever: (() => void) | null = null;
+  private readonly now: () => number;
+  private readonly viewW: () => number;
 
-  constructor(private el: HTMLElement) {
+  constructor(private el: HTMLElement, host: Partial<InputHost> = {}) {
+    const win = host.win ?? window;
+    const doc = host.doc ?? document;
+    this.now = host.now ?? (() => performance.now());
+    this.viewW = host.viewW ?? (() => window.innerWidth);
     const opt = { passive: false } as AddEventListenerOptions;
-    el.addEventListener('pointerdown', (e) => this.onDown(e), opt);
-    window.addEventListener('pointermove', (e) => this.onMove(e), opt);
-    window.addEventListener('pointerup', (e) => this.onUp(e), opt);
-    window.addEventListener('pointercancel', (e) => this.onUp(e, true), opt);
-    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, (e) => e.preventDefault(), opt);
-    document.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
-    document.addEventListener('dblclick', (e) => e.preventDefault(), opt);
-    document.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, opt);
-    window.addEventListener('keydown', (e) => this.onKey(e, true));
-    window.addEventListener('keyup', (e) => this.onKey(e, false));
+    el.addEventListener('pointerdown', (e) => this.onDown(e as PointerEvent), opt);
+    win.addEventListener('pointermove', (e) => this.onMove(e as PointerEvent), opt);
+    win.addEventListener('pointerup', (e) => this.onUp(e as PointerEvent), opt);
+    win.addEventListener('pointercancel', (e) => this.onUp(e as PointerEvent, true), opt);
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) doc.addEventListener(g, (e) => e.preventDefault(), opt);
+    doc.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
+    doc.addEventListener('dblclick', (e) => e.preventDefault(), opt);
+    doc.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, opt);
+    win.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent, true));
+    win.addEventListener('keyup', (e) => this.onKey(e as KeyboardEvent, false));
   }
 
   configure(cfg: InputConfig, startX: number): void {
@@ -68,6 +136,7 @@ export class InputController {
 
   release(): void {
     this.down = false; this.pid = null; this.steer = false; this.flickPending = false; this.hist.length = 0; this.keyFire = false;
+    this.ringCandidate = false; this.moveDir = 0; this.steps.length = 0;
   }
 
   private isUi(e: Event): boolean {
@@ -75,30 +144,40 @@ export class InputController {
     return !!(t && t.closest && t.closest('button, a, [data-ui], [data-ui-button], .ui-block'));
   }
 
+  private gesture(): void {
+    try { this.onGesture?.(); } catch { /* a failing hook must not break steering */ }
+  }
+
   private onDown(e: PointerEvent): void {
+    this.gesture();
     if (!this.enabled || !this.cfg || this.isUi(e)) return;
     if (this.pid !== null) return; // extra touches ignored
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     this.pid = e.pointerId;
-    try { (e.target as Element).setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    try { (e.target as Element | null)?.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    const now = this.now();
     this.down = true;
-    this.startX = this.lastX = e.clientX;
-    this.startY = e.clientY;
+    this.startX = this.lastX = this.anchorX = e.clientX;
+    this.startY = this.lastY = e.clientY;
     this.lastTouchY = e.clientY;
-    this.startT = performance.now();
-    this.moved = false;
+    this.startT = now;
+    this.tapMoved = false;
     this.flickUsed = false;
-    this.hist = [{ t: this.startT, x: e.clientX, y: e.clientY }];
-    this.slowSince = this.startT;
+    this.hist = [{ t: now, x: e.clientX, y: e.clientY }];
+    this.lastMoveT = now;
+    this.stepDir = 0;
+    this.creepGaps.length = 0;
+    this.moveDir = 0;
+    this.steps = [{ t: now, x: e.clientX }];
     // edge guard against the iOS back-swipe: can fire, cannot steer
-    this.steer = e.clientX > 16 && e.clientX < window.innerWidth - 16;
-    // ring tap candidate
+    this.steer = e.clientX > STEER.EDGE_PX && e.clientX < this.viewW() - STEER.EDGE_PX;
+    // ring tap candidate: decided on pointerup; it never suppresses steering
     this.ringCandidate = false;
     if (this.cfg.ready()) {
       const c = this.cfg.cannonPx();
       const r = this.el.getBoundingClientRect();
-      if (Math.hypot(e.clientX - r.left - c.x, e.clientY - r.top - c.y) <= 44) this.ringCandidate = true;
+      if (Math.hypot(e.clientX - r.left - c.x, e.clientY - r.top - c.y) <= STEER.RING_R) this.ringCandidate = true;
     }
     if (!this.touchedOnce) { this.touchedOnce = true; this.onFirstTouch?.(); }
   }
@@ -106,24 +185,57 @@ export class InputController {
   private onMove(e: PointerEvent): void {
     if (e.pointerId !== this.pid || !this.cfg) return;
     e.preventDefault();
-    const now = performance.now();
-    this.lastTouchY = e.clientY;
-    this.hist.push({ t: now, x: e.clientX, y: e.clientY });
-    while (this.hist.length > 2 && now - this.hist[0].t > 260) this.hist.shift();
-    if (!this.moved && Math.hypot(e.clientX - this.startX, e.clientY - this.startY) > 3) { this.moved = true; this.lastX = e.clientX; }
-    if (this.moved && this.ringCandidate && Math.hypot(e.clientX - this.startX, e.clientY - this.startY) >= 10) this.ringCandidate = false;
-    if (this.moved && this.steer && !this.ringCandidate) {
-      const dx = e.clientX - this.lastX;
-      this.targetX = clamp(this.targetX + dx / this.cfg.travelPerU, -K.X_MAX, K.X_MAX);
+    const now = this.now();
+    let list: ArrayLike<PointerEvent> = [];
+    try { list = e.getCoalescedEvents?.() ?? []; } catch { list = []; }
+    for (let i = 0; i < list.length; i++) this.sample(list[i].clientX, list[i].clientY, now);
+    // the dispatched event is authoritative (no-op when the coalesced list already ended there)
+    this.sample(e.clientX, e.clientY, now);
+  }
+
+  /** One finger position sample of the active touch: steer 1:1, track motion for the assist, tap + flick. */
+  private sample(x: number, y: number, now: number): void {
+    const cfg = this.cfg;
+    if (!cfg || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (x === this.lastX && y === this.lastY) return;
+    const dx = x - this.lastX;
+    this.lastX = x;
+    this.lastY = y;
+    this.lastTouchY = y;
+    if (this.steer && dx !== 0) this.targetX = clamp(this.targetX + dx / cfg.travelPerU, -K.X_MAX, K.X_MAX);
+    // motion steps (rest detection for the assist)
+    const step = x - this.anchorX;
+    if (Math.abs(step) >= STEER.MOVE_PX) {
+      const dir = Math.sign(step);
+      const gap = now - this.lastMoveT;
+      const creeping = Math.abs(step) * 1000 < STEER.CREEP_PXS * Math.max(gap, 1) && (this.stepDir === 0 || dir === this.stepDir);
+      const cg = this.creepGaps;
+      if (!creeping) cg.length = 0;
+      else {
+        cg.push({ t: now, gap });
+        while (cg.length && (cg[0].t < now - STEER.CREEP_HIST_MS || cg.length > 64)) cg.shift();
+      }
+      this.stepDir = dir;
+      this.lastMoveT = now;
+      this.anchorX = x;
+      const st = this.steps;
+      while (st.length > 1 && st[1].t <= now - STEER.DIR_MS) st.shift();
+      const net = x - st[0].x;
+      if (net !== 0) this.moveDir = Math.sign(net);
+      st.push({ t: now, x });
     }
-    this.lastX = e.clientX;
-    // flick down: >= 48 px within 250 ms, |dy| > 2|dx|, evaluated while the finger is above 80% of the page
-    if (!this.flickUsed && this.cfg.ready()) {
-      const H = this.cfg.pageH();
+    // tap / ring classification
+    const r = Math.hypot(x - this.startX, y - this.startY);
+    if (r > STEER.TAP_PX) this.tapMoved = true;
+    if (r >= STEER.RING_PX) this.ringCandidate = false;
+    // flick down: >= 48 px within 250 ms, |dy| > 2|dx|, from anywhere on the page
+    this.hist.push({ t: now, x, y });
+    while (this.hist.length > 2 && now - this.hist[0].t > STEER.FLICK_MS + 10) this.hist.shift();
+    if (!this.flickUsed && cfg.ready()) {
       for (const h of this.hist) {
-        if (now - h.t > 250) continue;
-        const dy = e.clientY - h.y, dx = e.clientX - h.x;
-        if (h.y < 0.8 * H && dy >= 48 && Math.abs(dy) > 2 * Math.abs(dx)) {
+        if (now - h.t > STEER.FLICK_MS) continue;
+        const fy = y - h.y, fx = x - h.x;
+        if (fy >= STEER.FLICK_PX && fy > 2 * Math.abs(fx)) {
           this.flickPending = true; this.flickUsed = true; this.onFever?.();
           break;
         }
@@ -132,9 +244,12 @@ export class InputController {
   }
 
   private onUp(e: PointerEvent, cancel = false): void {
+    if (!cancel) this.gesture();
     if (e.pointerId !== this.pid) return;
-    const now = performance.now();
-    if (!cancel && this.ringCandidate && now - this.startT <= 250 && Math.hypot(e.clientX - this.startX, e.clientY - this.startY) < 10 && this.cfg?.ready()) {
+    const now = this.now();
+    // the lift position is the last move (some browsers deliver pointerup with a new x)
+    if (!cancel) this.sample(e.clientX, e.clientY, now);
+    if (!cancel && this.ringCandidate && now - this.startT <= STEER.RING_MS && Math.hypot(e.clientX - this.startX, e.clientY - this.startY) < STEER.RING_PX && this.cfg?.ready()) {
       this.flickPending = true; this.onFever?.();
     }
     this.down = false;
@@ -152,6 +267,13 @@ export class InputController {
     if (isDown && !this.touchedOnce && (k === ' ' || k.startsWith('arrow') || k === 'a' || k === 'd')) { this.touchedOnce = true; this.onFirstTouch?.(); }
   }
 
+  /** How long the finger must go without a motion step before it counts as resting (ms). */
+  private restWindow(): number {
+    let g = 0;
+    for (const c of this.creepGaps) if (c.gap > g) g = c.gap;
+    return Math.min(STEER.REST_MAX_MS, Math.max(STEER.REST_MS, STEER.REST_GAP_K * g));
+  }
+
   /** Called once per sim tick (dt = 1/30). */
   frame(dt: number, cannonX: number): InputFrame {
     const cfg = this.cfg;
@@ -160,25 +282,13 @@ export class InputController {
     const kr = this.keys.has('arrowright') || this.keys.has('d');
     if (kl || kr) this.targetX = clamp(this.targetX + (kr ? 1 : -1) * 9 * dt, -K.X_MAX, K.X_MAX);
     const keyTouch = this.keyFire || kl || kr;
-    // lane assist while the finger rests (speed < 1 u/s for 120 ms)
-    if (cfg && this.down && this.steer && cfg.stageId !== 4) {
-      const now = performance.now();
-      const h = this.hist;
-      let speed = 0;
-      if (h.length >= 2) {
-        const a = h[Math.max(0, h.length - 4)], b = h[h.length - 1];
-        const ms = Math.max(1, b.t - a.t);
-        speed = Math.abs(b.x - a.x) / cfg.travelPerU / (ms / 1000);
-        if (now - b.t > 60) speed = 0; // no recent movement
-      }
-      if (speed >= 1) this.slowSince = now;
-      if (now - this.slowSince >= 120) {
-        const lane = laneOf(this.targetX);
-        let c = laneCentre(lane);
-        if (cfg.stageId === 3 && cfg.split) c += cfg.split[lane] * 0.65;
-        const d = c - this.targetX;
-        if (Math.abs(d) <= 0.6) this.targetX += d * (1 - Math.exp(-dt / 0.08));
-      }
+    // lane assist: only while a finger that has really moved rests, and only along its last direction
+    if (cfg && this.down && this.steer && cfg.stageId !== 4 && this.tapMoved && this.moveDir !== 0 && this.now() - this.lastMoveT >= this.restWindow()) {
+      const lane = laneOf(this.targetX);
+      let c = laneCentre(lane);
+      if (cfg.stageId === 3 && cfg.split) c += cfg.split[lane] * STEER.S3_HALF;
+      const d = c - this.targetX;
+      if (Math.abs(d) <= STEER.ASSIST_BAND && Math.sign(d) === this.moveDir) this.targetX += d * (1 - Math.exp(-dt / STEER.ASSIST_TAU));
     }
     const flick = this.flickPending;
     this.flickPending = false;

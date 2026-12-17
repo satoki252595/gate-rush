@@ -29,11 +29,20 @@ describe('camera solver fixture (GDD 3.2)', () => {
       expect(R.x).toBeLessThanOrEqual(0.98 * r.W + 1e-6);
     });
   }
-  it('finger travel table (GDD 3.3)', () => {
-    expect(travelPerU(solveCamera(375, 549))).toBeCloseTo(33.5, 0);
-    expect(travelPerU(solveCamera(402, 714))).toBeCloseTo(36, 0);
-    expect(travelPerU(solveCamera(430, 932))).toBeCloseTo(38.6, 0);
-    expect(travelPerU(solveCamera(480, 720))).toBeCloseTo(42.9, 0);
+  it('finger travel table (GDD 3.3, reach-capped: lane 1 -> lane 4 = 60 % of the width)', () => {
+    // px/u -> one lane (3 u), stage 3 good half (1.3 u), L1-L4 centres (9 u)
+    const T: [number, number, number][] = [[375, 549, 25], [375, 667, 25], [402, 714, 26.8], [430, 932, 28.67], [440, 796, 29.33], [480, 720, 32]];
+    for (const [W, H, px] of T) {
+      const t = travelPerU(solveCamera(W, H));
+      expect(t).toBeCloseTo(px, 1);
+      expect(9 * t).toBeLessThanOrEqual(0.6 * W + 1e-9);
+      expect(3 * t).toBeGreaterThanOrEqual(66); // a lane still needs a deliberate move
+    }
+    expect(1.3 * travelPerU(solveCamera(375, 549))).toBeCloseTo(32.5, 1);
+    expect(1.3 * travelPerU(solveCamera(402, 714))).toBeCloseTo(34.84, 1);
+    expect(1.3 * travelPerU(solveCamera(440, 796))).toBeCloseTo(38.13, 1);
+    // floor for very narrow columns
+    expect(travelPerU(solveCamera(320, 568))).toBeCloseTo(22, 5);
   });
   it('the cannon at both clamp extremes stays fully inside the column', () => {
     for (const r of ROWS) {
