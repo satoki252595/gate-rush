@@ -292,12 +292,17 @@ async function behaviour(page, url) {
   e = await last();
   if (!e || e.name !== 'resume' || e.ev !== 'pointerup') fails.push(`pause resume: got ${JSON.stringify(e)}`);
 
-  // lose: tapping the card (not a button) retries; the stage-select button does not
+  // lose: tapping the card (not a button) retries - R2.1: only after the card's entrance (700 ms); an earlier tap is
+  // ignored. The stage-select button does not retry
   await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
   await page.waitForTimeout(250);
   await page.touchscreen.tap(187, 60);
   e = await last();
-  if (!e || e.name !== 'retry' || e.ev !== 'pointerup') fails.push(`lose card tap: expected retry@pointerup, got ${JSON.stringify(e)}`);
+  if (e && e.name === 'retry') fails.push(`lose card tap at 250 ms: expected nothing (not armed yet), got ${JSON.stringify(e)}`);
+  await page.waitForTimeout(700);
+  await page.touchscreen.tap(187, 60);
+  e = await last();
+  if (!e || e.name !== 'retry' || e.ev !== 'pointerup') fails.push(`lose card tap after the entrance: expected retry@pointerup, got ${JSON.stringify(e)}`);
   await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
   await page.waitForTimeout(250);
   await tap('[data-screen="lose"] [data-action="select"]');

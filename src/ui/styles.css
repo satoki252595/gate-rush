@@ -103,7 +103,7 @@
 .gr-snd-hint {
   position: absolute; left: 50%; top: 85%; translate: -50% 0; max-width: calc(100% - 24px);
   padding: 4px 12px; border-radius: 14px; white-space: nowrap; pointer-events: none;
-  background: rgba(20, 35, 75, .86); color: #fff; font-size: 13px; font-weight: 700; line-height: 18px;
+  background: rgba(20, 35, 75, .86); color: #fff; font-size: 16px; font-weight: 700; line-height: 22px;
   border: 2px solid var(--gold); opacity: 0; visibility: hidden; transition: opacity .2s ease;
 }
 .gr-snd-hint.is-on { opacity: 1; visibility: visible; }
