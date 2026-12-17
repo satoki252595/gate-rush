@@ -25,14 +25,16 @@ void main(){
     float on = step(a01, uFill);
     c = mix(groove, mix(uGold, vec3(1.0, 0.97, 0.75), 0.35 + 0.35 * sin(uTime * 10.0 - a01 * 25.0)), on);
   } else if (uReady > 0.5) {
-    c = mix(uBlue, uBlueHi, 0.5 + 0.5 * sin(uTime * 7.85));
+    // READY (P2b 7): the whole ring pulses gold so it reads from the corner of the eye
+    c = mix(uGold, vec3(1.0, 0.98, 0.8), 0.5 + 0.5 * sin(uTime * 9.0));
   } else if (a01 < uFill) {
     c = mix(uBlue, uBlueHi, a01 * 0.8);
   }
   float tick = 1.0 - smoothstep(0.0, 0.006, abs(fract(a01 * 10.0 + 0.5) - 0.5) / 10.0);
   c = mix(c, vec3(1.0), tick * band * 0.5);
-  float halo = (uReady > 0.5 || uFever > 0.5) ? (1.0 - smoothstep(uRo + 0.02, uRo + 0.45, r)) * step(uRo, r) * (0.5 + 0.3 * sin(uTime * 7.85)) : 0.0;
-  if (halo > a) { c = uFever > 0.5 ? uGold : uBlueHi; a = halo; }
+  float reach = uReady > 0.5 && uFever < 0.5 ? 0.75 : 0.45;
+  float halo = (uReady > 0.5 || uFever > 0.5) ? (1.0 - smoothstep(uRo + 0.02, uRo + reach, r)) * step(uRo, r) * (0.55 + 0.35 * sin(uTime * 9.0)) : 0.0;
+  if (halo > a) { c = uGold; a = halo; }
   if (a < 0.004) discard;
   gl_FragColor = vec4(c, a);
 }`;
@@ -231,7 +233,7 @@ export class Cart {
     tp.push(paint(xf(new THREE.TorusGeometry(RING_R + 0.02, 0.07, 6, 48), { r: [Math.PI / 2, 0, 0], p: [0, 0.14, 0] }), '#3B7BF5', '#1E40AF'));
     this.group.add(toonMesh(merge(tp), hull([disc]), { outlineColor: COL.navy, outlineWidth: 0.04, hi: 0.85 }).group);
     const ri = RING_R - 0.5, ro = RING_R - 0.14;
-    const rg = new THREE.RingGeometry(ri - 0.04, ro + 0.5, 96, 1);
+    const rg = new THREE.RingGeometry(ri - 0.04, ro + 0.8, 96, 1);
     rg.rotateX(-Math.PI / 2);
     this.ringMat = new THREE.ShaderMaterial({
       vertexShader: RING_VS, fragmentShader: RING_FS, transparent: true, depthWrite: false,

@@ -7,8 +7,9 @@ import { InputController } from '../input/input';
 import { Scene3 } from './render/scene';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, BRAIN_DEFAULT, type SimView, type BrainMem } from './sim3-bridge.js';
-import { danger as dangerOf, fmt } from './view';
+import { fmt } from './view';
 import * as store from './storage3';
+import { lossTipKey, tipText, defeatedShare, pctDown, type TipKey } from './coach';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 type Mode = 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result';
@@ -26,6 +27,12 @@ interface Tele {
   wallTicks: number; fullTicks: number; switches: number; lastCorr: number;
   horns: { c: number; t: number; answerS: number | null }[];
   pops: { t: number; aim: number; blasted: number }[];
+  /** P2b: flick-shaped strokes the game did not accept (FEVER not ready / already used) */
+  rejectedFlicks: number;
+  /** the sim front at 30 s and 60 s (null = the attempt ended before) */
+  front30: number | null; front60: number | null;
+  /** loss-card coaching: the longest unpopped FEVER-ready stretch, the longest a squad was left standing */
+  readySince: number; maxReadyIdleS: number; maxSquadStandS: number;
 }
 
 export class Game {
@@ -60,6 +67,11 @@ export class Game {
   private botMem: BrainMem = newMem();
   private tipT = 0;
   private lastOverrunWarn = -99;
+  /** P2b 6: the ghost finger of the first stage-1 run: which corridor it drags toward (-1 none), since when */
+  private ghostC = -1;
+  private ghostT = 0;
+  private ghostRun = false;
+  private dangerOn = false;
   /** debug only: the sim does not advance in real time (screenshot runs step it with ff) */
   frozen = false;
   /** debug stage overrides of the current attempt (kept for retry / next) */
@@ -91,7 +103,9 @@ export class Game {
     this.input.setTravel(this.scene.travelPerU());
   }
 
-  private freshTele(): Tele { return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [] }; }
+  private freshTele(): Tele {
+    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0 };
+  }
 
   // ------------------------------------------------------------------ screens
   private screen(id: string | null): void {
@@ -186,11 +200,15 @@ export class Game {
     this.ses = new Session3(stageId, seed ?? freshSeed(stageId), params ? { params } : {});
     this.params = params;
     document.documentElement.style.setProperty('--page', ['#79B6E6', '#79B6E6', '#B5708C', '#5C9FD8'][stageId] || '#79B6E6');
+    this.scene.goldMult = this.ses.s.p.glow ? this.ses.s.p.glow.mult : 3;
     this.scene.setStage(stageId);
     this.input.configure({
       travelPerU: this.scene.travelPerU(), stageId: 4 /* v2 lane assist off: the sim has its own corridor assist */,
       cannonPx: () => this.scene.cannonPx(), ready: () => !!this.ses && this.ses.ready() && this.mode === 'play',
       pageH: () => this.scene.pageH, pageW: () => this.scene.pageW, xMax: this.ses.K.X_MAX,
+      // P2b: a held thumb may flick FEVER again whenever it is ready again (no lift needed)
+      rearmFlick: true,
+      onFlickReject: () => { if (this.mode === 'play' && this.ses && !this.ses.over && !this.holding) this.tele.rejectedFlicks++; },
     }, CX[1]);
     this.input.touchedOnce = false;
     this.input.enabled = true;
@@ -199,7 +217,10 @@ export class Game {
     this.endAt = -1; this.endShown = false;
     this.tele = this.freshTele(); this.teleSent = false;
     this.firstEmit = [true, true, true];
-    this.lastX999 = -99; this.hushedFor = -1; this.lastOverrunWarn = -99; this.readyBeep = 0; this.shotN = 0;
+    this.lastX999 = -99; this.hushedFor = -1; this.lastOverrunWarn = -99; this.dangerOn = false;
+    this.ghostC = -1;
+    // the ghost finger teaches only on the first run of stage 1 (and never again once the player did the thing)
+    this.ghostRun = stageId === 1 && !this.save.seen.ghostRun; this.readyBeep = 0; this.shotN = 0;
     this.botMem = newMem();
     this.shownR = this.shownA = -1;
     this.mode = 'play';
@@ -207,6 +228,7 @@ export class Game {
     this.hudOn(true);
     $('hint').classList.toggle('on', hold);
     this.tip('', 0);
+    this.clearBanners();
     this.scene.dolly(0.2, 1.4);
     this.last = performance.now();
     if (!hold) this.startPlay();
@@ -243,6 +265,24 @@ export class Game {
       this.scene.onEvent(e, ses, v);
       this.direct(e, ses, v);
     }
+    // the ghost finger (first stage-1 run): toward the x99 snow if nothing was dug by 10 s, toward the first glowing gate
+    if (this.ghostRun) {
+      const dug = s.st.dug[0] + s.st.dug[1] + s.st.dug[2];
+      if (dug > 0 && !this.save.seen.dug) { this.save.seen.dug = true; store.writeSave3(this.save); }
+      if (s.st.goldArr > 0 && !this.save.seen.goldHit) { this.save.seen.goldHit = true; store.writeSave3(this.save); }
+      const burning = v.corridors.findIndex((cv) => cv.glow.state === 'burning');
+      let want = -1;
+      if (!this.save.seen.goldHit && burning >= 0 && v.corridors[burning].plug === 0) want = burning;
+      else if (!this.save.seen.dug && s.t >= 10 && v.corridors[0].plug > 0) want = 0;
+      if (want !== this.ghostC) { this.ghostC = want; this.ghostT = 0; }
+    }
+    // telemetry / coaching: the front at 30 s and 60 s, FEVER left full, squads left standing
+    const T = this.tele;
+    if (T.front30 === null && s.t >= 30) T.front30 = +s.f.toFixed(3);
+    if (T.front60 === null && s.t >= 60) T.front60 = +s.f.toFixed(3);
+    if (v.fever.ready) { if (T.readySince < 0) T.readySince = s.t; T.maxReadyIdleS = Math.max(T.maxReadyIdleS, s.t - T.readySince); }
+    else T.readySince = -1;
+    for (const cv of v.corridors) if (cv.squad && cv.squad.state !== 'announced') T.maxSquadStandS = Math.max(T.maxSquadStandS, cv.squad.standS);
     // the beat before an x999 release: the music holds its breath (only after a quiet spell of the big gate)
     this.hushX999(ses, v);
   }
@@ -300,7 +340,8 @@ export class Game {
         break;
       case 'glowBurn': a.sfx('glow_burn', { frac: e.forS }); break;
       case 'feverReady':
-        a.sfx('fever_ready');
+        // ready must be impossible to miss without looking down: a short rising chime, the ring pulses, the top chip
+        a.sfx('rally');
         this.readyBeep = 0;
         if (!this.save.seen.fever) { this.tip('したに はじいて FEVER!', 4); }
         break;
@@ -313,10 +354,8 @@ export class Game {
         this.tele.pops.push({ t: +e.t.toFixed(2), aim: e.c, blasted: e.blast });
         break;
       case 'stomp': a.sfx('giant_stomp'); break;
-      case 'overrun':
-        // (hysteresis: the red edge can rock on the gate row; the warning shows at most every 8 s)
-        if (e.on && e.t - this.lastOverrunWarn > 8) { this.lastOverrunWarn = e.t; a.sfx('siren'); this.banner('warn', 'とりでが あぶない!', 1600); }
-        break;
+      // (the sim's 'overrun' flag is not a warning by itself any more: the danger is the DRAWN edge coming down the
+      // corridors, see frame())
       case 'guard': a.sfx('boss_roar'); this.banner('warn', 'よろいの へいし!', 1700); break;
       case 'swingWarn': a.sfx('tempo_horn'); this.banner('info', 'ゲートが いれかわる!', 1400); break;
       case 'swing': a.sfx('gate_div'); break;
@@ -335,17 +374,49 @@ export class Game {
     }
   }
 
-  private banner(kind: string, text: string, dur: number): void {
+  /** banners (P2b): ONE at a time in one fixed slot under the HUD (never over the gates or the red edge). A banner of
+   *  higher priority replaces the one showing; an equal or lower one waits (at most 2 waiting, each for at most 2 s). */
+  private bannerQ: { kind: string; text: string; dur: number; prio: number; at: number }[] = [];
+  private bannerCur: { el: HTMLElement; until: number; prio: number; text: string } | null = null;
+  private banner(kind: string, text: string, dur: number, prio = kind === 'fever' || kind === 'win' || kind === 'lose' ? 3 : kind === 'warn' ? 2 : 1): void {
     if (this.scene.quiet) return;
+    const now = performance.now();
+    const cur = this.bannerCur;
+    if (cur && now < cur.until) {
+      if (cur.text === text) return;
+      if (prio <= cur.prio) {
+        if (!this.bannerQ.some((b) => b.text === text)) {
+          this.bannerQ.push({ kind, text, dur, prio, at: now });
+          this.bannerQ.sort((a, b) => b.prio - a.prio);
+          this.bannerQ.length = Math.min(2, this.bannerQ.length);
+        }
+        return;
+      }
+      cur.el.remove();
+    }
+    this.showBanner(kind, text, dur, prio, now);
+  }
+  private showBanner(kind: string, text: string, dur: number, prio: number, now: number): void {
+    const slot = $('bslot');
+    slot.textContent = '';
     const el = document.createElement('div');
     el.className = 'banner ' + kind;
     el.innerHTML = `<span>${text}</span>`;
-    $('labels').appendChild(el);
+    slot.appendChild(el);
+    this.bannerCur = { el, until: now + dur, prio, text };
     el.animate([
-      { transform: 'scale(0.4)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.12 },
-      { transform: 'scale(1)', opacity: 1, offset: 0.2 }, { transform: 'scale(1)', opacity: 1, offset: 0.85 }, { transform: 'scale(0.9)', opacity: 0 },
-    ], { duration: dur, easing: 'ease-out' }).onfinish = () => el.remove();
+      { transform: 'scale(0.5)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.12 },
+      { transform: 'scale(1)', opacity: 1, offset: 0.2 }, { transform: 'scale(1)', opacity: 1, offset: 0.85 }, { transform: 'scale(0.92)', opacity: 0 },
+    ], { duration: dur, easing: 'ease-out' }).onfinish = () => { el.remove(); if (this.bannerCur && this.bannerCur.el === el) this.bannerCur = null; this.nextBanner(); };
   }
+  private nextBanner(): void {
+    const now = performance.now();
+    while (this.bannerQ.length) {
+      const b = this.bannerQ.shift() as { kind: string; text: string; dur: number; prio: number; at: number };
+      if (now - b.at < 2000) { this.showBanner(b.kind, b.text, b.dur, b.prio, now); return; }
+    }
+  }
+  private clearBanners(): void { this.bannerQ.length = 0; this.bannerCur?.el.remove(); this.bannerCur = null; }
   private tip(text: string, secs: number): void {
     const el = $('tip');
     if (text) el.textContent = text;
@@ -355,6 +426,8 @@ export class Game {
 
   private onEnd(ses: Session3): void {
     this.endAt = performance.now();
+    if (ses.stageId === 1 && !this.save.seen.ghostRun) { this.save.seen.ghostRun = true; store.writeSave3(this.save); }
+    this.ghostC = -1;
     this.input.release();
     this.input.enabled = false;
     const r = ses.result();
@@ -373,7 +446,19 @@ export class Game {
       goldShare: +r.goldShare.toFixed(3), wallBandS: +(this.tele.wallTicks / HZ).toFixed(2), fullQueueS: +(this.tele.fullTicks / HZ).toFixed(2),
       corridorSwitches: this.tele.switches, horns: this.tele.horns, pops: this.tele.pops,
       sorties: r.sorties, seized: r.seized, peakA: r.peakA, glows: r.glows,
+      overrunShare: r.time > 0 ? +(r.overrunT / r.time).toFixed(3) : 0,
+      front30: this.tele.front30, front60: this.tele.front60, frontEnd: +r.f.toFixed(3),
+      rejectedFlicks: this.tele.rejectedFlicks,
+      lossTip: r.win ? null : this.lossTip(),
     });
+  }
+
+  /** the one coaching tip of a loss (coach.ts), from the sim's stats and what the game watched */
+  lossTip(): TipKey | null {
+    const ses = this.ses;
+    if (!ses) return null;
+    const st = ses.s.st, r = ses.result();
+    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare });
   }
 
   private showResult(): void {
@@ -385,18 +470,25 @@ export class Game {
     const card = $('rcard');
     const sc = r.starConds;
     if (r.win) {
-      const pct = Math.round(sc.goldShare * 100), need = Math.round(sc.goldStar * 100);
+      // (rounded DOWN to one decimal: an unearned star never shows the target number)
+      const pct = pctDown(sc.goldShare), need = Math.round(sc.goldStar * 100) + '%';
       const rows: [boolean, string, string][] = [
         [sc.clear, 'クリア', `しろを おとした (${r.time.toFixed(0)}びょう)`],
         [sc.noSeize, 'ゲートを まもった', sc.seized > 0 ? `とられた ゲート: ${sc.seized}` : 'いちども とられなかった'],
-        [sc.goldRush, 'ゴールドラッシュ', `きんいろ ${pct}% (めやす ${need}%)`],
+        [sc.goldRush, 'ゴールドラッシュ', `きんいろ ${pct} (めやす ${need})`],
       ];
       card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}"><i>★</i><span>${t}<small>${why}</small></span></div>`).join('')}</div>
         <div class="row"><button class="btn" id="r-retry" data-ui>もういちど</button>${ses.stageId < LAST_STAGE ? '<button class="btn blue" id="r-next" data-ui>つぎへ</button>' : ''}</div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
       rows.forEach(([got], i) => { if (got) setTimeout(() => this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }), 250 + i * 280); });
     } else {
-      card.innerHTML = `<div class="res-title lose">まけ…</div><div class="margin">あと ${fmt(r.margin)}<small>のこりの てき</small></div>
+      // the loss teaches (P2b 4): how far the player got as a bar, and ONE thing to try next time
+      const got = defeatedShare(r.kills, r.margin);
+      const k = this.lossTip();
+      const mult = ses.s.p.glow ? ses.s.p.glow.mult : 3;
+      card.innerHTML = `<div class="res-title lose">まけ…</div>
+        <div class="prog" data-margin="${r.margin}" data-share="${got.toFixed(4)}"><div class="prog-l">たおした てき</div><div class="bar"><i style="width:${(got * 100).toFixed(1)}%"></i><b>${Math.floor(got * 100)}%</b></div></div>
+        ${k ? `<div class="ltip" data-tip="${k}">${tipText(k, mult)}</div>` : ''}
         <div class="row"><button class="btn" id="r-retry" data-ui>もういちど</button></div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
     }
@@ -430,7 +522,12 @@ export class Game {
     if (ses && ses.over && !this.endShown && this.endAt > 0 && now - this.endAt > (ses.s.win ? 2600 : 1000)) { this.endShown = true; this.showResult(); }
     const alpha = ses && !this.holding && !ses.over && this.mode === 'play' ? Math.min(1, this.acc / DT) : 1;
     const v = ses ? ses.view() : null;
-    const dn = v ? dangerOf(v.front.f, ses!.K.OVERRUN) : 0;
+    // danger = the drawn red edge in the corridors and coming down (scene.dangerK); the warning at most every 8 s
+    const dn = v && this.mode !== 'title' && this.mode !== 'select' ? this.scene.dangerK : 0;
+    if (v && ses && !ses.over && this.mode === 'play') {
+      if (dn > 0.35 && !this.dangerOn && ses.s.t - this.lastOverrunWarn > 8) { this.lastOverrunWarn = ses.s.t; this.audio.sfx('siren'); this.banner('warn', 'とりでが あぶない!', 1600); }
+      this.dangerOn = dn > 0.35 ? true : dn < 0.15 ? false : this.dangerOn;
+    }
     this.scene.draw(ses, alpha, simDt, this.mode === 'paused' || this.mode === 'hidden' ? 0 : dtR, { firing: this.firing && !this.holding && this.mode === 'play', started: !this.holding, danger: dn });
     // telegraph chimes: one per flicker, rising toward the burn
     while (this.scene.teleChimes.length) { const k = this.scene.teleChimes.shift() as number; this.audio.sfx('glow_tele', { pitch: Math.round((k % 1) * 12) }); }
@@ -445,7 +542,23 @@ export class Game {
     this.frames.push({ t: now, dt: dtR * 1000, cpu: performance.now() - cpu0 });
   }
 
+  /** the ghost finger: a translucent hand that drags from the cannon toward the corridor to aim at (loops 1.4 s) */
+  private ghost(dt: number): void {
+    const el = $('ghost');
+    const on = this.ghostC >= 0 && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
+    el.classList.toggle('on', on);
+    if (!on) return;
+    this.ghostT += dt;
+    const u = (this.ghostT % 1.4) / 1.4;
+    const a = this.scene.cannonPx(), b = this.scene.corridorPx(this.ghostC);
+    const k = Math.min(1, u / 0.6), e = k * k * (3 - 2 * k);
+    const x = a.x + (b.x - a.x) * e, y = Math.min(this.scene.pageH - 120, a.y + 40);
+    el.style.opacity = (u < 0.1 ? u / 0.1 : u > 0.8 ? (1 - u) / 0.2 : 1).toFixed(2);
+    el.style.transform = `translate(${(x - 22).toFixed(0)}px, ${y.toFixed(0)}px) scale(${u < 0.1 ? 0.9 : 1})`;
+  }
+
   private hud(v: SimView | null, dt: number, dn: number): void {
+    this.ghost(dt);
     const rcEl = $('rc'), bcEl = $('bc');
     if (v) {
       const Rt = v.red.total, A = v.blue;
@@ -472,6 +585,7 @@ export class Game {
       const fill = fever ? v.fever.leftS / (this.ses.K.FEVER_T / HZ) : v.fever.meter;
       $('gfill').style.width = `${(fill * 100).toFixed(1)}%`;
       g.classList.toggle('ready', ready && !fever);
+      $('fchip').classList.toggle('on', ready && !fever && this.mode === 'play');
       g.classList.toggle('fever', fever);
       const txt = fever ? 'FEVER!' : ready ? 'FEVER OK!' : 'FEVER';
       const gt = $('gtxt');
@@ -489,12 +603,13 @@ export class Game {
   }
   /** fast-forward the attempt by `sec` s (no audio, no particles), for screenshots: mode 'plan' = the human plan,
    *  'hold' = a novice who holds the centre gate and never steers or pops, 'nopop' = the plan without the FEVER pop */
-  ff(sec: number, mode: 'plan' | 'hold' | 'nopop' = 'plan'): void {
+  ff(sec: number, mode: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow' = 'plan'): void {
     const ses = this.ses;
     if (!ses || ses.over) return;
     if (this.holding) this.startPlay();
     this.scene.quiet = true;
-    const P = { ...BRAIN_DEFAULT, ...HUMAN_PLAN };
+    // plan variants for the loss-card checks: 'nodefend' ignores squads, 'noglow' ignores the golden gate
+    const P = { ...BRAIN_DEFAULT, ...HUMAN_PLAN, ...(mode === 'nodefend' ? { noDefend: true, defend: 'never' } : mode === 'noglow' ? { glow: 'ignore' } : {}) };
     const n = Math.round(sec * HZ);
     for (let i = 0; i < n && !ses.over; i++) {
       const inp = mode === 'hold' ? { touch: true, x: CX[1], pop: false } : brainAct(ses.s, this.botMem, P);
@@ -556,7 +671,8 @@ export function installDebug(g: Game): void {
     telemetry: () => store.readTelemetry(),
     save: () => store.loadSave3(),
     bot: () => g.bot(),
-    ff: (sec: number, mode?: 'plan' | 'hold' | 'nopop') => { g.ff(sec, mode); return g.dbgState(); },
+    ff: (sec: number, mode?: 'plan' | 'hold' | 'nopop' | 'nodefend' | 'noglow') => { g.ff(sec, mode); return g.dbgState(); },
+    lossTip: () => g.lossTip(),
     freeze: (on = true) => { g.frozen = !!on; },
     rects: (o?: { cartX?: number; shake?: [number, number] }) => g.scene.rects(o),
     peakRects: () => g.scene.peakRects(),

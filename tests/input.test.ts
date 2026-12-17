@@ -1,7 +1,7 @@
 // Steering acceptance (pm_controls section 7): the real InputController driven with synthetic pointer
 // streams on fake event targets and a fake clock, ticked like the game (frame() at 30 Hz).
 import { describe, expect, it } from 'vitest';
-import { InputController, STEER } from '../src/input/input';
+import { InputController, STEER, type InputConfig } from '../src/input/input';
 import { laneCentre } from '../src/sim/sim.js';
 
 const W = 440, H = 796; // iPhone 17 Pro Max page
@@ -37,9 +37,9 @@ class Rig {
   ref: { base: number; x0: number } | null = null;
   fingerX = 0;
   maxDev = 0;
-  constructor(stageId = 1, startX = -4.5, split?: number[]) {
+  constructor(stageId = 1, startX = -4.5, split?: number[], extra: Partial<InputConfig> = {}) {
     this.inp = new InputController(this.el as unknown as HTMLElement, { win: this.win, doc: this.doc, now: () => this.t, viewW: () => W });
-    this.inp.configure({ travelPerU: TRAVEL, stageId, split, cannonPx: () => this.cannon, ready: () => this.ready, pageH: () => H, pageW: () => W }, startX);
+    this.inp.configure({ travelPerU: TRAVEL, stageId, split, cannonPx: () => this.cannon, ready: () => this.ready, pageH: () => H, pageW: () => W, ...extra }, startX);
     this.inp.enabled = true;
     this.inp.onFever = () => { this.fevers++; };
     this.inp.onGesture = () => { this.gestures++; };
@@ -531,5 +531,74 @@ describe('stale pointer takeover (D9)', () => {
     rig.el.emit('pointerdown', evt(2, 50, 700)); // primary flag set, but pointer 1 spoke 0 ms ago
     rig.win.emit('pointermove', evt(2, 90, 700));
     expect(rig.x).toBeCloseTo(x1, 9);
+  });
+});
+
+describe('v3: FEVER again and again with the thumb held down (rearmFlick)', () => {
+  /** one down-flick of 80 px in 4 steps from a resting thumb, then the thumb creeps back up (no gesture) */
+  function flick(rig: Rig, y0: number) {
+    for (let i = 1; i <= 4; i++) { rig.wait(33); rig.move(rig.fingerX, y0 + 20 * i); }
+    rig.wait(TICK);
+    for (let i = 1; i <= 8; i++) { rig.wait(120); rig.move(rig.fingerX, y0 + 80 - 10 * i); }
+  }
+  /** the sim spends the meter at the pop and refills it later */
+  function spendAndRefill(rig: Rig) { rig.ready = false; rig.wait(3000); rig.ready = true; rig.wait(200); }
+
+  it('one continuous touch pops FEVER three times', () => {
+    let rejected = 0;
+    const rig = new Rig(4, 0, undefined, { rearmFlick: true, onFlickReject: () => { rejected++; } });
+    rig.ready = true;
+    rig.down(220, 640);
+    rig.wait(300);
+    for (let k = 1; k <= 3; k++) {
+      flick(rig, 640);
+      expect(rig.fevers).toBe(k);
+      expect(rig.flicks).toBe(k);
+      spendAndRefill(rig);
+    }
+    expect(rig.inp.down).toBe(true); // never lifted
+    expect(rejected).toBe(0);
+  });
+
+  it('one stroke never fires twice: still ready (not yet spent) -> the same touch cannot pop again', () => {
+    let rejected = 0;
+    const rig = new Rig(4, 0, undefined, { rearmFlick: true, onFlickReject: () => { rejected++; } });
+    rig.ready = true;
+    rig.down(220, 640);
+    rig.wait(300);
+    flick(rig, 640);
+    flick(rig, 640); // the meter was never spent: refused
+    expect(rig.fevers).toBe(1);
+    expect(rejected).toBe(1);
+  });
+
+  it('a flick while FEVER is not ready is refused and counted (telemetry), and fires nothing', () => {
+    let rejected = 0;
+    const rig = new Rig(4, 0, undefined, { rearmFlick: true, onFlickReject: () => { rejected++; } });
+    rig.down(220, 640);
+    rig.wait(300);
+    flick(rig, 640);
+    expect(rig.fevers).toBe(0);
+    expect(rejected).toBe(1);
+  });
+
+  it('the ring tap still works as before', () => {
+    const rig = new Rig(4, 0, undefined, { rearmFlick: true });
+    rig.ready = true;
+    rig.down(225, 590);
+    rig.wait(60); rig.up(225, 590);
+    rig.wait(TICK);
+    expect(rig.fevers).toBe(1);
+  });
+
+  it('without rearmFlick (the live game) the second flick of a held touch still does nothing', () => {
+    const rig = new Rig(1, 0);
+    rig.ready = true;
+    rig.down(220, 640);
+    rig.wait(300);
+    flick(rig, 640);
+    spendAndRefill(rig);
+    flick(rig, 640);
+    expect(rig.fevers).toBe(1);
   });
 });

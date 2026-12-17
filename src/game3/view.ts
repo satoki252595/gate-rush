@@ -7,15 +7,51 @@ export function fortZ(): number { return L.CANNON_Z - L.RING_R - 0.15; }
 
 /**
  * The red front line (DIRECTION 2.3: f = 0 our fort, 1 the castle wall; f < OVERRUN = the red line is below the gate
- * row). Piecewise linear: f in [ovr, 1] spans the courtyard from the gate row to just in front of the castle wall;
- * f in [0, ovr] spans the corridors from the gate row down to the fort.
+ * row). f in [0, ovr] spans the corridors from the fort up to the gate row. Above it the courtyard: the strip right
+ * behind the arches is hidden by the boards on screen (gate row .. `occZ`), so the line crosses it in the first 0.05 of f
+ * and then spans the visible courtyard (`occZ` - 0.4 .. the castle wall), eased (^0.75).
  */
-export function frontZ(f: number, ovr = 0.3): number {
+export function frontZ(f: number, ovr = 0.3, occZ = L.GATE_Z - 1.6): number {
   const g = L.GATE_Z, castle = L.CASTLE_Z + 0.55, fort = fortZ();
+  const vis = Math.min(g, occZ - 0.4);
   const ff = Math.max(0, Math.min(1, f));
-  // eased (^0.75): the first stretch beyond the arches opens faster, so the blue army has room to stand
-  if (ff >= ovr) return g - Math.pow((ff - ovr) / (1 - ovr), 0.75) * (g - castle);
-  return fort - (ff / ovr) * (fort - g);
+  if (ff < ovr) return fort - (ff / ovr) * (fort - g);
+  const cross = 0.05;
+  if (ff < ovr + cross) return g - ((ff - ovr) / cross) * (g - vis);
+  return vis - Math.pow(Math.max(0, (ff - ovr - cross) / (1 - ovr - cross)), 0.75) * (vis - castle);
+}
+
+/**
+ * The red edge as DRAWN (P2b): the sim's front, but never further forward than the reds left can fill. With half the
+ * horde or more the sim front is drawn as is; below half the edge falls back toward the castle wall with the count, so a
+ * thin remnant stands at the castle, not at a stale front far down the field. Near a loss (f < 0.08) the sim front wins
+ * again so the line visibly reaches the fort. share = reds left / reds at the start.
+ */
+export function drawnFrontZ(f: number, share: number, ovr = 0.3, occZ = L.GATE_Z - 1.6): number {
+  const zF = frontZ(f, ovr, occZ);
+  const castle = L.CASTLE_Z + 0.55, vis = Math.min(L.GATE_Z, occZ - 0.4), fort = fortZ();
+  const sh = Math.max(0, share);
+  let cap: number;
+  if (sh >= 0.7) cap = fort;
+  else if (sh >= 0.5) cap = vis + ((sh - 0.5) / 0.2) * (fort - vis);
+  else cap = castle + Math.pow(sh / 0.5, 0.8) * (vis - castle);
+  const z = Math.min(zF, cap);
+  if (f < 0.08) { const k = Math.max(0, Math.min(1, (0.08 - f) / 0.08)); return z + (zF - z) * k; }
+  return z;
+}
+
+/** the drawn red edge is below the gate row: 0 at the gate row .. 1 at the fort */
+export function corridorDepth(z: number): number {
+  return Math.max(0, Math.min(1, (z - L.GATE_Z) / (fortZ() - L.GATE_Z)));
+}
+
+/** danger 0..1 (red vignette, pinch music, fort crew): only while the DRAWN edge is in the corridors AND moving down
+ *  toward the fort (dz/dt > 0.05 u/s over the last second), or very deep (>= 70 % of the way); never in a winning push */
+export function dangerOf(z: number, dzPerS: number): number {
+  const d = corridorDepth(z);
+  if (d <= 0.02) return 0;
+  if (d >= 0.7) return d;
+  return dzPerS > 0.05 ? Math.min(1, 0.25 + d) : 0;
 }
 
 /** depth (u) of the red band behind the front: everything from the edge back to the castle wall (`avail`) at the start

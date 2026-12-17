@@ -2,7 +2,7 @@
 // derives from the sim (src/game3/session.ts), checked against the sim's own counters on real stage runs.
 import { describe, it, expect } from 'vitest';
 import * as L from '../src/game3/render/layout';
-import { frontZ, fortZ, redDepth, blueDrawn, danger, glowPhase, goldOnArrival, queueRing, fmt, streamPos } from '../src/game3/view';
+import { frontZ, drawnFrontZ, dangerOf, corridorDepth, fortZ, redDepth, blueDrawn, danger, glowPhase, goldOnArrival, queueRing, fmt, streamPos } from '../src/game3/view';
 import { Session3, type Ev } from '../src/game3/session';
 import { brainAct, newMem, HUMAN_PLAN, BRAIN_DEFAULT, CX } from '../src/game3/sim3-bridge.js';
 
@@ -30,6 +30,40 @@ describe('front line mapping', () => {
     expect(danger(0.38)).toBe(0);
     expect(danger(0.2)).toBeGreaterThan(0);
     expect(danger(0)).toBe(1);
+  });
+});
+
+describe('the red edge as drawn (P2b)', () => {
+  it('crosses the strip hidden by the boards in the first 0.05 of f, then lives in the visible courtyard', () => {
+    L.setDepth(0);
+    const occ = L.GATE_Z - 1.8;
+    expect(frontZ(0.3, 0.3, occ)).toBeCloseTo(L.GATE_Z, 6);
+    expect(frontZ(0.35, 0.3, occ)).toBeCloseTo(occ - 0.4, 6);
+    expect(frontZ(1, 0.3, occ)).toBeCloseTo(L.CASTLE_Z + 0.55, 6);
+  });
+  it('with half the horde or more it is the sim front; few reds stand near the castle whatever the front says', () => {
+    L.setDepth(0);
+    const occ = L.GATE_Z - 1.8;
+    // a winning run: the sim front is in the corridors (f 0.23) but 6 % of the reds are left
+    expect(drawnFrontZ(0.23, 0.9, 0.3, occ)).toBeCloseTo(frontZ(0.23, 0.3, occ), 6);
+    const late = drawnFrontZ(0.23, 0.06, 0.3, occ);
+    expect(late).toBeLessThan(occ - 0.4); // in the courtyard, behind the visible line
+    expect(late - (L.CASTLE_Z + 0.55)).toBeLessThan(2.5); // near the castle wall
+    // monotone in the share at a fixed front
+    let last = -Infinity;
+    for (let sh = 0; sh <= 1.0001; sh += 0.05) { const z = drawnFrontZ(0.23, sh, 0.3, occ); expect(z).toBeGreaterThanOrEqual(last - 1e-9); last = z; }
+    // a loss still reaches the fort even with few reds
+    expect(drawnFrontZ(0, 0.3, 0.3, occ)).toBeCloseTo(fortZ(), 6);
+  });
+  it('danger only when the drawn edge is in the corridors and coming down (or very deep)', () => {
+    L.setDepth(0);
+    const mid = L.GATE_Z + 0.4 * (fortZ() - L.GATE_Z);
+    expect(corridorDepth(L.GATE_Z - 2)).toBe(0);
+    expect(dangerOf(L.GATE_Z - 2, 1)).toBe(0); // courtyard: never
+    expect(dangerOf(mid, 0)).toBe(0); // in the corridors but holding (a winning push)
+    expect(dangerOf(mid, -0.5)).toBe(0); // pushed back up
+    expect(dangerOf(mid, 0.3)).toBeGreaterThan(0.5); // coming down
+    expect(dangerOf(L.GATE_Z + 0.8 * (fortZ() - L.GATE_Z), 0)).toBeGreaterThan(0.7); // at the fort's door
   });
 });
 

@@ -22,6 +22,11 @@ export interface InputConfig {
   pageW: () => number;
   /** steering range |targetX| <= xMax (default the v2 sim K.X_MAX); the v3 game passes its own (5.2) */
   xMax?: number;
+  /** v3: a new FEVER flick is accepted in the SAME touch once ready() has gone false and true again since the last
+   *  flick (a held thumb pops every FEVER); default false = the live rule, one flick per touch */
+  rearmFlick?: boolean;
+  /** v3 telemetry: a flick-shaped stroke that was not accepted (FEVER not ready, or already used), at most once / 400 ms */
+  onFlickReject?: () => void;
 }
 
 export interface InputFrame { touch: boolean; x: number; flick: boolean }
@@ -102,6 +107,9 @@ export class InputController {
   private ringCandidate = false;
   private flickPending = false;
   private flickUsed = false;
+  /** rearmFlick: ready() has been false since the last accepted flick */
+  private flickArm = false;
+  private rejT = -1e9;
   private hist: { t: number; x: number; y: number }[] = [];
   // rest detection (time based)
   private anchorX = 0;
@@ -270,14 +278,18 @@ export class InputController {
     if ((!lh || now - lh.t > STEER.FLICK_MS) && y - prevY >= 0.75 * STEER.FLICK_PX) this.hist.push({ t: now - 17, x: prevX, y: prevY });
     this.hist.push({ t: now, x, y });
     while (this.hist.length > 2 && now - this.hist[0].t > STEER.FLICK_MS + 10) this.hist.shift();
-    if (!this.flickUsed && cfg.ready()) {
-      for (const h of this.hist) {
-        if (now - h.t > STEER.FLICK_MS) continue;
-        const fy = y - h.y, fx = x - h.x;
-        if (fy >= STEER.FLICK_PX && fy > 2 * Math.abs(fx)) {
-          this.flickPending = true; this.flickUsed = true; this.onFever?.();
-          break;
-        }
+    let flickShape = false;
+    for (const h of this.hist) {
+      if (now - h.t > STEER.FLICK_MS) continue;
+      const fy = y - h.y, fx = x - h.x;
+      if (fy >= STEER.FLICK_PX && fy > 2 * Math.abs(fx)) { flickShape = true; break; }
+    }
+    if (flickShape) {
+      if (!this.flickUsed && cfg.ready()) {
+        this.flickPending = true; this.flickUsed = true; this.flickArm = false; this.onFever?.();
+      } else if (cfg.onFlickReject && now - this.rejT > 400) {
+        this.rejT = now;
+        try { cfg.onFlickReject(); } catch { /* telemetry only */ }
       }
     }
   }
@@ -329,6 +341,12 @@ export class InputController {
       if (cfg.stageId === 3 && cfg.split) c += cfg.split[lane] * STEER.S3_HALF;
       const d = c - this.targetX;
       if (Math.abs(d) <= STEER.ASSIST_BAND && Math.sign(d) === this.moveDir) this.targetX += d * (1 - Math.exp(-dt / STEER.ASSIST_TAU));
+    }
+    // rearm (v3): once FEVER has been spent (ready false) and is ready again, the held thumb may flick again; the old
+    // stroke's samples are dropped so one stroke never fires twice
+    if (cfg && cfg.rearmFlick && this.flickUsed) {
+      if (!cfg.ready()) this.flickArm = true;
+      else if (this.flickArm) { this.flickUsed = false; this.flickArm = false; this.hist = this.hist.slice(-1); }
     }
     const flick = this.flickPending;
     this.flickPending = false;

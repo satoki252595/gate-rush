@@ -82,6 +82,12 @@ export interface RunTelemetry {
   horns: { c: number; t: number; answerS: number | null }[];
   pops: { t: number; aim: number; blasted: number }[];
   sorties: number; seized: number; peakA: number; glows: number;
+  /** P2b: share of the attempt the red line was below the gate row; the sim front at 30 s, 60 s and the end */
+  overrunShare?: number; front30?: number | null; front60?: number | null; frontEnd?: number;
+  /** flick-shaped strokes not accepted (FEVER not ready or already used) */
+  rejectedFlicks?: number;
+  /** the tip the loss card showed */
+  lossTip?: string | null;
 }
 
 export function pushTelemetry(r: RunTelemetry): void {

@@ -446,6 +446,9 @@ export class BlueArmy {
   overrun = false;
   /** corridors still plugged (no blue stands in them) */
   plugged = [false, false, false];
+  /** courtyard floor z hidden behind the gate boards on screen: no courtyard slot nearer than this (P2b: the army is
+   *  always SEEN, never standing behind the boards) */
+  occZ = -1e9;
   /** where background top-ups pour from (recent output per corridor) */
   source = [0, 1, 0];
   losses: { x: number; y: number; z: number }[] = [];
@@ -511,6 +514,7 @@ export class BlueArmy {
     const d = s.z - this.frontOf(s.x);
     if (d < BLUE_GAP) return false;
     if (s.corr) return this.overrun && !this.plugged[s.gate];
+    if (s.z > this.occZ) return false;
     if (s.layer === 0) return true;
     if (s.layer === 4) return this.flood;
     if (s.z > GATE_Z - 1.6) return false;

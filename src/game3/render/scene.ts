@@ -16,7 +16,7 @@ import { buildGates, boardTextures, Plugs, GATE_COL, type Gates } from './gates'
 import { Cart } from './cart';
 import { RedHorde, BlueArmy, BLUE_SCALE, STREAM_SCALE, RED_SCALE, type Extra, type SquadView } from './crowds';
 import { Ribbon, streamTrails } from './fx';
-import { frontZ, fortZ, redDepth, danger, glowPhase, goldOnArrival, queueRing, streamPos, fmt } from '../view';
+import { frontZ, drawnFrontZ, dangerOf, fortZ, redDepth, danger, glowPhase, goldOnArrival, queueRing, streamPos, fmt } from '../view';
 import type { Session3, Ev } from '../session';
 import { HZ, type SimView } from '../sim3-bridge.js';
 
@@ -37,6 +37,8 @@ interface World {
   root: THREE.Group; castle: Castle; gates: Gates; plugs: Plugs; cart: Cart;
   red: RedHorde; blue: BlueArmy; parts: Particles; trails: Trails; ribbon: Ribbon; fort: THREE.Group; crew: Crowd;
   chips: THREE.InstancedMesh; giant: Crowd; reticle: THREE.Mesh; lanternGlow: THREE.InstancedMesh | null;
+  /** P2b 8: a soft light on the floor of the corridor the cannon fires into (per corridor, faded in/out) */
+  lanes: THREE.ShaderMaterial[];
 }
 
 interface Loose { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; kind: 'plink' | 'bounce'; hit: boolean; gold: boolean }
@@ -97,9 +99,18 @@ export class Scene3 {
   private popAcc = [0, 0, 0];
   private popGold = [false, false, false];
   private popNext = [0, 0, 0];
+  private popEl: (HTMLElement | null)[] = [null, null, null];
   private mouthEl: (HTMLElement | null)[] = [null, null, null];
   private seizedEl: (HTMLElement | null)[] = [null, null, null];
   quiet = false;
+  /** what a gold body is worth (the sim's glow.mult), for the in-flight chip */
+  goldMult = 3;
+  /** courtyard floor z hidden behind the boards (solved per layout) */
+  occZ = -3;
+  /** the red edge as drawn this frame, and the danger it means (0..1, smoothed) */
+  drawnZ = 0;
+  dangerK = 0;
+  private zHist: { t: number; z: number }[] = [];
 
   constructor(readonly canvas: HTMLCanvasElement, readonly labels: HTMLElement, readonly hudEl: HTMLElement, readonly stageEl: HTMLElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
@@ -134,7 +145,7 @@ export class Scene3 {
     const fort = buildFort();
     const crew = new Crowd(this.crewModel, 8, { outlineColor: PAL.navy, outlineWidth: 0.07, bob: { freq: 9, amp: 0.18, tilt: 0.14 }, shadow: false, tint: '#FFC93C' });
     const giant = new Crowd(this.giantModel, 1, { outlineColor: '#8A4B00', outlineWidth: 0.05, bob: { freq: 4, amp: 0.1, tilt: 0.05 }, shadow: { alpha: 0.35 }, tint: '#FFC93C' });
-    const chips = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.52), new THREE.MeshBasicMaterial({ map: chipTexture(), transparent: true, depthWrite: false, depthTest: false }), 64);
+    const chips = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.52), new THREE.MeshBasicMaterial({ map: chipTexture(this.goldMult), transparent: true, depthWrite: false, depthTest: false }), 64);
     chips.count = 0; chips.frustumCulled = false; chips.renderOrder = 20;
     const reticle = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({
       vertexShader: RET_VS, fragmentShader: RET_FS, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: this.time, uOn: { value: 0 } },
@@ -152,8 +163,25 @@ export class Scene3 {
       lanternGlow.renderOrder = 9;
       root.add(lanternGlow);
     }
+    const lanes: THREE.ShaderMaterial[] = [];
+    for (let c = 0; c < 3; c++) {
+      const len = CORR_NEAR + 0.3 - (L.GATE_Z + 0.2);
+      const g = new THREE.PlaneGeometry(3.5, len);
+      g.rotateX(-Math.PI / 2);
+      const uv = g.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); // uv.y 0 at the cannon end, 1 at the gate
+      const m = new THREE.ShaderMaterial({
+        vertexShader: RET_VS, fragmentShader: LANE_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uTime: this.time, uOn: { value: 0 } },
+      });
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(CORR_X[c], 0.03, (CORR_NEAR + 0.3 + L.GATE_Z + 0.2) / 2);
+      mesh.renderOrder = 0;
+      root.add(mesh);
+      lanes.push(m);
+    }
     root.add(parts.mesh, trails.mesh, ribbon.mesh, fort, crew.group, giant.group, chips, reticle);
-    return { e, pitch, theme: this.stageId, root, castle, gates, plugs, cart, red, blue, parts, trails, ribbon, fort, crew, chips, giant, reticle, lanternGlow };
+    return { e, pitch, theme: this.stageId, root, castle, gates, plugs, cart, red, blue, parts, trails, ribbon, fort, crew, chips, giant, reticle, lanternGlow, lanes };
   }
 
   /** (re)build the world for a stage attempt: fresh plugs, door, flags; effects cleared */
@@ -173,8 +201,9 @@ export class Scene3 {
     this.typeX = [CORR_X[0], CORR_X[1], CORR_X[2]]; this.typeFrom = this.typeX.slice(); this.typeTo = this.typeX.slice(); this.swingT = 1; this.swingFlash = 0;
     this.sqAt.fill(-99); this.hornAt.fill(-99); this.emitAt.fill(-99); this.popAcc.fill(0); this.popNext.fill(0);
     this.flickWas.fill(false);
+    this.dangerK = 0; this.zHist.length = 0;
     for (const el of Array.from(this.labels.children)) el.remove();
-    this.mouthEl.fill(null); this.seizedEl.fill(null);
+    this.mouthEl.fill(null); this.seizedEl.fill(null); this.popEl.fill(null);
     this.w.blue.reset();
   }
 
@@ -210,11 +239,20 @@ export class Scene3 {
     this.baseTgt.set(0, 0, this.sol.tz);
     this.applyRig(0);
     this.placeFort();
+    this.solveOcclusion();
     if (rebuilt) { this.resetFx(); onRebuild?.(); }
     return rebuilt;
   }
   travelPerU(): number { return this.sol.sCannon; }
 
+  /** the courtyard floor line hidden by the boards: the floor z whose screen y equals the boards' top edge (+6 px) */
+  private solveOcclusion(): void {
+    let yTop = 1e9;
+    for (const gx of CORR_X) yTop = Math.min(yTop, this.projectPx(this.boardPt(gx, 0, BOARD_H / 2)).y);
+    let z = L.GATE_Z;
+    for (; z > L.CASTLE_Z + 2; z -= 0.05) if (this.projectPx(new THREE.Vector3(0, 0, z)).y <= yTop - 6) break;
+    this.occZ = z;
+  }
   /** the parapet sits in the thumb band: its top edge just above the FEVER gauge band */
   private placeFort(): void {
     const want = this.pageH - GAUGE_H + 2;
@@ -266,6 +304,8 @@ export class Scene3 {
     this.tmpV.copy(v).project(cam);
     return { x: ((this.tmpV.x + 1) / 2) * this.pageW, y: ((1 - this.tmpV.y) / 2) * this.pageH };
   }
+  /** screen x of corridor c at the cannon's row (where a finger would steer to aim at it) */
+  corridorPx(c: number): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
   cannonPx(): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(this.w ? this.w.cart.x : 0, 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
 
   // ------------------------------------------------------------------ DOM labels
@@ -275,7 +315,11 @@ export class Scene3 {
     this.popGold[c] = this.popGold[c] || gold;
     if (big) this.popNext[c] = 0;
   }
+  /** gate pops (P2b): each gate's pop rises above its own arch INSIDE its own column (half way to the neighbours),
+   *  shrunk to fit at its peak scale; a new pop of a gate replaces the one still showing, so pops never stack */
   private flushPops(now: number): void {
+    const ys = POST_H + 2.0;
+    const gxs = CORR_X.map((gx) => this.projectPx(new THREE.Vector3(gx, ys, L.GATE_Z)).x);
     for (let c = 0; c < 3; c++) {
       if (this.popAcc[c] <= 0 || now < this.popNext[c]) continue;
       const n = this.popAcc[c], gold = this.popGold[c];
@@ -283,22 +327,34 @@ export class Scene3 {
       const big = n >= 999;
       this.popNext[c] = now + (big ? 0.6 : 0.28);
       if (this.quiet) continue;
+      this.popEl[c]?.remove();
       const el = document.createElement('div');
       el.className = 'pop ' + (gold ? 'gold' : big ? 'big' : 'g' + c);
+      el.dataset.gate = String(c);
       el.textContent = '+' + fmt(n);
       this.labels.appendChild(el);
-      const g = this.typeOfCorridorX(c);
-      const p = this.projectPx(new THREE.Vector3(g + (R() - 0.5) * 0.6, POST_H + 2.5, L.GATE_Z - 0.3));
-      const wd = el.offsetWidth || 40;
-      const x0 = Math.max(4, Math.min(this.pageW - wd - 4, p.x - wd / 2));
-      const y0 = Math.max(56, p.y - el.offsetHeight);
-      const s = big ? 1.1 : 1, dur = big ? 900 : 560;
-      el.animate([
-        { transform: `translate(${x0}px, ${y0 + 6}px) scale(${0.5 * s})`, opacity: 0 },
-        { transform: `translate(${x0}px, ${y0 - 4}px) scale(${1.25 * s})`, opacity: 1, offset: 0.16 },
-        { transform: `translate(${x0}px, ${y0 - 14}px) scale(${s})`, opacity: 1, offset: 0.7 },
-        { transform: `translate(${x0}px, ${y0 - 22}px) scale(${s})`, opacity: 0 },
-      ], { duration: dur, easing: 'ease-out' }).onfinish = () => el.remove();
+      this.popEl[c] = el;
+      const colL = c === 0 ? 2 : (gxs[c - 1] + gxs[c]) / 2 + 2;
+      const colR = c === 2 ? this.pageW - 2 : (gxs[c] + gxs[c + 1]) / 2 - 2;
+      const peak = big ? 1.15 : 1.12;
+      let wd = el.offsetWidth || 40;
+      if (wd * peak > colR - colL) {
+        const fs = parseFloat(getComputedStyle(el).fontSize) || 24;
+        el.style.fontSize = Math.max(16, Math.floor((fs * (colR - colL)) / (wd * peak))) + 'px';
+        wd = el.offsetWidth || wd;
+      }
+      const crown = this.projectPx(new THREE.Vector3(CORR_X[c], ys + 0.2, L.GATE_Z));
+      const x0 = Math.max(colL + (wd * (peak - 1)) / 2, Math.min(colR - wd - (wd * (peak - 1)) / 2, gxs[c] - wd / 2));
+      const y0 = Math.max(150, crown.y - el.offsetHeight);
+      const dur = big ? 900 : 560;
+      el.style.transformOrigin = '50% 100%';
+      const anim = el.animate([
+        { transform: `translate(${x0}px, ${y0 + 6}px) scale(0.6)`, opacity: 0 },
+        { transform: `translate(${x0}px, ${y0 - 2}px) scale(${peak})`, opacity: 1, offset: 0.16 },
+        { transform: `translate(${x0}px, ${y0 - 10}px) scale(1)`, opacity: 1, offset: 0.7 },
+        { transform: `translate(${x0}px, ${y0 - 16}px) scale(1)`, opacity: 0 },
+      ], { duration: dur, easing: 'ease-out' });
+      anim.onfinish = () => { el.remove(); if (this.popEl[c] === el) this.popEl[c] = null; };
     }
   }
   private typeOfCorridorX(c: number): number { return CORR_X[c]; }
@@ -322,15 +378,18 @@ export class Scene3 {
     const x0 = Math.max(4, Math.min(this.pageW - wd - 4, p.x - wd / 2));
     el.style.transform = `translate(${x0.toFixed(0)}px, ${Math.max(56, p.y - ht / 2).toFixed(0)}px)`;
   }
-  private seizedTag(c: number, on: boolean): void {
-    if (on && !this.seizedEl[c]) {
-      const el = document.createElement('div');
-      el.className = 'seized';
-      el.innerHTML = '<span>とられた!</span>';
-      this.labels.appendChild(el);
-      this.seizedEl[c] = el;
+  private seizedTag(c: number, on: boolean, text = 'とられた!'): void {
+    if (on) {
+      let el = this.seizedEl[c];
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'seized';
+        this.labels.appendChild(el);
+        this.seizedEl[c] = el;
+      }
+      if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = `<span>${text}</span>`; el.classList.toggle('stop', text !== 'とられた!'); }
       this.placeLabel(el, c, 2.5);
-    } else if (!on && this.seizedEl[c]) { this.seizedEl[c]!.remove(); this.seizedEl[c] = null; }
+    } else if (this.seizedEl[c]) { this.seizedEl[c]!.remove(); this.seizedEl[c] = null; }
   }
 
   // ------------------------------------------------------------------ events -> effects
@@ -596,14 +655,27 @@ export class Scene3 {
     }
     const dentK = Math.min(1, v.blue / 900) * Math.max(0, Math.min(1, (60000 - v.blue) / 30000));
     const dents = [0, 1, 2].map((c) => (now - this.emitAt[c] < 1.2 && Rc > 0 ? dentK : 0));
-    const fZ = frontZ(f, K.OVERRUN);
+    // the red edge as drawn: the sim front, capped by what the reds left can fill (view.drawnFrontZ)
+    const share = v.red.start > 0 ? Rc / v.red.start : 1;
+    const fZ = drawnFrontZ(f, share, K.OVERRUN, this.occZ);
+    this.drawnZ = fZ;
+    // danger only while the drawn edge is in the corridors AND coming down (dz/dt over the last second)
+    this.zHist.push({ t: now, z: fZ });
+    while (this.zHist.length > 2 && this.zHist[0].t < now - 1) this.zHist.shift();
+    const h0 = this.zHist[0], dzdt = now - h0.t > 0.3 ? (fZ - h0.z) / (now - h0.t) : 0;
+    const dTarget = s.over && s.win ? 0 : dangerOf(fZ, dzdt);
+    this.dangerK += (dTarget - this.dangerK) * Math.min(1, (dTarget > this.dangerK ? 6 : 1.2) * Math.max(dt, dtR * 0.5));
     const clip = [0, 1, 2].map((c) => (v.corridors[c].plug > 0 ? L.PLUG_Z1 - 0.15 : 99));
-    w.red.update({ R: Rc, Rg: s.Rg, frontZ: fZ, depth: redDepth(Rc, v.red.start, fZ - L.CASTLE_Z), time: this.rigT, dt, contact: v.blue > 0, dents, squads, reinforce: v.reinforcements.active ? 5 : 0, clip });
+    const avail = fZ - L.CASTLE_Z;
+    const depth = share < 0.5 ? Math.max(0.6, avail) : redDepth(Rc, v.red.start, avail);
+    w.red.update({ R: Rc, Rg: s.Rg, frontZ: fZ, depth, time: this.rigT, dt, contact: v.blue > 0, dents, squads, reinforce: v.reinforcements.active ? 5 : 0, clip });
     if (!this.quiet) for (const p of w.red.poofs.slice(0, 4)) {
       w.parts.spawn({ x: p.x, y: 0.4, z: p.z, vx: (R() - 0.5) * 1.5, vy: 2.2, vz: -0.5, g: 5, drag: 1, life: 0.45, size: 0.42, grow: 1.5, color: '#FFE4E0', alpha: 0.85, kind: PK.Puff });
     }
     // ---- blue army (the persistent crowd A; in the corridors in front of the red line when overrun)
-    w.blue.overrun = v.front.overrun;
+    // the army holds the corridors only while the drawn red edge is at or below the gate row
+    w.blue.overrun = fZ > this.occZ - 0.5;
+    w.blue.occZ = this.occZ;
     for (let c = 0; c < 3; c++) w.blue.plugged[c] = v.corridors[c].plug > 0;
     w.blue.flood = v.fever.active || (s.over && s.win);
     if (v.fever.active && R() < dt * 7) w.blue.wallRun(1);
@@ -662,12 +734,15 @@ export class Scene3 {
       const flash = this.swingFlash > 0 && g !== 2 ? (Math.sin(this.swingFlash * 18) > 0 ? 0.6 : 0) : 0;
       const dim = open ? 0 : 0.3;
       const seized = cv.squad && cv.squad.state === 'seized';
-      const tintA = seized ? 0.55 : Math.max(dim, pu * 0.45, flash);
+      // a squad in the mouth (any size) halts the gate: dark red arch, red bars across the mouth, a tag on the mouth
+      const stopped = halted;
+      const tintA = stopped ? (seized ? 0.62 : 0.5) : Math.max(dim, pu * 0.45, flash);
       // the golden gate tints the ARCH white-gold (never the board): solid while it burns, flickering before
       const gq = gp[c];
       const goldA = gq.burn ? 0.6 * gq.burnK : gq.tele ? 0.5 * gq.flicker * (0.3 + 0.7 * gq.teleK) : 0;
-      if (goldA > tintA && !seized) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.93, 0.6, goldA);
-      else (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.75 : pu > dim || flash ? 1 : 0.6, seized ? 0.2 : pu > dim || flash ? 1 : 0.65, seized ? 0.2 : pu > dim || flash ? 1 : 0.8, tintA);
+      if (goldA > tintA && !stopped) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.93, 0.6, goldA);
+      else if (stopped) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.55 : 0.7, 0.12, 0.14, tintA);
+      else (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(pu > dim || flash ? 1 : 0.6, pu > dim || flash ? 1 : 0.65, pu > dim || flash ? 1 : 0.8, tintA);
       w.gates.arches[g].scale.setScalar(1 + pu * 0.1);
       const b = w.gates.boards[g];
       // the plate pulses while its gate burns (size only: the board never changes colour for the glow); the stage 2
@@ -675,7 +750,7 @@ export class Scene3 {
       const burnPulse = gq.burn ? 0.05 * gq.burnK * (0.5 + 0.5 * Math.sin(this.rigT * 10)) : 0;
       b.scale.setScalar(1 + pu * 0.08 + flash * 0.1 + burnPulse);
       (b.material as THREE.MeshBasicMaterial).color.setScalar(1 + pu * 0.35 + flash * 0.7);
-      w.gates.bars[c].uniforms.uOn.value = seized ? 1 : 0;
+      w.gates.bars[c].uniforms.uOn.value = seized ? 1 : stopped ? 0.75 : 0;
       // golden gate (RULES-v2 5): white-gold halo + sparkles falling on the arch; the flicker speeds up toward the burn
       const p = gp[c];
       w.gates.gold[c].uniforms.uK.value = p.burnK;
@@ -693,12 +768,14 @@ export class Scene3 {
       if (this.mouthEl[c] && !ann) { this.mouthEl[c]!.remove(); this.mouthEl[c] = null; }
       if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 1.5);
       if (this.seizedEl[c]) this.placeLabel(this.seizedEl[c]!, c, 2.5);
-      if (!seized && this.seizedEl[c]) this.seizedTag(c, false);
+      // the mouth tag: "とまった!" while a squad stands, "とられた!" once seized
+      const tag = seized ? 'とられた!' : stopped ? 'とまった!' : null;
+      if (tag) this.seizedTag(c, true, tag); else if (this.seizedEl[c]) this.seizedTag(c, false);
     }
     this.flushPops(now);
     // ---- castle: cracks as the horde falls, windows glow when hit, flags whip, the door bursts at the win
-    const share = v.red.start > 0 ? v.red.total / v.red.start : 1;
-    const crackN = share < 0.08 ? 8 : share < 0.2 ? 6 : share < 0.4 ? 4 : share < 0.65 ? 2 : 0;
+    const shareAll = v.red.start > 0 ? v.red.total / v.red.start : 1;
+    const crackN = shareAll < 0.08 ? 8 : shareAll < 0.2 ? 6 : shareAll < 0.4 ? 4 : shareAll < 0.65 ? 2 : 0;
     for (let k = 0; k < crackN; k++) w.castle.cracks.setMatrixAt(k, w.castle.crackSlots[k]);
     w.castle.cracks.count = crackN;
     w.castle.cracks.instanceMatrix.needsUpdate = true;
@@ -716,7 +793,7 @@ export class Scene3 {
       fl.visible = u < 0.98;
     });
     w.castle.towers.forEach((tw, i) => { tw.rotation.z = Math.sin(this.rigT * 14 + i) * 0.05 * this.towerRock; });
-    for (const mt of w.castle.flagMats) mt.uniforms.uFlapFreq.value = 7 + (1 - share) * 9;
+    for (const mt of w.castle.flagMats) mt.uniforms.uFlapFreq.value = 7 + (1 - shareAll) * 9;
     if (this.doorT >= 0) {
       this.doorT += dtR;
       const u = this.doorT;
@@ -751,6 +828,11 @@ export class Scene3 {
     for (const fb of w.blue.flying) if (fb.v > 0.9) w.trails.add(fb.x, 0.06, fb.z, 1.1, 0.34);
     w.trails.end();
     const cc = v.cannon.corridor;
+    for (let c = 0; c < 3; c++) {
+      const want = o.firing && !s.over && cc === c ? 1 : 0;
+      const u = w.lanes[c].uniforms.uOn;
+      u.value += (want - u.value) * Math.min(1, dtR * (want ? 10 : 5));
+    }
     const inBand = cc < 0;
     const zEnd = inBand ? CORR_NEAR + 0.3 : this.targetZ(cc, v);
     w.ribbon.set(inBand ? cx : THREE.MathUtils.clamp(cx, CORR_X[cc] - 1.3, CORR_X[cc] + 1.3), CANNON_Z - 0.9, zEnd, 1.4, o.firing && !s.over ? (inBand ? 0.45 : 1) : 0);
@@ -869,6 +951,18 @@ void main(){
   vec3 c = mix(vec3(1.0, 0.85, 0.25), vec3(1.0, 0.3, 0.2), pulse * 0.6);
   gl_FragColor = vec4(c, a * (0.75 + 0.25 * pulse) * uOn);
 }`;
+// P2b 8: the lane light under the corridor the cannon fires into (soft, brighter toward the gate, flowing up-field)
+const LANE_FS = /* glsl */ `
+uniform float uTime; uniform float uOn;
+varying vec2 vUv;
+void main(){
+  if (uOn < 0.01) discard;
+  float ex = abs(vUv.x - 0.5) * 2.0;
+  float side = 1.0 - smoothstep(0.55, 1.0, ex);
+  float flow = 0.75 + 0.25 * sin(vUv.y * 24.0 - uTime * 6.0);
+  float a = side * (0.10 + 0.16 * vUv.y) * flow * uOn;
+  gl_FragColor = vec4(0.55, 0.8, 1.0, a);
+}`;
 const LANTERN_FS = /* glsl */ `
 uniform float uTime;
 varying vec2 vUv;
@@ -879,10 +973,12 @@ void main(){
   gl_FragColor = vec4(1.0, 0.72, 0.36, a);
 }`;
 
-let chipTex: THREE.Texture | null = null;
-/** the small x3 chip a gold body carries in flight */
-function chipTexture(): THREE.Texture {
-  if (chipTex) return chipTex;
+const chipTexs = new Map<number, THREE.Texture>();
+/** the small xN chip a gold body carries in flight (N = what a gold body is worth in this build of the rules) */
+function chipTexture(mult = 3): THREE.Texture {
+  const hit = chipTexs.get(mult);
+  if (hit) return hit;
+  const label = '×' + mult;
   const c = document.createElement('canvas');
   c.width = 128; c.height = 74;
   const x = c.getContext('2d');
@@ -893,10 +989,11 @@ function chipTexture(): THREE.Texture {
     x.beginPath(); x.roundRect(10, 12, 108, 50, 20); x.fill();
     x.font = `900 46px ${FONT}`;
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 8; x.strokeStyle = '#8A4B00'; x.strokeText('×3', 64, 39);
-    x.fillStyle = '#FFFFFF'; x.fillText('×3', 64, 39);
+    x.lineWidth = 8; x.strokeStyle = '#8A4B00'; x.strokeText(label, 64, 39);
+    x.fillStyle = '#FFFFFF'; x.fillText(label, 64, 39);
   }
-  chipTex = keep(new THREE.CanvasTexture(c));
-  return chipTex;
+  const t = keep(new THREE.CanvasTexture(c));
+  chipTexs.set(mult, t);
+  return t;
 }
 void RED_SCALE; void danger; void fmt;
