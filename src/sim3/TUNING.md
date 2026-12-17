@@ -144,3 +144,48 @@ ticks at rest, queues 10 / 12 / 8 (x3), tau 0.6 / 0.2 / 2.5 s per base body, kb 
 stage, per-gate cap 0.6, stomp 3%. Glow: first 3-8 s, burn 3 s, flicker 3 s, gap 1.5-4 s, mult 4, open gates only.
 Per stage: S1 Fr 665 R0 26000 rho 16 goldStar 0.29; S2 Fr 592 R0 21600 rho 16, swing 12 s, sorties every 6-9 s
 (squads 20-36, first 12-15 s), goldStar 0.31; S3 Fr 650 R0 18000 rho 16 guard 2400 Arm 26000 goldStar 0.30.
+
+# P1d (front feel, no waiting, a way in) - tuning log
+
+Tools: `ffeel.js` (front-feel + main rows per config, quick seeds), `fsearch.js` (seeded random search, penalty over
+all lines of one stage), `frontfeel.js` (the metric definitions), the CI. Outputs and configs in `tuning/p1d/`.
+All runs SIM3_WORKERS=4; probes 60-100 seeds, planner 12-30.
+
+## Baseline (`f0.txt`): the P1c numbers, measured with the new front metrics
+Human wins sit below the gate row 76-79% of the run (median), median front after x99 0.21-0.24, at the last red
+0.24-0.32, still stretches 22-23 s (p90). Newcomer 0-8%, its losses defeat about 0% of the reds. Stopping the
+reinforcements early changes almost nothing by itself: the waiting came from the ORDER (reinforcements added after the
+kills each tick, so the courtyard never emptied while the door was open); fixed in the same change.
+
+## Round 1 - front forms (`f1`-`f4`, `s1-search1/2`)
+- Kill push (each red destroyed moves the line) + faster advance than retreat (`f1`): every front-feel line passes
+  except "still" (the line reaches 1.00 early and parks), but difficulty collapses (glow-ignoring 82-100%, dig-first up
+  to 98%, never-defend 50-71%). Raising the frontage does not restore it (`f2`): the push lifts anyone who kills.
+- No kill push (`f3`): the line never climbs enough (end 0.62-0.81, still 11-18 s), newcomer 0-14%.
+- The ratio pressure (Kb - Kr) / (Kb + Kr) is -1 whenever the army is near zero, so every opening drags at full speed.
+  New 'diff' mode: the kill-rate gap against the red's full kill rate, with the red frontage ramping in (`fsearch`).
+- The newcomer was first written to dig both plugs; it starved its gates digging the 480-HP right plug by hand. Narrowed
+  to the task's "tries the nearest plug" (left only).
+- Trade-off on S1 (`f4`): newcomer 0% -> 31% -> 90% as the frontage goes x0.9 -> x0.75 -> x0.6; at x0.75 sweep-4 ~40%,
+  glow-ignoring ~80% (gap 17-19), never-defend 90%.
+## Round 2 - weighted searches and probes (`s1-search3/4/5`, `f5`-`f10`, `s2-search1`, `s3-search1`, CI quick runs)
+- `f5`: a long soft ramp and gate row 0.25 lift the newcomer to 53-81% but single ideas then win 55-82%, never-defend
+  65-75%, the glow gap falls to 12-14, and a losing newcomer has defeated only 10-14% of the reds.
+- Ignored squads stopped costing (never-defend ~40%): the kill push keeps the line out of the overrun spiral that used to
+  punish them. Squad bleed x6-7 (0.0017-0.0021) brought never-defend back to 0-13%.
+- "Still" stretches were the line parked at the castle wall while the last reds died: cap the line by the reds still
+  standing (`RED_CAP_D` 0.3); losses collapsing in 3-4 s under a standing squad: cap the fall speed (0.03 / s).
+- `s1-search5` best (fixed: diff, OVERRUN 0.25, fall cap, red cap) passes every stage-1 line in the search except the
+  newcomer (19-30%, 5-7% defeated). Its glow gap used a weak proxy (HUMAN_PLAN with the glow off); the CI's fair search
+  finds a glow-ignoring plan that wins 69-74%: quick CI 41 PASS / 16 FAIL, glow gap 9-10 points on every stage.
+- Harder S1 to restore the gap (`ci-s1-fr650/710`): the gap peaks near 21 (75 vs 54) and falls again (60 vs 43) while the
+  newcomer drops to 0-6%. Two rounds done: the front-feel lines and the glow line do not hold together here.
+## Compromise committed (92c8ccc)
+Front (sim.js K0): diff mode, F0 0.64, FRONT_UP 0.026, FRONT_DOWN 0.014, FRONT_KILL 0.37, OVERRUN 0.25, SQ_BLEED
+0.0021, FRONT_FALL_MAX 0.03, RED_CAP_D 0.3 (G 0.5), RED_RAMP 15 s from 0.26, REIN_STOP 0.03.
+Stages: S1 Fr 588 R0 32000 sorties first 11-14 s squad 23-39; S2 Fr 690 R0 30000 sorties every 8-12 s; S3 Fr 630
+R0 26500 sorties first 13-16 s squad 27-43; goldStar 0.31 on all (`starcal-1.txt`, 300 pick seeds).
+
+## Final table (`npm run sim3:ci`, 300 seeds, 954 s): 41 PASS, 16 FAIL (`last-ci-output.txt`)
+Glow, best against best (`glowfair.js`, `tuning/p1d/glowfair.txt`): 16 / 20 / 20 points (the CI line, fixed reading plan vs
+searched ignoring plan: 9 / 7 / 14). See REPORT-d.md for the trade-off and the compromise.
