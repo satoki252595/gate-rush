@@ -98,8 +98,8 @@ function collect() {
     if (b.width < 1 || b.height < 1) return;
     labels.push({ kind: 'pill', name: `pill${useRing ? '+ring' : ''}:${(inn.textContent || '').trim().slice(0, 14)}`, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom });
   });
-  // only the M3 hints are checked here; the older ÷2 hint (stage 3) predates this check and is known to sit on the jackpot plate early on
-  document.querySelectorAll('[data-hint="stand"],[data-hint="line"]').forEach((el) => {
+  // the slot-board hints (M3 stand / line, the stage-3 ÷2 hint, stage-2 dig, stage-5 regen) must never cover a plate or a label
+  document.querySelectorAll('[data-hint="stand"],[data-hint="line"],[data-hint="div"],[data-hint="dig"],[data-hint="regen"]').forEach((el) => {
     const t = el.querySelector('.gr-lab-in');
     if (!t || !vis(t)) return;
     const b = t.getBoundingClientRect();

@@ -709,7 +709,12 @@ class Game {
         this.placeHint(k, Math.max(w / 2 + 6, Math.min(this.W - w / 2 - 6, this.W / 2)), Math.min(this.H, fortTop + 62 + (this.hintTimers.flick != null ? 50 : 0)), h.text, 'none', w);
       }
       else if (k === 'regen') { const q = this.r.project(laneCentre(1), 0, Math.min(this.r.drawnFront(1), K.RIM)); this.placeHint(k, q.x, q.y + 44, h.text, 'regen', this.hintWidth(k, h.text, 150)); }
-      else L.hint(k, { x: this.W / 2, y: 0.5 * this.H, text: h.text, visible: true });
+      else {
+        // ÷2 (stage 3) and any other short hint: a free slot on the board just above the gate row of the cannon's lane
+        // (it used to sit at mid-page, over the x99 plate early in stage 3)
+        const q = this.r.project(laneCentre(v.activeLane), 0, K.GATE_Z);
+        this.placeHint(k, q.x, q.y - 30, h.text, h.icon, this.hintWidth(k, h.text, 160));
+      }
     }
   }
 
