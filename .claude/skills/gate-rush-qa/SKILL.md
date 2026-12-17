@@ -24,6 +24,8 @@ node tests/render/rotate-check.mjs, flood-check.mjs, leak-check.mjs --url ...   
 node tests/render/fever-show-check.mjs --size 375x549 / 402x714 --url ...         # 0.8 s FEVER show: lanes readable by 0.8 s, never over the HUD buttons
 node tests/render/result-seq-check.mjs, audio-hint-check.mjs, credits-sheet-check.mjs --url ...   # win/lose cards, silent-stage hint, credits sheet
 node tests/render/m3-evidence.mjs --url ...  # 10 fps frames of a tempo rush, a rally and an S4 line break (forced states are flagged)
+node tests/render/hold-check.mjs --url ...  # R2.1: every stage holds until the first touch (stage-select tap, retry), lose-card arming
+node tests/render/starcap-size.mjs --url ... # win-card star captions >= 11 px and inside the card at 4 sizes
 ```
 Evidence goes to `$GR_QA_DIR` (default `/tmp/gamebot-qa/v2/`; never into git). Every script also takes `--out`.
 `npm run test:sw -- --skip-build --dist <dir> --skip-mirror --v1 <v1 mirror> --out <dir> --port <port>` re-runs the
@@ -44,6 +46,9 @@ node "$GR_SIM_DRIVER_DIR/play.mjs" --dev se3|i17|pm --url http://localhost:4173/
   The touch tool drops a touch-down that follows a lift within about 1 s, and after a drop it treats a further `--down` as a move of the
   finger it believes is still down: recover with a real lift + 1.4 s wait + down, count drops per run, and report tool drops separately.
   If real taps stop reaching the page (HID channel stall), move the set to another GameQA device instead of counting losses.
+- AXe quarantines a simulator after an interrupted touch and then refuses every input (`didError` / `rejectedBeforeInput`);
+  the driver's Finger class swallows that reply. Recovery: delete ONLY the `*.quarantine.json` under `$TMPDIR/axe-hid-501/` whose
+  `simulatorUDID` is that simulator. Never run `axe doctor --restart-simulator-service` (it shuts down every simulator on the Mac).
 - Service worker on a device: `sw-device.mjs --dev <d> --v1 <v1 mirror> --v2 <rc dist> --port <p>` (v1 -> v2, then v2 -> v2b while a stage is played).
   Since R2 a music cache (`snowline-audio-<hash>`) and the v2 page registry (`grmeta-v2-clients`) legitimately survive an update.
 

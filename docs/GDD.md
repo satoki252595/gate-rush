@@ -40,7 +40,7 @@ Platform: iPhone Safari, portrait, minimum visible page 375x549 (iPhone SE class
 Loop (every 4-8 s): read the lane clock -> choose a lane -> stream soldiers through its gate -> watch its front shove back and its red number fall -> another lane clock turns amber -> switch. Medium loop (30-80 s): dig a wall, cash a jackpot, fill the FEVER meter, answer the SURGE horn. Meta loop: stars, Snowpack pick, hats, Daily.
 
 Second by second (stage 1; sim time t starts at the player's first touch):
-- title tap: audio unlock (13.4), BGM starts, title fades 0.25 s over the already-rendered stage, 1.4 s intro camera. Cannon stands on L2 centre. v2 r1: stage 1 then HOLDS (no sim ticks, no auto-fire, every stage-1 attempt) until the first touch; the ghost thumb invites it. A player who reads first no longer loses at 32 s.
+- title tap: audio unlock (13.4), BGM starts, title fades 0.25 s over the already-rendered stage, 1.4 s intro camera. Cannon stands on L2 centre. v2 r1: stage 1 then HOLDS (no sim ticks, no auto-fire, every stage-1 attempt) until the first touch; the ghost thumb invites it. A player who reads first no longer loses at 32 s. R2.1: EVERY stage (retry, next, Daily included) holds the same way; stages 2-5 show the hand and 「タッチで スタート」 while held, and the opening-rush cue plays after the intro camera even while held.
 - t=0.033 (tick 1 = first touch): first soldier leaves the muzzle (stage 1 auto-fire window 0-1.5 s after that touch).
 - t=0.27 (8 ticks later): the soldier reaches the gate row z=3.8 on L2 (x6 gate): 1 becomes 6 bodies, chime. This is before 1.0 s. No text.
 - before the first touch: ghost thumb (press and drag) on the right half of the fort band; the line "ドラッグでねらう" sits in the fort band left of it (never on the cannon) and stays until the player's first drag EVER (`seenHints.dragDone`). The ghost thumb fades on the first touch.
@@ -248,6 +248,8 @@ Every attempt gets a fresh sim seed (controller), so the schedule below cannot b
   min(w * dmg, m) mass (dmg 1.5; S3 2.0) and pushes the front by 30 * d * push / (m0 * dmg) with push 3 (i.e. x3 shove per
   unit of weight), and the front marches at x0.3. The first 2 s of a breach bleed at 0.4 x (grace).
 - ENTRY COST (S4, S5: `ls.entry` = 1): a front crossing the line costs 1 heart at once, at most once per lane per 8 s
+  and (R2.1) at most once per second ACROSS lanes (`K.LS_ENTRY_GAP` = 1.0): in RAGE several fronts crossed on the same tick
+  and took up to 4 of 5 hearts at once; a lane crossing inside the gap pays nothing for the crossing (it bleeds if it breaches)
   (it must be pushed back above line + 1 to re-arm). This is the close call that makes a competent player lose hearts.
 - FEVER 7 -> 6 s (FEVER share stayed <= 28 % with the faster rallies), S5 RAGE 72 -> 69 s (S5 duration row), par
   S1-S5 56 / 60 / 68 / 65 / 80 s = the skilled (MID) human model's median win time (5.10 stars; `src/sim/stars.js`).
@@ -270,7 +272,7 @@ Player-facing presentation of 5.13: see DEVIATIONS "R2 tension (M3) presentation
 
 | time | event |
 |---|---|
-| before the first touch | tap title; cannon stands at L2 centre; audio + intro camera start. Stage 1 HOLDS (v2 r1, every stage-1 attempt): no sim ticks, no auto-fire, until the player's first touch of the attempt. First launch only: the sound line 「おと: ON ♪ / マナーモードなら OFF にしてね」 shows 3 s over the top HUD row (never over the fronts or the cannon) |
+| before the first touch | tap title; cannon stands at L2 centre; audio + intro camera start. Every stage HOLDS (stage 1 since v2 r1, all stages since R2.1, every attempt): no sim ticks, no tempo clock, no auto-fire, until the player's first touch of the attempt. First launch only: the sound line 「おと: ON ♪ / マナーモードなら OFF にしてね」 shows 3 s over the top HUD row (never over the fronts or the cannon) |
 | before the first touch | ghost thumb in the fort band (right half): PRESS then DRAG left-right. The line "ドラッグでねらう" sits in the fort band left of it (never on the cannon) and stays until the player's first drag EVER (`seenHints.dragDone`); later attempts show the ghost thumb only |
 | tick 1 = first touch | first shot (stage 1 auto-fire window 0-1.5 s of sim time) |
 | 0.27 s later | first multiplication on L2 x6; chime; no text |
