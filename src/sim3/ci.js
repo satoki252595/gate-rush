@@ -48,9 +48,15 @@ const REQ = {
   h25: { 1: 0.6, 2: 0.55, 3: 0.5 },
   h10: { 1: 0.85, 2: 0.75, 3: 0.65 },
   h10max: { 3: 0.97 },
-  single: { 1: 0.25, 2: 0.15, 3: 0.15 },
+  // P2g (director, after A1): stage 1 is the on-ramp - its single-idea line is "centre-only <= 5% and no single idea
+  // averages more than 1.5 stars"; stage 2 is the step - the worst single idea <= 50% and centre-only <= 5%
+  single: { 2: 0.5, 3: 0.15 },
+  centre: { 1: 0.05, 2: 0.05 },
+  singleStars: { 1: 1.5 },
+  plannerTime: { 1: [45, 60], 2: [55, 75], 3: [55, 75] },
+  newcomer: { 1: [0.6, 0.8], 2: [0.45, 0.65] },
 };
-const SINGLE = ['nothing', 'hold-x20', 'hold-biggest', 'dig-first', 'sweep-1', 'sweep-2', 'sweep-4', 'biggest-open'];
+const SINGLE = ['nothing', 'hold-x20', 'hold-centre', 'hold-centre-pop', 'hold-biggest', 'dig-first', 'sweep-1', 'sweep-2', 'sweep-4', 'biggest-open'];
 const SMALL_NOGLOW = ['reactive', 'reactive-rings', 'x20-fever-x999', 'x20-x99-fever-x999'];
 
 // human plans that ignore the glow: a genuine search (route x defend x feeder x pop aim), picked by the human model
@@ -147,7 +153,8 @@ for (const st of STAGE_LIST) {
   const h10ok = W('h10') >= REQ.h10[st] && (!REQ.h10max[st] || W('h10') <= REQ.h10max[st]);
   gate(st, 'b', 'human 10% slips wins', pc(W('h10')), h10ok, `>= ${pc(REQ.h10[st])}${REQ.h10max[st] ? ', <= ' + pc(REQ.h10max[st]) : ''}`);
   const pm = A('planner').tMed;
-  gate(st, 'c', 'planner median time', `${f1(pm)} s`, pm >= 55 && pm <= 75, '55-75 s');
+  const [pt0, pt1] = REQ.plannerTime[st];
+  gate(st, 'c', 'planner median time', `${f1(pm)} s`, pm >= pt0 && pm <= pt1, `${pt0}-${pt1} s`);
   const hm25 = A('h25').tMed, hm10 = A('h10').tMed;
   gate(st, 'c', 'human median time (25% / 10%)', `${f1(hm25)} / ${f1(hm10)} s`, hm25 >= 60 && hm25 <= 90 && hm10 >= 60 && hm10 <= 90, '60-90 s');
   const o95 = Math.max(over95(X.h25), over95(X.h10));
@@ -162,7 +169,16 @@ for (const st of STAGE_LIST) {
   const singles = [...SINGLE.map((n) => [n, W(n)]), ['planner never defends', W('never-defend')]];
   if (st === 1) singles.push(['planner never digs x99', W('never-x99')]);
   const sw = singles.sort((a, b) => b[1] - a[1]);
-  gate(st, 'e', 'single-idea rules (worst first)', `${sw[0][0]} ${pc(sw[0][1])}; ${sw.slice(1, 4).map(([n, w]) => n + ' ' + pc(w)).join(', ')}`, sw[0][1] <= REQ.single[st], `each <= ${pc(REQ.single[st])}`);
+  const swText = `${sw[0][0]} ${pc(sw[0][1])}; ${sw.slice(1, 4).map(([n, w]) => n + ' ' + pc(w)).join(', ')}`;
+  if (REQ.single[st] != null) gate(st, 'e', 'single-idea rules (worst first)', swText, sw[0][1] <= REQ.single[st], `each <= ${pc(REQ.single[st])}`);
+  else info(st, 'single-idea rules (worst first)', swText);
+  if (REQ.centre[st] != null) gate(st, 'e', 'centre-only (hold-centre) wins', pc(W('hold-centre')), W('hold-centre') <= REQ.centre[st], `<= ${pc(REQ.centre[st])}`);
+  if (REQ.singleStars[st] != null) {
+    // mean stars over ALL runs (a loss is 0) and the 0/1/2/3 distribution: a seized gate costs the second star
+    const keyOf = { 'planner never defends': 'never-defend', 'planner never digs x99': 'never-x99' };
+    const ms = singles.map(([n]) => { const rs = X[keyOf[n] || n]; const d = [0, 1, 2, 3].map((k) => rs.filter((r) => (r.win ? r.stars : 0) === k).length); return [n, d.reduce((a, c, k) => a + c * k, 0) / rs.length, d]; }).sort((a, b) => b[1] - a[1]);
+    gate(st, 'e', 'single-idea mean stars (worst first; runs with 0/1/2/3 stars)', ms.slice(0, 4).map(([n, m, d]) => `${n} ${m.toFixed(2)} [${d.join('/')}]`).join('; '), ms[0][1] <= REQ.singleStars[st], `each <= ${REQ.singleStars[st]}`);
+  }
   const gap = W('h25') - W('ign25');
   gate(st, 'f', 'glow matters: reading plan vs best glow-ignoring plan, 25% slips', `${pc(W('h25'))} vs ${pc(W('ign25'))} (${(100 * gap).toFixed(0)} points)`, gap >= 0.25, '>= 25 points');
   const sr = star3(X.h10), si = star3(X.ign10);
@@ -179,10 +195,12 @@ for (const st of STAGE_LIST) {
   const killsOf = (r) => r.kField + r.kStream + r.kFever + r.kStomp;
   const ncLoss = X.newcomer.filter((r) => !r.win).map((r) => { const k = killsOf(r); return k / Math.max(1, k + r.redLeft); });
   const ncDef = median(ncLoss);
-  if (st === 1) {
-    gate(st, 'way in', 'newcomer wins', pc(W('newcomer')), W('newcomer') >= 0.4 && W('newcomer') <= 0.6, '40-60%');
-    gate(st, 'way in', 'newcomer losses: share of the reds defeated (median)', pc(ncDef), !(ncDef < 0.35), '>= 35%');
-  } else info(st, 'newcomer wins / reds defeated in its losses (median)', `${pc(W('newcomer'))} / ${pc(ncDef)}`);
+  if (REQ.newcomer[st]) {
+    const [n0, n1] = REQ.newcomer[st];
+    gate(st, 'way in', 'newcomer wins', pc(W('newcomer')), W('newcomer') >= n0 && W('newcomer') <= n1, `${pc(n0)}-${pc(n1)}`);
+  } else info(st, 'newcomer wins', pc(W('newcomer')));
+  if (st === 1) gate(st, 'way in', 'newcomer losses: share of the reds defeated (median)', pc(ncDef), !(ncDef < 0.35), '>= 35%');
+  else info(st, 'newcomer: reds defeated in its losses (median)', pc(ncDef));
   // ---- reported ----
   const sch = [['clock schedule', W('clock')], ['author schedule', W('author-schedule')]];
   if (tBest) sch.push(['type-aware schedule', W('type-schedule')]);

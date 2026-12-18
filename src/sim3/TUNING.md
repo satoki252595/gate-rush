@@ -183,8 +183,8 @@ kills each tick, so the courtyard never emptied while the door was open); fixed 
 ## Compromise committed (92c8ccc)
 Front (sim.js K0): diff mode, F0 0.64, FRONT_UP 0.026, FRONT_DOWN 0.014, FRONT_KILL 0.37, OVERRUN 0.25, SQ_BLEED
 0.0021, FRONT_FALL_MAX 0.03, RED_CAP_D 0.3 (G 0.5), RED_RAMP 15 s from 0.26, REIN_STOP 0.03.
-Stages: S1 Fr 588 R0 32000 sorties first 11-14 s squad 23-39; S2 Fr 690 R0 30000 sorties every 8-12 s; S3 Fr 630
-R0 26500 sorties first 13-16 s squad 27-43; goldStar 0.31 on all (`starcal-1.txt`, 300 pick seeds).
+Stages (P1d; the current ones are in the P2f / P2g sections below and in stages.js): S1 Fr 588 R0 32000 sorties
+first 11-14 s squad 23-39; S2 Fr 690 R0 30000 sorties every 8-12 s; S3 Fr 630 R0 26500 sorties first 13-16 s squad 27-43; goldStar 0.31 on all (`starcal-1.txt`, 300 pick seeds).
 
 ## Final table (`npm run sim3:ci`, 300 seeds, 954 s): 41 PASS, 16 FAIL (`last-ci-output.txt`)
 Glow, best against best (`glowfair.js`, `tuning/p1d/glowfair.txt`): 16 / 20 / 20 points (the CI line, fixed reading plan vs
@@ -203,3 +203,43 @@ Tool: `practice.js` (stage 0 lines on fresh seeds 1000..; `--config` takes a lis
   (`c2.txt`); `c1.txt` is the same with FRONT_DOWN left at the draft 0.008 (fails "still").
 - Committed (eb0d94b): R0 13000, rho 6 for 40 s, Fr 790, plugs 18 / 0 / 48, sorties first 25-30 s every 14-18 s squad
   8-12 warn 6 s max 2, glow len 4, K FEVER_FILL 3000, F0 0.6, FRONT_FALL_MAX 0.013 (FRONT_DOWN default 0.014).
+
+# P2f - stage 1 cannot spiral for a player who answers the first squad (game round P2f)
+Tool: `tests/sim3-taught.mjs` (scripted players on the sim at human pace). The "taught" player (answers a STANDING
+squad, digs the left snow, follows the drawn glow, moves at a capped gate, pops at the big snow) won stage 1 92%.
+- New optional `sortie.squad1`: the FIRST squad only. S1 first 14-17 s (was 11-14), squad1 12-18; S2 squad1 12-18;
+  S3 first 15-18 s (was 13-16), squad1 14-20. Taught 100 / 99 / 99%.
+- Not run through the CI in P2f. The quick CI (P2g) showed what it cost: S1 single ideas 25% -> 36-37% (sweep-4,
+  dig-first; never-defend 3% -> 27%), S3 never-defend 13% -> 33%: a small first squad helps players who never answer.
+
+# P2g - a player who answers every HORN still wins stages 1 and 2; stage 3 at full cost (the director's decision)
+The code review's horn-goer goes to the ANNOUNCED corridor at the horn (3 s before the squad stands) and stays until it
+is cleared (`tests/sim3-taught.mjs` persona `horn`; `hornSlow` reacts in 1.5 s): 68 / 59 / 79% on P2f's numbers.
+Why: a sortie strikes the gate with the most output in the last 8 s, i.e. the gate the horn-goer already feeds. Waiting
+there pins it to a gate whose FEVER share is already full (5.5 s a run at a capped share; taught 0.65 s) and whose queue
+then freezes behind the squad, while the taught player banks a slow gate's queue first and that queue keeps paying into
+the meter during the trade. FEVER comes 9 s later (34 vs 25 s on S1). The horn never names a plugged corridor.
+- Rules tried and dropped (trial constants, 100 seeds, CI quick runs; none kept): the horn's 3 s meet the squad (horn
+  99/98/94% but biggest-open 49/77/54%, newcomer 79%); stream trades x1.5 / x2, or x2-x3 for a fresh squad (horn up to
+  98/94/96% but dig-first up to 73%, never-defend 74-85%, newcomer 86-91%); the gate keeps flowing while answered; the
+  waiting queue drains past a new squad; answered squads charge FEVER; warn 2 s; FEVER_GATE_CAP 0.7 / 0.8. Every lever
+  that lifts the horn-goer to 95/90/90 makes squads cheap for every player ("anything wins").
+- Decision (director): stage numbers only; the game teaches the stand (the squad line comes when the squad stands, later
+  horns say "てきが でたら うとう", a loss tip for long waits at an announced gate).
+  - S1, the on-ramp: later sorties every 17-22 s (was 10-14), `K.SEIZE` 150 ticks (5 s, was 9 s: a squad left standing
+    costs the second star sooner). Targets: horn-goer >= 95%, slow >= 90%, newcomer 60-80%, centre-only <= 5%, no single
+    idea above 1.5 mean stars (never-defend and dig-first may win often).
+  - S2, the step: later sorties every 13-17 s (was 8-12), Fr 840 (was 690; the slow centre-only hold won 19-20% at
+    about 130 s). Targets: horn-goer >= 85%, newcomer 45-65%, single ideas <= 50%, centre-only <= 5%.
+  - S3: the P1 numbers back (first 13-16 s, no squad1): single ideas <= 15% again; the taught player 99% -> 95%.
+- Tried on the way (100-300 seeds): S1 every 14-18 / 16-20 (newcomer 50-51%), 18-22 (never-defend 1.55 stars), 17-21
+  (newcomer 61%), 17-22 + seize 5 s (kept); S2 every 10-14 / 12-16 alone (centre-only 37-45%), rhoT 90 / 110 (no
+  effect), bigger later squads, R0 33000, seize 5 s (no effect on centre-only), Fr 760-900: Fr is the lever (the wider
+  red front hurts a slow, centre-bound army most); Fr 860 / 870 put the horn-goer at 84%. S3: first 14-17 without
+  squad1 (taught 97%, never-defend 22%), squad1 18-26 / 24-34 (never-defend 13-32%).
+- New lazy bots: `hold-centre` (fires into the centre corridor, never pops: the review's centre-only) and
+  `hold-centre-pop` (the same, popping FEVER when full). hold-centre-pop wins S2 72% on P2f's numbers and 52% now (the
+  one target that gave: 2 points over the S2 single-idea line, kept to hold the horn-goer's 85%).
+- CI lines changed (ci.js REQ): S1 (e) is now "centre-only (hold-centre) <= 5%" + "single-idea mean stars <= 1.5" (with
+  the 0/1/2/3 distribution); S1 newcomer 60-80%; S1 planner median 45-60 s; S2 (e) single ideas <= 50% + centre-only
+  <= 5%; S2 newcomer 45-65% (was a reported row). Final run: `last-ci-output.txt` (see p2/REPORT-g.md for the table).

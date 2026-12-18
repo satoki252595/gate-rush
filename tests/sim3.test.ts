@@ -81,7 +81,7 @@ describe('sim3 rules', () => {
     expect(s.ev.find((e) => e.type === 'plugBreak')).toMatchObject({ c: 2, by: 'fever' });
   });
   it('a squad halts its gate and is seized only when left 9 s; seized costs twice the bodies', () => {
-    const s = createStage(1, 13, quiet(1));
+    const s = createStage(3, 13, quiet(3)); // (stage 3 keeps the default 9 s; stage 1 seizes after 5 s since P2g)
     s.sq[1] = 90; s.Rn -= 90; s.q[1] = 15; s.qg[1] = new Array(15).fill(0);
     run(s, 8 * 30, fire(0));
     expect(s.seized[1]).toBe(0);
@@ -90,6 +90,15 @@ describe('sim3 rules', () => {
     expect(s.seized[1]).toBe(1);
     expect(s.sq[1]).toBe(180);
     expect(members(s, 1)).toBe(90);
+  });
+  it('P2g: stage 1 (the on-ramp) seizes a squad left 5 s', () => {
+    const s = createStage(1, 13, quiet(1));
+    expect(s.K.SEIZE).toBe(150);
+    s.sq[1] = 90; s.Rn -= 90;
+    run(s, 4.9 * 30, fire(0));
+    expect(s.seized[1]).toBe(0);
+    run(s, 0.2 * 30, fire(0));
+    expect(s.seized[1]).toBe(1);
   });
   it('the seize clock stops while the squad is being hit', () => {
     const s = createStage(1, 13, quiet(1));

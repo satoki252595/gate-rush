@@ -26,6 +26,12 @@ export const nothing = () => ({ name: 'nothing', act: () => ({ touch: false, x: 
 /** hold x20: fires into the centre (x20) for the whole stage, pops FEVER whenever full (x20 alone cannot fill it) */
 export const holdX20 = () => ({ name: 'hold-x20', act: (s) => popStep(s, false) || fire(corrOfType(s, 1)) });
 
+/** hold centre (P2g): fires into the CENTRE corridor for the whole stage, whatever gate swings into it, and never pops
+ *  FEVER (the code review's "centre-only" player; on stage 2 x99 swings into the centre half the time) */
+export const holdCentre = () => ({ name: 'hold-centre', act: () => fire(1) });
+/** hold centre and pop: the same, popping FEVER whenever full, where it is */
+export const holdCentrePop = () => ({ name: 'hold-centre-pop', act: (s) => popStep(s, false) || fire(1) });
+
 /** hold biggest: fires into the x999 corridor for the whole stage (digs its plug, then feeds only x999) */
 export const holdBiggest = () => ({ name: 'hold-biggest', act: (s) => popStep(s, false) || fire(corrOfType(s, 2)) });
 
@@ -119,7 +125,7 @@ export const glowChaser = () => ({
 });
 
 export const LAZY = {
-  nothing, 'hold-x20': holdX20, 'hold-biggest': holdBiggest, 'dig-first': digFirst,
+  nothing, 'hold-x20': holdX20, 'hold-centre': holdCentre, 'hold-centre-pop': holdCentrePop, 'hold-biggest': holdBiggest, 'dig-first': digFirst,
   'sweep-1': () => sweep(1), 'sweep-2': () => sweep(2), 'sweep-4': () => sweep(4),
   reactive, 'reactive-rings': reactiveRings, 'biggest-open': biggestOpen,
   'x20-fever-x999': x20FeverX999, 'x20-x99-fever-x999': x20x99FeverX999, 'glow-chaser': glowChaser,

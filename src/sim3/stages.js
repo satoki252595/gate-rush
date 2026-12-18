@@ -10,12 +10,13 @@
 //   Fr        red frontage of this courtyard            guard / arm   armoured last reds and Arm of G = min(1, (A/Arm)^2)
 //   plug      plug HP per corridor (bodies), +-plugVar per attempt (seeded)
 //   sortie    { first: [lo,hi] s of the first strike, every: [lo,hi] s between strikes, squad: [lo,hi], warn: s,
+//             squad1: [lo,hi] the FIRST squad only (optional, P2f; else `squad`),
 //             max: no strike after that many squads stood (optional; stage 0) }
 //   swing     stage 2 only: { every: s } x20 / x99 arches swap the left and centre corridors
 //   glow      golden gate { first: [lo,hi] s of the first burn, len: s burning, tele: s flicker before a burn,
 //             gap: [lo,hi] s between a burn's end and the next burn, mult: gold body worth, open: only open gates glow }
 //   goldStar  third star "gold rush": share of landed bodies that were gold (calibrated per stage on pick seeds)
-//   K         constant overrides for this stage only (e.g. FEVER_FILL; stage 0 also F0, FRONT_FALL_MAX)
+//   K         constant overrides for this stage only (e.g. FEVER_FILL; stage 1 SEIZE; stage 0 also F0, FRONT_FALL_MAX)
 //   look      stage 0 only: draw it like that stage (1 = noon snow)
 
 // RULES-v2 2.1 "change to prove": an irregular glow clock with quiet windows; P1c round 1: mult 3 -> 4
@@ -38,15 +39,20 @@ export const STAGES = {
     R0: 32000, rho: 16, rhoT: 60, Fr: 588, guard: 0, arm: 0,                 // P1c: R0 26000, Fr 665
     plug: [36, 0, 160], plugVar: 0.12,
     // P2f A0: the first sortie later and small (12-18 x3 = 36-54 bodies, about 2.5 s of stream): a first-timer who
-    // answers it as the practice teaches, with no army yet, is not drained; later sorties grow to the P1 squads
-    sortie: { first: [14, 17], every: [10, 14], squad1: [12, 18], squad: [23, 39], warn: 3 },    // P2e: first 11-14; P1c: first 15-18, squad 20-36
-    glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 6200 },
+    // answers it as the practice teaches, with no army yet, is not drained; later sorties grow to the P1 squads.
+    // P2g A1 - the ON-RAMP: later sorties rarer (17-22 s apart, was 10-14) so a first-timer who goes to every horn and
+    // waits there still wins (the horn-goer 71% -> 100%, the newcomer 35% -> 64%); a squad LEFT standing is seized
+    // after 5 s (K.SEIZE 150, was 9 s), so a player who never answers loses the second star.
+    sortie: { first: [14, 17], every: [17, 22], squad1: [12, 18], squad: [23, 39], warn: 3 },    // P2f: every 10-14; P2e: first 11-14; P1c: first 15-18, squad 20-36
+    glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 6200, SEIZE: 150 },
   },
   2: {
     id: 2, name: 'Swinging Gates',
-    R0: 30000, rho: 16, rhoT: 60, Fr: 690, guard: 0, arm: 0,                 // P1c: R0 21600, Fr 592
+    // P2g A1 - the STEP: about half of stage 1's easing (later sorties 13-17 s apart, was 8-12) and a wider red front
+    // (Fr 840, was 690): the slow centre-only hold that won 19% of runs at about 130 s now loses (1%)
+    R0: 30000, rho: 16, rhoT: 60, Fr: 840, guard: 0, arm: 0,                 // P2f: Fr 690; P1c: R0 21600, Fr 592
     plug: [40, 0, 160], plugVar: 0.12,
-    sortie: { first: [12, 15], every: [8, 12], squad1: [12, 18], squad: [20, 36], warn: 3 },    // P2f A0: squad1; P1c: every 6-9
+    sortie: { first: [12, 15], every: [13, 17], squad1: [12, 18], squad: [20, 36], warn: 3 },    // P2f: every 8-12, squad1; P1c: every 6-9
     swing: { every: 12 },                                                    // author: 8 s
     glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 6000 },
   },
@@ -54,7 +60,8 @@ export const STAGES = {
     id: 3, name: "Giants' Gate",
     R0: 26500, rho: 16, rhoT: 60, Fr: 630, guard: 2400, arm: 26000,          // P1c: R0 18000, Fr 650
     plug: [44, 0, 150], plugVar: 0.12,
-    sortie: { first: [15, 18], every: [11, 15], squad1: [14, 20], squad: [27, 43], warn: 3 },    // P2f A0: first 13-16 -> 15-18, squad1; P1c: first 14-17, squad 18-34
+    // P2g A1: squads at full cost again - the P1 numbers (P2f's later, smaller first sortie let never-defend win 33%)
+    sortie: { first: [13, 16], every: [11, 15], squad: [27, 43], warn: 3 },    // P2f: first 15-18, squad1 14-20; P1c: first 14-17, squad 18-34
     glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 5800 },
   },
 };
