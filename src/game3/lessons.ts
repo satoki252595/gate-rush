@@ -3,7 +3,10 @@
 // Pure: the game feeds the sim state, this picks the lesson, the cue and the gauge parts.
 
 export type LessonKey = 'aim' | 'dig' | 'glow' | 'squad' | 'aimFever' | 'fever' | 'stall';
-export type Ghost = { kind: 'drag'; c: number } | { kind: 'wiggle' } | { kind: 'flick' } | null;
+export type Ghost = { kind: 'drag'; c: number } | { kind: 'wiggle' } | { kind: 'flick' } | { kind: 'tap' } | null;
+/** P2e B4: after this many answered up-flicks in a run, the gauge is pointed at ("ここを タップでも OK") */
+export const MISSES_FOR_TAP_CUE = 2;
+export const CUE_TAP = 'ここを タップでも OK';
 /** `preempt`: a squad or FEVER line may cut the 2.5 s of the line on screen */
 export interface Lesson { key: LessonKey; line: string; ghost: Ghost; preempt?: boolean }
 
@@ -115,6 +118,7 @@ export function nudgeText(l: Lesson, cannonC: number): string {
   if (!g) return 'そのまま うちつづけよう';
   if (g.kind === 'flick') return 'ゆびを したへ シュッ!';
   if (g.kind === 'wiggle') return 'ゆびを よこへ うごかす';
+  if (g.kind === 'tap') return CUE_TAP;
   return g.c < cannonC || (cannonC < 0 && g.c === 0) ? 'ゆびを ひだりへ' : 'ゆびを みぎへ';
 }
 

@@ -315,6 +315,8 @@ export class Scene3 {
   corridorPx(c: number): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
   /** P2e A4: the thing a drag lesson points at - the front of the corridor's snow (where its plug faces the cannon) */
   corridorTargetPx(c: number): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.7, PLUG_Z0 + 0.25)); return { x: p.x, y: p.y }; }
+  /** the corridor the cart stands in (-1 over a wall band) */
+  cannonCorridor(): number { const x = this.w ? this.w.cart.x : 0; return CORR_X.findIndex((cx) => Math.abs(x - cx) < 1.5); }
   cannonPx(): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(this.w ? this.w.cart.x : 0, 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
 
   // ------------------------------------------------------------------ DOM labels

@@ -8,6 +8,7 @@ import { Scene3 } from './render/scene';
 import { lostCanvases, repaintCanvases, blankCanvases, canvasCount } from './render/canvases';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
+import { MISSES_FOR_TAP_CUE, CUE_TAP } from './lessons';
 import { pickLesson, doneNow, doneChip, nudgeText, gaugeParts, maxPlacement, LINE_MIN_S, CAP_STUCK_S, NUDGE_AFTER_S, NUDGE_S, THUMB_UP_S, CUE_THUMB, CHIP_S, LINES, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
 import { fmt } from './view';
 import * as store from './storage3';
@@ -131,6 +132,11 @@ export class Game {
   private gpEls: HTMLElement[] = [];
   /** P2d: when (performance.now) the last missed flick was answered */
   private missAt = -1e9;
+  /** P2e B3: the first squad's ghost on a real stage (corridor, until performance.now ms) */
+  private hornGhostC = -1;
+  private hornGhostUntil = -1;
+  /** P2e B4: the "tap the gauge" cue until (performance.now ms) */
+  private tapCueUntil = -1;
   /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
   private ffing = false;
   private gpCls = ['', '', ''];
@@ -199,7 +205,7 @@ export class Game {
       b.dataset.stage = String(id);
       const stars = id === 0 ? this.save.practice : this.save.stars[id - 1] || 0;
       if (id === 0) b.classList.add('practice');
-      b.innerHTML = `<span class="n">${id === 0 ? 'れ' : id}</span><span class="t">${info.name}<small>${open || !info.ready ? info.sub : 'まえの ステージを クリア'}</small></span><span class="s">${(id === 0 ? [1, 2] : [1, 2, 3]).map((k) => `<b class="${k <= stars ? 'on' : ''}">★</b>`).join('')}</span>`;
+      b.innerHTML = `<span class="n">${id === 0 ? 'れ' : id}</span><span class="t">${info.name}<small>${open || !info.ready ? info.sub : `ステージ${id - 1}を クリア`}</small></span><span class="s">${(id === 0 ? [1, 2] : [1, 2, 3]).map((k) => `<b class="${k <= stars ? 'on' : ''}">★</b>`).join('')}</span>`;
       if (open) b.addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.audio.startMusic(); this.begin(id); });
       list.appendChild(b);
     }
@@ -316,7 +322,13 @@ export class Game {
       tapPopRects: () => [$('gauge').getBoundingClientRect(), $('fchip').getBoundingClientRect()],
       // a stroke that was meant as a flick but is not one (up, too sideways) while FEVER is ready: the flick ghost
       // shakes and its arrow pulses down
-      onFlickMiss: () => { if (this.mode === 'play' && this.ses && !this.ses.over && !this.holding) { this.missAt = performance.now(); this.tele.missedFlicks++; } },
+      onFlickMiss: () => {
+        if (this.mode === 'play' && this.ses && !this.ses.over && !this.holding) {
+          this.missAt = performance.now(); this.tele.missedFlicks++;
+          // (P2e B4) after two answered up-flicks: "ここを タップでも OK" with a ghost tapping the gauge
+          if (this.tele.missedFlicks === MISSES_FOR_TAP_CUE) { this.tapCueUntil = performance.now() + 3500; this.ghostT = 0; if (this.stageId !== 0) this.tip(CUE_TAP, 3.5); }
+        }
+      },
     }, CX[1]);
     this.input.touchedOnce = false;
     this.input.enabled = true;
@@ -514,7 +526,8 @@ export class Game {
     let ghost: Ghost = show && show === want ? show.ghost : null;
     // (a fast-forward plays a held thumb)
     if (!this.input.down && !this.ffing) { if (this.upSince < 0) this.upSince = s.t; } else this.upSince = -1;
-    if (this.upSince >= 0 && s.t - this.upSince > THUMB_UP_S) { text = CUE_THUMB; ghost = null; this.lineSince = s.t; }
+    if (performance.now() < this.tapCueUntil && v.fever.ready) { text = CUE_TAP; ghost = { kind: 'tap' }; }
+    else if (this.upSince >= 0 && s.t - this.upSince > THUMB_UP_S) { text = CUE_THUMB; ghost = null; this.lineSince = s.t; }
     else if (show && s.t - this.lineSince >= NUDGE_AFTER_S) {
       // the same undone line for 8 s: say it another way for a moment, then the line again
       text = nudgeText(show, c);
@@ -595,7 +608,12 @@ export class Game {
       case 'horn':
         a.sfx('surge_horn');
         this.tele.horns.push({ c: e.c, t: e.t, answerS: null });
-        if (!this.save.seen.horn && this.stageId !== 0) { this.save.seen.horn = true; store.writeSave3(this.save); this.tip('てきが くる ゲートを うて!', 2.4); }
+        // (P2e B3) the first squad of the real stages gets one line with its ghost, practice or not (its own key)
+        if (!this.save.seen.hornLine && this.stageId !== 0) {
+          this.save.seen.hornLine = true; this.save.seen.horn = true; store.writeSave3(this.save);
+          this.tip('てきを うちかえそう', 3.2);
+          this.hornGhostC = e.c; this.hornGhostUntil = performance.now() + 3200; this.ghostT = 0;
+        }
         break;
       case 'squadStand': a.sfx('tempo_go'); break;
       case 'seized': a.sfx('line_break'); this.banner('warn', 'ゲートを とられた!', 1700); break;
@@ -743,15 +761,18 @@ export class Game {
     const sc = r.starConds;
     if (r.win) {
       // (rounded DOWN to one decimal: an unearned star never shows the target number)
-      const pct = pctDown(sc.goldShare), need = Math.round(sc.goldStar * 100) + '%';
+      // (P2e B2: short - whole percent ROUNDED DOWN, so an unearned star never shows the target number)
+      const pct = Math.floor(sc.goldShare * 100 + 1e-9) + '%', need = Math.round(sc.goldStar * 100) + '%';
       const rows: [boolean, string, string][] = [
         [sc.clear, 'クリア', `しろを おとした (${r.time.toFixed(0)}びょう)`],
         [sc.noSeize, 'ゲートを まもった', sc.seized > 0 ? `とられた ゲート: ${sc.seized}` : 'いちども とられなかった'],
       ];
       // the gold-rush star only on the real stages (its threshold is not calibrated for the practice stage)
-      if (ses.stageId !== 0) rows.push([sc.goldRush, 'ゴールドラッシュ', `きんいろ ${pct} (めやす ${need})`]);
-      card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}"><i>★</i><span>${t}<small>${why}</small></span></div>`).join('')}</div>
-        <div class="row">${ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button><button class="btn" id="r-retry" data-ui>もういちど</button>' : `<button class="btn" id="r-retry" data-ui>もういちど</button>${ses.stageId < LAST_STAGE ? '<button class="btn blue" id="r-next" data-ui>つぎへ</button>' : ''}`}</div>
+      if (ses.stageId !== 0) rows.push([sc.goldRush, 'ゴールドラッシュ', `${pct} / めやす ${need}`]);
+      // (P2e B2) the stars arrive one by one (with their sound); the way forward is always the first, blue button
+      const next = ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button>' : ses.stageId < LAST_STAGE ? '<button class="btn blue big" id="r-next" data-ui>つぎへ</button>' : '';
+      card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}" style="--i:${i}"><i>★</i><span>${t}<small>${why}</small></span></div>`).join('')}</div>
+        <div class="row">${next}<button class="btn" id="r-retry" data-ui>もういちど</button></div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
       rows.forEach(([got], i) => { if (got) setTimeout(() => this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }), 250 + i * 280); });
     } else {
@@ -792,7 +813,7 @@ export class Game {
       } else if (ses.over) simDt = dtR;
     } else if (ses && this.mode === 'result') simDt = dtR;
     // the end card: a win plays its castle beat first, a loss shows the margin fast (retry < 3 s)
-    if (ses && ses.over && !this.endShown && this.endAt > 0 && now - this.endAt > (ses.s.win ? 2600 : 1000)) { this.endShown = true; this.showResult(); }
+    if (ses && ses.over && !this.endShown && this.endAt > 0 && now - this.endAt > (ses.s.win ? 1200 : 1000)) { this.endShown = true; this.showResult(); }
     const alpha = ses && !this.holding && !ses.over && this.mode === 'play' ? Math.min(1, this.acc / DT) : 1;
     const v = ses ? ses.view() : null;
     // danger = the drawn red edge in the corridors and coming down (scene.dangerK); the warning at most every 8 s
@@ -820,7 +841,10 @@ export class Game {
     const el = $('ghost');
     const missK = Math.max(0, 1 - (performance.now() - this.missAt) / 1400);
     const ready = !!this.ses && this.ses.ready();
-    const mode: Ghost = missK > 0 && ready ? { kind: 'flick' } : this.stageId === 0 ? this.ghostMode : this.ghostC >= 0 ? { kind: 'drag', c: this.ghostC } : null;
+    const nowMs = performance.now();
+    const tapCue = nowMs < this.tapCueUntil && ready;
+    const hornC = nowMs < this.hornGhostUntil && this.hornGhostC >= 0 && this.ses && this.scene.cannonCorridor() !== this.hornGhostC ? this.hornGhostC : -1;
+    const mode: Ghost = tapCue ? { kind: 'tap' } : missK > 0 && ready ? { kind: 'flick' } : this.stageId === 0 ? this.ghostMode : hornC >= 0 ? { kind: 'drag', c: hornC } : this.ghostC >= 0 ? { kind: 'drag', c: this.ghostC } : null;
     const on = !!mode && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
     el.classList.toggle('fk', on && !!mode && mode.kind === 'flick');
@@ -837,6 +861,13 @@ export class Game {
       const k = u < 0.45 ? 0 : Math.min(1, (u - 0.45) / 0.15);
       y = a.y - 130 + k * k * 80; // above the cart, clear of the tip band
       op = u < 0.1 ? u / 0.1 : u > 0.75 ? Math.max(0, (1 - u) / 0.25) : 1;
+    } else if (mode.kind === 'tap') {
+      // tapping the FEVER gauge (0.9 s loop): the fingertip comes down on it and lifts
+      const gr = $('gauge').getBoundingClientRect(), sr = this.stageEl.getBoundingClientRect();
+      const u = (this.ghostT % 0.9) / 0.9;
+      x = gr.left - sr.left + gr.width * 0.5;
+      y = gr.top - sr.top + gr.height * 0.5 - 14 * Math.abs(Math.cos(u * Math.PI));
+      op = 1;
     } else if (mode.kind === 'wiggle') {
       // drag right, back, left, back (2 s loop): "put the finger down and move it"
       const u = (this.ghostT % 2) / 2;
@@ -889,8 +920,17 @@ export class Game {
       const fill = fever ? v.fever.leftS / (this.ses.K.FEVER_T / HZ) : ready ? 1 : 0;
       $('gfill').style.width = `${(fill * 100).toFixed(1)}%`;
       if (!this.gpEls.length) this.gpEls = [...$('gparts').children] as HTMLElement[];
-      const stuck = !fever && !ready && this.capSince >= 0;
+      // (P2e B1: the gauge says "ほかの ゲート!" after the same 2 s as the stall line - a passing touch of a capped gate
+      // does not flash it)
+      const stuck = !fever && !ready && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S;
       const parts = gaugeParts(s.mg, s.FILL, s.K.FEVER_GATE_CAP);
+      // the cap is marked on the part in use: a tick where that part will stop (its start + the cap), not at a fixed 60 %
+      const cIn = v.cannon.corridor >= 0 ? v.cannon.corridor : this.tele.lastCorr;
+      const pIn = cIn >= 0 ? parts[s.type[cIn]] : undefined;
+      const notch = $('gnotch');
+      const tickOn = !fever && !ready && !!pIn && !pIn.max && pIn.left + s.K.FEVER_GATE_CAP < 0.995;
+      notch.classList.toggle('on', tickOn);
+      if (tickOn && pIn) notch.style.left = `${((pIn.left + s.K.FEVER_GATE_CAP) * 100).toFixed(2)}%`;
       // the small MAX on the part at its cap (at most one can be while the meter is not full)
       const capped = !fever && !ready ? parts.find((p) => p.max && p.width > 0) : undefined;
       const gm = $('gmax');
@@ -904,6 +944,7 @@ export class Game {
       }
       g.classList.toggle('tl', align === 'tl');
       g.classList.toggle('tr', align === 'tr');
+      this.gaugeMaxFit(!!capped);
       for (const p of parts) {
         const el = this.gpEls[p.g];
         if (!el) continue;
@@ -921,6 +962,17 @@ export class Game {
       const gt = $('gtxt');
       if (gt.textContent !== txt) gt.textContent = txt;
     }
+  }
+
+  /** P2e B1: MAX must never touch the gauge text - measured, not guessed (maxPlacement picks the sides; if the text's
+   *  ink still comes within 3 px of MAX, MAX is hidden: the stripes and the white stop still mark the cap) */
+  private gaugeMaxFit(capped: boolean): void {
+    const gm = $('gmax'), gt = $('gtxt');
+    gm.classList.remove('hide');
+    if (!capped) return;
+    const rg = document.createRange(); rg.selectNodeContents(gt);
+    const a = rg.getBoundingClientRect(), b = gm.getBoundingClientRect();
+    if (a.width > 0 && b.width > 0 && a.left < b.right + 3 && b.left < a.right + 3) gm.classList.add('hide');
   }
 
   // ------------------------------------------------------------------ debug (window.__dbg)
