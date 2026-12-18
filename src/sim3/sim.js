@@ -316,7 +316,10 @@ export function step(s, inp) {
     }
     if (s.annC >= 0 && tick >= s.annT) {
       const c = s.annC;
-      const n = Math.min(Math.round(randInt(s, so.squad[0], so.squad[1]) * s.sc), s.Rn);
+      // P2f: `squad1` (optional) sizes the FIRST sortie only - a first-timer who answers it with the stream alone, with
+      // no army yet, must clear it in a few seconds; later sorties use `squad`
+      const sr = s.st.sorties === 0 && so.squad1 ? so.squad1 : so.squad;
+      const n = Math.min(Math.round(randInt(s, sr[0], sr[1]) * s.sc), s.Rn);
       if (s.sq[c] === 0 && n > 0) { s.Rn -= n; s.sq[c] = n; s.sqN[c] = n; s.seized[c] = 0; s.sqT[c] = 0; s.st.sorties++; s.st.sortieLog.push([s.t, c, n]); ev(s, { type: 'squadStand', c, n }); }
       s.annC = -1; s.annT = -1;
       s.sLo = tick + secT(so.every[0]); s.sHi = tick + secT(so.every[1]);

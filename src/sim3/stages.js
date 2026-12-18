@@ -37,14 +37,16 @@ export const STAGES = {
     id: 1, name: 'Snow Break',
     R0: 32000, rho: 16, rhoT: 60, Fr: 588, guard: 0, arm: 0,                 // P1c: R0 26000, Fr 665
     plug: [36, 0, 160], plugVar: 0.12,
-    sortie: { first: [11, 14], every: [10, 14], squad: [23, 39], warn: 3 },    // P1c: first 15-18, squad 20-36
+    // P2f A0: the first sortie later and small (12-18 x3 = 36-54 bodies, about 2.5 s of stream): a first-timer who
+    // answers it as the practice teaches, with no army yet, is not drained; later sorties grow to the P1 squads
+    sortie: { first: [14, 17], every: [10, 14], squad1: [12, 18], squad: [23, 39], warn: 3 },    // P2e: first 11-14; P1c: first 15-18, squad 20-36
     glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 6200 },
   },
   2: {
     id: 2, name: 'Swinging Gates',
     R0: 30000, rho: 16, rhoT: 60, Fr: 690, guard: 0, arm: 0,                 // P1c: R0 21600, Fr 592
     plug: [40, 0, 160], plugVar: 0.12,
-    sortie: { first: [12, 15], every: [8, 12], squad: [20, 36], warn: 3 },    // P1c: every 6-9
+    sortie: { first: [12, 15], every: [8, 12], squad1: [12, 18], squad: [20, 36], warn: 3 },    // P2f A0: squad1; P1c: every 6-9
     swing: { every: 12 },                                                    // author: 8 s
     glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 6000 },
   },
@@ -52,7 +54,7 @@ export const STAGES = {
     id: 3, name: "Giants' Gate",
     R0: 26500, rho: 16, rhoT: 60, Fr: 630, guard: 2400, arm: 26000,          // P1c: R0 18000, Fr 650
     plug: [44, 0, 150], plugVar: 0.12,
-    sortie: { first: [13, 16], every: [11, 15], squad: [27, 43], warn: 3 },    // P1c: first 14-17, squad 18-34
+    sortie: { first: [15, 18], every: [11, 15], squad1: [14, 20], squad: [27, 43], warn: 3 },    // P2f A0: first 13-16 -> 15-18, squad1; P1c: first 14-17, squad 18-34
     glow: GLOW, goldStar: 0.31, K: { FEVER_FILL: 5800 },
   },
 };

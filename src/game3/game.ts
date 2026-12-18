@@ -138,6 +138,9 @@ export class Game {
   private hornGhostUntil = -1;
   /** P2e B4: the "tap the gauge" cue until (performance.now ms) */
   private tapCueUntil = -1;
+  /** P2f A0: this run showed a squad line; the back-to-the-gates chip has been shown */
+  private hornLineRun = false;
+  private sentBack = false;
   /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
   private ffing = false;
   private gpCls = ['', '', ''];
@@ -358,7 +361,7 @@ export class Game {
     // the player without the dig line)
     const freshLessons = stageId === 0 && this.save.practice <= 0;
     if (!freshLessons) for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
-    this.atBig = false;
+    this.atBig = false; this.hornLineRun = false; this.sentBack = false;
     this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
     this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
     this.lineSince = 0; this.upSince = -1; this.chipUntil = -1; $('tipok').classList.remove('on');
@@ -432,7 +435,7 @@ export class Game {
     // P2d: in the practice a glow on the ONLY open gate is not drawn (it cannot teach a choice and would pin a player who
     // chases the glow to x20 before the left snow is dug); the sim still pays its gold
     const open = [0, 1, 2].filter((k) => s.plug[k] === 0 && !s.seized[k]);
-    for (let k = 0; k < 3; k++) this.scene.glowHide[k] = this.stageId === 0 && open.length === 1 && open[0] === k;
+    for (let k = 0; k < 3; k++) this.scene.glowHide[k] = open.length === 1 && open[0] === k; // (P2f: on every stage)
     this.capWatch(s, v);
     if (this.capSince >= 0) this.tele.maxCapS = Math.max(this.tele.maxCapS, s.t - this.capSince);
     if (this.stageId === 0) this.teach(s, v);
@@ -622,12 +625,20 @@ export class Game {
         if (!this.save.seen.hornLine && this.stageId !== 0) {
           this.save.seen.hornLine = true; this.save.seen.horn = true; store.writeSave3(this.save);
           this.tip('てきを うちかえそう', 3.2);
-          this.hornGhostC = e.c; this.hornGhostUntil = performance.now() + 3200; this.ghostT = 0;
+          this.hornGhostC = e.c; this.hornGhostUntil = performance.now() + 3200; this.ghostT = 0; this.hornLineRun = true;
         }
         break;
       case 'squadStand': a.sfx('tempo_go'); break;
       case 'seized': a.sfx('line_break'); this.banner('warn', 'ゲートを とられた!', 1700); break;
-      case 'squadClear': if (e.by === 'stream') a.sfx('lane_clear'); break;
+      case 'squadClear':
+        if (e.by === 'stream') a.sfx('lane_clear');
+        // (P2f A0) the squad the player was told to answer is gone: send them back to feeding the gates, once a run
+        if (e.by === 'stream' && !this.sentBack && (this.stageId === 0 ? !!this.shown.squad : this.hornLineRun)) {
+          this.sentBack = true;
+          this.banner('ok', 'できた! ゲートへ もどろう', 1600, 1);
+          this.chipText = 'できた! ゲートへ もどろう'; this.chipUntil = ses.s.t + 2;
+        }
+        break;
       case 'glowFlicker':
         if (!this.save.seen.glow && this.stageId !== 0) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
         break;
