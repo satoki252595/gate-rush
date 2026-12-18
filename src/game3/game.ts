@@ -178,7 +178,7 @@ export class Game {
 
   // ------------------------------------------------------------------ screens
   private screen(id: string | null): void {
-    for (const s of ['title', 'select', 'pause', 'hidden', 'result']) $('scr-' + s).classList.toggle('on', id === s);
+    for (const s of ['title', 'select', 'pause', 'hidden', 'result', 'credits']) $('scr-' + s).classList.toggle('on', id === s);
   }
   private hudOn(on: boolean): void { $('hud').classList.toggle('off', !on); $('gauge').classList.toggle('off', !on); }
   showTitle(): void {
@@ -220,6 +220,15 @@ export class Game {
       if (this.hasPractice() && this.save.practice <= 0) this.begin(0); else this.showSelect();
     });
     $('b-back').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.showTitle(); });
+    // the credits inside the game (the link keeps its href as a fallback); their v2 "back to the game" link is hidden
+    $('b-credits').addEventListener('click', (e) => {
+      e.preventDefault();
+      const f = $('credits-frame') as HTMLIFrameElement;
+      f.onload = () => { try { const b = f.contentDocument?.getElementById('back'); if (b) b.style.display = 'none'; } catch { /* other origin: leave it */ } };
+      if (!f.src) f.src = 'credits.html';
+      this.screen('credits');
+    });
+    $('b-credits-back').addEventListener('click', () => { this.audio.sfx('ui_tap'); this.screen('title'); });
     $('pause').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.pause(); });
     $('snd').addEventListener('click', () => {
       this.unlockAudio();

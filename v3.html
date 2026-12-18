@@ -147,6 +147,8 @@
   /* screens */
   .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;color:#14234B;z-index:5}
   .screen.on{display:flex}
+  #scr-credits{background:#0b1a33;padding:max(10px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));gap:10px;justify-content:flex-start}
+  #credits-frame{flex:1;width:100%;border:0;background:#0b1a33}
   .scrim{background:rgba(20,35,75,.42)}
   .credit{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;font-size:16px;font-weight:700;color:#fff;
     text-decoration:underline;text-underline-offset:3px;-webkit-text-stroke:3px #14234B;paint-order:stroke fill;pointer-events:auto}
@@ -243,6 +245,9 @@
       <button class="btn" id="b-start" data-ui>スタート</button>
       <a class="credit" id="b-credits" href="credits.html" data-ui>クレジット</a>
     </div>
+    <!-- (P2e, code review) the credits open INSIDE the game: credits.html's own back link leads to the v2 game, and an
+         installed app has no browser back -->
+    <div class="screen" id="scr-credits" data-ui><iframe id="credits-frame" title="クレジット"></iframe><button class="btn white small" id="b-credits-back" data-ui>もどる</button></div>
     <div class="screen scrim" id="scr-select" data-ui>
       <h2 class="sub" style="font-size:28px">ステージを えらぶ</h2>
       <div class="stages" id="stages"></div>
