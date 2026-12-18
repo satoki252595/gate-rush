@@ -1033,7 +1033,7 @@ function chipTexture(mult = 3): THREE.Texture {
       x.fillStyle = '#FFFFFF'; x.fillText(label, 64, 39);
     }
   };
-  const t = keep(paintedTexture('chip' + mult, c, paint));
+  const t = keep(paintedTexture('chip' + mult, c, paint, [64, 20])); // (the probe: inside the gold plate)
   chipTexs.set(mult, t);
   return t;
 }

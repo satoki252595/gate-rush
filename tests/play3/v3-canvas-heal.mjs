@@ -5,6 +5,10 @@
 // (0, P2f A2) blanked 1.2 s after a begin() - after its first look - with no touch: the fixed later looks repair it.
 // Each frame is measured in a real screenshot (ImageMagick: the share of near-black pixels - a blanked world is about
 // half black, a normal one none), and the canvases are probed through __dbg.canvases().
+// P2g A2, first: BORN BLANK - the page loads with window.__blankBirth set (every canvas built is empty from birth, as when
+// the GPU process dies while the world is built): every canvas must still carry its probe, count as lost, and the world
+// behind the title must be repaired within 2 s with no touch; then a stage is built born blank (a new look rebuilds the
+// floor, sky and castle): repaired within 2 s with no touch. Then the page reloads normally for the rest.
 // node tests/play3/v3-canvas-heal.mjs <outdir> [browsers]   (URL env, default http://127.0.0.1:5191/v3.html)
 import { chromium, webkit } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -23,7 +27,10 @@ for (const br of brs) {
   const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR })).newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));
-  await page.goto(url); await page.evaluate(() => localStorage.clear()); await page.goto(url);
+  await page.goto(url); await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.context().addInitScript(() => { if (!sessionStorage.getItem('bbOff')) window.__blankBirth = true; });
+  const t0 = Date.now();
+  await page.goto(url);
   await page.waitForFunction(() => window.__dbg && window.__dbg.ready);
   const rec = { br, steps: [] };
   const look = async (name) => {
@@ -35,6 +42,21 @@ for (const br of brs) {
     rec.steps.push(step);
     return step;
   };
+  // (B) born blank: at boot (the world behind the title), then a stage built born blank
+  const born = await page.evaluate(() => { const c = window.__dbg.canvases(); return { at: performance.now(), count: c.count, lost: c.lost.length, looks: c.looks, list: c.list }; });
+  const bb0 = await look('B0a-born-blank-boot');
+  await sleep(Math.max(0, 2000 - (Date.now() - t0)));
+  const bh0 = await look('B0b-boot-healed-within-2s-no-touch');
+  const rebuilt = await page.evaluate(() => { const before = window.__dbg.canvases().list.map((x) => x.name); window.__dbg.startStage(3, 3301, true); const c = window.__dbg.canvases(); return { count: c.count, lost: c.lost.length, list: c.list, before }; });
+  await sleep(150);
+  const bb1 = await look('B1a-stage-built-born-blank');
+  await sleep(1850);
+  const bh1 = await look('B1b-stage-healed-within-2s-no-touch');
+  // back to a normal page (a first launch again) for the rest
+  await page.evaluate(() => { window.__blankBirth = false; localStorage.clear(); sessionStorage.setItem('bbOff', '1'); });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__dbg && window.__dbg.ready && !window.__blankBirth);
+  await sleep(300);
   // the practice from the title, thumb down
   await page.click('#b-start'); await sleep(300);
   await page.mouse.move(W / 2, H * 0.8); await page.mouse.down(); await sleep(1200);
@@ -77,19 +99,34 @@ for (const br of brs) {
   await page.mouse.move(W / 2, H * 0.8); await page.mouse.down(); await sleep(100); await page.mouse.up();
   await sleep(1000);
   const h3 = await look('3b-healed-after-tap');
+  // (4) P2g A2: a late drop with no event at all (every scheduled look has run): the slow look while playing repairs it
+  await sleep(5600);
+  const pend = await page.evaluate(() => window.__dbg.state().mode);
+  blankLost.push(await page.evaluate(() => { window.__dbg.blankCanvases(); return window.__dbg.canvases().lost.length; }));
+  await sleep(200);
+  const b4 = await look('4a-late-blank-no-event');
+  await sleep(8400);
+  const h4 = await look('4b-healed-by-slow-look');
+  rec.lateMode = pend;
   const dark = (s) => s.dark > 0.25;
   const bright = (s) => s.dark < 0.02 && s.lost.length === 0;
+  rec.born = { boot: { count: born.count, lostAtFirstRead: born.lost, looksBefore: born.looks, probed: born.list.filter((x) => !!x.probe).length }, rebuilt: { count: rebuilt.count, lostRightAfter: rebuilt.lost, probed: rebuilt.list.filter((x) => !!x.probe).length } };
   rec.ok = {
+    bornBlankProbed: born.list.every((x) => !!x.probe) && rebuilt.list.every((x) => !!x.probe),
+    bornBlankSeenLost: born.lost > 0 && rebuilt.lost > 0,
+    bootHealedNoTouch: bright(bh0),
+    rebuiltHealedNoTouch: bright(bh1),
     normal: ok0.lost.length === 0 && ok0.dark < 0.02,
-    blanksEmptyAll: blankLost.length === 4 && blankLost.every((n) => n === list.length),
-    blankBlackSeen: [b0, b1, b2, b3].some(dark),
+    blanksEmptyAll: blankLost.length === 5 && blankLost.every((n) => n === list.length),
+    blankBlackSeen: [b0, b1, b2, b3, b4].some(dark),
+    healedLateBySlowLook: bright(h4),
     healedLateNoTouch: bright(h0),
     allProbed: list.every((x) => !!x.probe),
     healedByBegin: bright(h1), healedOnReturn: bright(h2), healedByTap: bright(h3),
   };
   rec.errors = errs.length;
   all.push(rec);
-  console.log(JSON.stringify({ br, ok: rec.ok, steps: rec.steps.map((s) => `${s.name}:dark${s.dark}:lost${s.lost.length}:heals${s.heals}`), canvases: ok0.count, list: list.map((x) => x.name + (x.probe ? '' : '(no probe)')).join(','), errors: errs.length }));
+  console.log(JSON.stringify({ br, ok: rec.ok, born: rec.born, bornDark: [bb0.dark, bb1.dark], steps: rec.steps.map((s) => `${s.name}:dark${s.dark}:lost${s.lost.length}:heals${s.heals}`), canvases: ok0.count, list: list.map((x) => x.name + (x.probe ? '' : '(no probe)')).join(','), errors: errs.length }));
   await browser.close();
 }
 fs.writeFileSync(`${out}/canvas-heal.json`, JSON.stringify(all, null, 1));

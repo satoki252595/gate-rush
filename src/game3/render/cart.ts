@@ -88,7 +88,7 @@ function makeGunnerFaces(): THREE.CanvasTexture {
       x.fillStyle = '#FF6F7E'; x.beginPath(); x.ellipse(128, 214, 18, 9, 0, 0, Math.PI * 2); x.fill();
     });
   };
-  const t = paintedTexture('faces', c, paint);
+  const t = paintedTexture('faces', c, paint, [128, 160]); // (the probe: the nose of the first face)
   t.anisotropy = 4;
   return t;
 }

@@ -73,7 +73,7 @@ function boardTexture(i: number): BoardTex {
     x.fillStyle = '#FFFFFF'; x.fillText(label, TW / 2, by);
   };
   const top = by - asc, bot = by + desc;
-  const t = paintedTexture('board' + i, c, paint);
+  const t = paintedTexture('board' + i, c, paint, [TW >> 1, TH >> 1]); // (the probe: the centre: the face fill or the label)
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;

@@ -5,7 +5,7 @@
 import { createAudio, type AudioEngine } from '../audio';
 import { InputController } from '../input/input';
 import { Scene3 } from './render/scene';
-import { lostCanvases, repaintLost, newHealRound, blankCanvases, canvasCount, canvasList } from './render/canvases';
+import { lostCanvases, repaintLost, newHealRound, blankCanvases, canvasCount, canvasList, setBlankBirth } from './render/canvases';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
 import { MISSES_FOR_TAP_CUE, CUE_TAP } from './lessons';
@@ -169,6 +169,8 @@ export class Game {
     // P2e A1: a restored WebGL context re-uploads textures from their canvases - make sure those are painted
     this.scene.gl.domElement.addEventListener('webglcontextrestored', () => this.scheduleCanvasLooks(true));
     this.showTitle();
+    // P2g A2: the world built at boot (behind the title) is looked at too - it can be born blank
+    this.scheduleCanvasLooks(true);
     requestAnimationFrame((t) => this.frame(t));
   }
   private resizeT = 0;
@@ -285,6 +287,8 @@ export class Game {
   canvasLooks = 0;
   scheduleCanvasLooks(newRound: boolean): void {
     if (newRound) newHealRound();
+    // (P2g B4) taps while the audio stays off: no new schedule while one is still running (its looks cover the tap)
+    else if (this.lookAt.length >= 3) return;
     const now = performance.now();
     for (const d of [500, 1500, 3000, 6000]) {
       const t = now + d;
@@ -293,6 +297,8 @@ export class Game {
       window.setTimeout(() => { this.lookAt = this.lookAt.filter((x) => x !== t); this.canvasCheck(); }, d);
     }
   }
+  /** P2g A2: while playing, a slow look every 8 s (one pixel per canvas) catches a drop that no event announced */
+  private slowLookAt = 0;
   /** one look: repaint (and re-upload) only the lost canvases; returns the names that were lost */
   canvasCheck(): string[] {
     this.canvasLooks++;
@@ -384,7 +390,7 @@ export class Game {
     this.ghostC = -1;
     // the ghost finger teaches only on the first run of stage 1 (and never again once the player did the thing)
     this.ghostRun = stageId === 1 && !this.save.seen.ghostRun && this.save.practice <= 0; this.readyBeep = 0; this.shotN = 0;
-    this.ghostMode = null; this.lesson = null; this.lessonSince = 0; this.startCx = this.ses.s.cx; this.botFullSince = -1;
+    this.ghostMode = null; this.lesson = null; this.arrowC = -1; this.lessonSince = 0; this.startCx = this.ses.s.cx; this.botFullSince = -1;
     // practice lessons already done stay done (each line shows only until the player has done it, across runs)
     this.lessonDone = {};
     // (P2e A5: while the practice has not been cleared, a retry shows every lesson again - a lost run must not leave
@@ -407,6 +413,7 @@ export class Game {
     this.scene.dolly(0.2, 1.4);
     this.last = performance.now();
     this.scheduleCanvasLooks(true);
+    this.slowLookAt = performance.now() + 8000;
     if (!hold) this.startPlay();
   }
   private startPlay(): void {
@@ -578,6 +585,8 @@ export class Game {
     }
     if (text) this.showLine(text); else if (this.lineKey) { this.tip('', 0); }
     this.ghostMode = ghost;
+    // (P2g A3) the arrow belongs to the line on screen (or its nudge), not to the hand: a cue in its place takes it away
+    this.arrowC = show && show.target !== undefined && text !== null && (text === show.line || text === nudgeText(show, c)) ? show.target : -1;
   }
   /** the line (or cue) in the tip band; re-asserted every tick so nothing can leave a lesson without its line */
   private showLine(line: string): void {
@@ -763,7 +772,7 @@ export class Game {
 
   private onEnd(ses: Session3): void {
     this.endAt = performance.now();
-    this.lesson = null; this.ghostMode = null; this.tip('', 0);
+    this.lesson = null; this.ghostMode = null; this.arrowC = -1; this.tip('', 0);
     if (ses.stageId === 1 && !this.save.seen.ghostRun) { this.save.seen.ghostRun = true; store.writeSave3(this.save); }
     this.ghostC = -1;
     this.input.release();
@@ -860,6 +869,7 @@ export class Game {
     const dtR = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const ses = this.ses;
+    if (this.mode === 'play' && now >= this.slowLookAt) { this.slowLookAt = now + 8000; if (!this.lookAt.length) this.canvasCheck(); }
     let simDt = 0;
     if (ses && this.mode === 'play') {
       if (this.holding && this.input.touchedOnce) this.startPlay();
@@ -945,17 +955,17 @@ export class Game {
     }
     if (missK > 0) { x += Math.sin(performance.now() / 28) * 7 * missK; op = 1; }
     el.style.opacity = op.toFixed(2);
-    this.targetMark();
     // (the fingertip of the hand is at about (19, 5) of its 44 px box)
     el.style.transform = `translate(${(x - 19).toFixed(0)}px, ${(y - 5).toFixed(0)}px)`;
   }
 
-  /** P2f B1: while a dig / big-snow / stall line is up, an arrow bounces over the snow it sends the player to, so a
-   *  glance that catches the hand in mid-travel still reads the target */
+  /** P2f B1 / P2g A3: while a dig / big-snow / stall line is up, an arrow bounces over the snow it sends the player to,
+   *  so a glance that catches the hand in mid-travel still reads the target. Its one owner is that LINE (`arrowC`, set
+   *  with the line every tick): it goes when the line goes, whether the hand is drawn or not; run every frame. */
+  private arrowC = -1;
   private targetMark(): void {
     const el = $('target');
-    const l = this.stageId === 0 ? this.lesson : null;
-    const g = l && l.ghost && l.ghost.kind === 'drag' && (l.key === 'dig' || l.key === 'aimFever' || l.key === 'stall') ? l.ghost.c : -1;
+    const g = this.stageId === 0 ? this.arrowC : -1;
     const on = g >= 0 && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
     if (!on) return;
@@ -964,6 +974,7 @@ export class Game {
   }
   private hud(v: SimView | null, dt: number, dn: number): void {
     this.ghost(dt);
+    this.targetMark();
     const rcEl = $('rc'), bcEl = $('bc');
     if (v) {
       const Rt = v.red.total, A = v.blue;
@@ -1171,6 +1182,8 @@ export function installDebug(g: Game): void {
     blankCanvases: () => blankCanvases(),
     canvases: () => ({ count: canvasCount(), lost: lostCanvases(), heals: g.canvasHeals, looks: g.canvasLooks, list: canvasList() }),
     canvasCheck: () => g.canvasCheck(),
+    /** P2g A2: canvases built while on are born blank (their first paint draws nothing) */
+    blankBirth: (on: boolean) => setBlankBirth(on),
     lossTip: () => g.lossTip(),
     freeze: (on = true) => { g.frozen = !!on; },
     autoplay: (on = true, kind: 'plan' | 'newcomer' = 'plan') => { g.auto = !!on; g.autoKind = kind; if (on && g.holding) g.input.touchedOnce = true; },

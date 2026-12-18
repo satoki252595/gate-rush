@@ -151,7 +151,7 @@ export function buildFloor(): THREE.Mesh {
     cg.addColorStop(0, 'rgba(60,80,135,0.35)'); cg.addColorStop(1, 'rgba(60,80,135,0)');
     x.fillStyle = cg; x.fillRect(X(-8), Z(CASTLE_Z), X(8) - X(-8), Z(CASTLE_Z + 0.9) - Z(CASTLE_Z));
   };
-  const t = paintedTexture('floor', c, paint);
+  const t = paintedTexture('floor', c, paint, [W >> 1, H >> 1]); // (the probe: the base fill covers it)
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -187,7 +187,7 @@ export function buildSkyCard(pitchDeg: number): THREE.Mesh {
     hill(247, 16, THEME.hills[1], 2.1);
     hill(253, 8, THEME.hills[2], 4.0);
   };
-  const t = paintedTexture('sky', c, paint);
+  const t = paintedTexture('sky', c, paint, [CW >> 1, 20]); // (the probe: the sky fill covers it)
   const geo = new THREE.PlaneGeometry(40, 8);
   geo.translate(0, 4, 0);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, depthWrite: false }));

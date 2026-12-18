@@ -7,8 +7,10 @@ export type Ghost = { kind: 'drag'; c: number } | { kind: 'wiggle' } | { kind: '
 /** P2e B4: after this many answered up-flicks in a run, the gauge is pointed at ("ここを タップでも OK") */
 export const MISSES_FOR_TAP_CUE = 2;
 export const CUE_TAP = 'ここを タップでも OK';
-/** `preempt`: a squad or FEVER line may cut the 2.5 s of the line on screen */
-export interface Lesson { key: LessonKey; line: string; ghost: Ghost; preempt?: boolean }
+/** `preempt`: a squad or FEVER line may cut the 2.5 s of the line on screen; `target` (P2g A3): the corridor a dig /
+ *  big-snow / stall line sends the player to - the gold arrow stands over it while THIS line is up (the ghost may be
+ *  off: the cart is already there) */
+export interface Lesson { key: LessonKey; line: string; ghost: Ghost; preempt?: boolean; target?: number }
 
 /** an undone lesson line stays at least this long (s) unless a squad or FEVER line pre-empts it */
 export const LINE_MIN_S = 2.5;
@@ -86,7 +88,7 @@ const drag = (c: number, cannonC: number): Ghost => (cannonC === c ? null : { ki
 export function pickLesson(i: LessonInput, done: Done): Lesson | null {
   if (!done.aim && i.sinceTouch < AIM_GIVE_UP_S) return { key: 'aim', line: LINES.aim, ghost: { kind: 'wiggle' } };
   const flick: Lesson = { key: 'fever', line: LINES.fever, ghost: { kind: 'flick' }, preempt: true };
-  const bigStep: Lesson = { key: 'aimFever', line: LINES.aimFever, ghost: drag(2, i.cannonC), preempt: true };
+  const bigStep: Lesson = { key: 'aimFever', line: LINES.aimFever, ghost: drag(2, i.cannonC), preempt: true, target: 2 };
   const bigSnow = i.plug[2] > 0;
   // the flick beats a standing squad after 3 s full (FEVER clears it too) - and after 5 s full, even once it is known
   if (i.ready && i.squadC >= 0 && ((!done.fever && (i.readyS ?? 0) >= FLICK_OVER_SQUAD_S) || (i.readyS ?? 0) >= FLICK_FALLBACK_S)) return flick;
@@ -96,13 +98,13 @@ export function pickLesson(i: LessonInput, done: Done): Lesson | null {
     if (!done.fever) return bigSnow && i.cannonC !== 2 && !i.atBig ? bigStep : flick;
     if (!done.aimFever && bigSnow && i.cannonC !== 2) return bigStep;
   }
-  if (!done.dig && i.plug[0] > 0) return i.t >= 1.5 ? { key: 'dig', line: LINES.dig, ghost: drag(0, i.cannonC) } : null;
+  if (!done.dig && i.plug[0] > 0) return i.t >= 1.5 ? { key: 'dig', line: LINES.dig, ghost: drag(0, i.cannonC), target: 0 } : null;
   if (!done.glow && i.plug[0] <= 0 && i.glowC >= 0) return { key: 'glow', line: LINES.glow, ghost: i.glowIn ? null : drag(i.glowC, i.cannonC) };
   if (!done.stall && i.stalled) {
-    if ((i.stallC ?? -1) >= 0) return { key: 'stall', line: LINES.stall, ghost: { kind: 'drag', c: i.stallC as number } };
+    if ((i.stallC ?? -1) >= 0) return { key: 'stall', line: LINES.stall, ghost: { kind: 'drag', c: i.stallC as number }, target: i.stallC as number };
     // no other gate open: the nearest snow
     const snow = [0, 2].filter((c) => i.plug[c] > 0).sort((a, b) => Math.abs(a - i.cannonC) - Math.abs(b - i.cannonC))[0];
-    if (snow !== undefined) return { key: 'stall', line: snow === 0 ? LINES.dig : LINES.digRight, ghost: drag(snow, i.cannonC) };
+    if (snow !== undefined) return { key: 'stall', line: snow === 0 ? LINES.dig : LINES.digRight, ghost: drag(snow, i.cannonC), target: snow };
   }
   return null;
 }

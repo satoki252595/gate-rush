@@ -4,7 +4,12 @@
 //   R2 the "できた!" chip (the green banner) never overlaps the pill's text or the ghost hand
 //   R3 the ghost hand never sits on the pill's text
 //   R4 a drag ghost at rest points at its target: the fingertip within 14 px of the front of the target corridor's snow
-// plus the pill below the parapet top (the crew stands above it) and inside the page.
+// plus the pill below the parapet top (the crew stands above it) and inside the page; and (P2g A3)
+//   R5 the gold target arrow has ONE owner, the line in the pill: it is on exactly while a dig / big-snow / stall line
+//      (or its nudge) is in the pill, hand drawn or not - never without its line, never a line without it.
+// Three phases: a still thumb (the dig line and its ghost at rest), a STEERING thumb (to the left snow: the dig line
+// stays up while the cart digs with no hand - "hand off, arrow still due" - then it stays on x99 until its share caps:
+// the stall line, then over to the gate the stall line names), and the newcomer bot.
 // node tests/play3/v3-strip.mjs <outdir> [browser] [sizes] [seconds]   (URL env, default http://127.0.0.1:5191/v3.html)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
@@ -24,20 +29,30 @@ for (const size of sizes) {
   const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));
-  const viol = { R1: 0, R2: 0, R3: 0, R4: 0, strip: 0 };
-  const seen = { pill: 0, chip: 0, ghost: 0, dragRest: 0 };
+  const viol = { R1: 0, R2: 0, R3: 0, R4: 0, R5: 0, strip: 0 };
+  const seen = { pill: 0, chip: 0, ghost: 0, dragRest: 0, arrow: 0, arrowNoHand: 0, arrowStall: 0, arrowBig: 0 };
   const firsts = {};
   let n = 0;
   // two phases: (a) a still thumb - the aim line gives up, the dig line and its drag ghost stay up (R4 at rest);
   // (b) the newcomer bot plays the practice (lines, chips, squads, FEVER)
-  for (const phase of ['still', 'bot']) {
+  for (const phase of ['still', 'steer', 'bot']) {
   await page.goto(url); await page.evaluate(() => localStorage.clear()); await page.goto(url);
   await page.waitForFunction(() => window.__dbg && window.__dbg.ready);
   await page.click('#b-start'); await sleep(300);
   if (phase === 'bot') await page.evaluate(() => window.__dbg.autoplay(true, 'newcomer'));
   else { await page.mouse.move(W / 2, H * 0.6); await page.mouse.down(); }
+  let mx = W / 2, steerGoal = 0, stallSeenAt = -1;
   const t0 = Date.now();
-  while (Date.now() - t0 < (phase === 'still' ? 14 : SECS) * 1000) {
+  while (Date.now() - t0 < (phase === 'still' ? 14 : phase === 'steer' ? 34 : SECS) * 1000) {
+    if (phase === 'steer') {
+      // steer the cart: to the left snow first and keep it there; once the stall line is up, to the gate it names
+      const sv = await page.evaluate(() => { const g = window.__dbg.game, sc = g.scene, l = window.__dbg.lesson(); return { cart: sc.cannonPx().x, line: l.text, key: l.lesson, arrowC: g.arrowC, tx: [0, 1, 2].map((c) => sc.corridorTargetPx(c).x) }; });
+      if (sv.key === 'stall' && stallSeenAt < 0) stallSeenAt = Date.now();
+      if (stallSeenAt >= 0 && Date.now() - stallSeenAt > 2500 && sv.arrowC >= 0) steerGoal = sv.arrowC;
+      const dx = sv.tx[steerGoal] - sv.cart;
+      if (Math.abs(dx) > 4) { mx = Math.max(4, Math.min(W - 4, mx + dx * 0.8)); await page.mouse.move(mx, H * 0.6, { steps: 3 }); }
+      if (stallSeenAt >= 0 && Date.now() - stallSeenAt > 9000) break;
+    }
     const f = await page.evaluate(() => {
       const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { l: r.left, r: r.right, t: r.top, b: r.bottom } : null; };
       const ink = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); const r = rg.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
@@ -52,12 +67,14 @@ for (const size of sizes) {
       const ghost = gh.classList.contains('on') && +getComputedStyle(gh).opacity > 0.3 ? box(gh.querySelector('svg:not(.arr)')) : null;
       const rc = sc.rects();
       const l = window.__dbg.lesson();
+      const tg = document.getElementById('target');
+      const arrow = tg.classList.contains('on') && vis(tg) ? box(tg) : null;
       let rest = null;
       if (ghost && l.ghost && l.ghost.kind === 'drag') {
         const u = (g.ghostT % 1.4) / 1.4;
         if (u > 0.62 && u < 0.78) { const tg = sc.corridorTargetPx(l.ghost.c); const m = new DOMMatrix(getComputedStyle(gh).transform); rest = { tip: { x: m.e + 19, y: m.f + 5 }, target: tg }; }
       }
-      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text };
+      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text, key: l.lesson, lineText: l.line, arrow, handOn: !!ghost };
     });
     if (f.over) break;
     n++;
@@ -74,13 +91,19 @@ for (const size of sizes) {
     }
     if (f.chip) { seen.chip++; if (f.ghost && hit(f.chip, f.ghost)) note('R2', { chip: f.chip, ghost: f.ghost }); }
     if (f.ghost) seen.ghost++;
+    // R5: the arrow is due while the pill shows a dig / big-snow / stall line or its nudge
+    const owner = ['ひだりの ゆきを ほろう', 'みぎの ゆきを ほろう', 'おおきな ゆきへ', 'いっぱい! ほかの ゲートへ'];
+    const nudge = /^ゆびを (ひだり|みぎ)へ$|^そのまま うちつづけよう$/;
+    const due = !!f.pill && (owner.includes(f.line) || (nudge.test(f.line || '') && ['dig', 'aimFever', 'stall'].includes(f.key)));
+    if (f.arrow) { seen.arrow++; if (!f.handOn) seen.arrowNoHand++; if (f.key === 'stall') seen.arrowStall++; if (f.key === 'aimFever') seen.arrowBig++; }
+    if (!!f.arrow !== due) note('R5', { arrow: !!f.arrow, due, line: f.line, key: f.key, phase });
     if (f.rest) { seen.dragRest++; const d = Math.hypot(f.rest.tip.x - f.rest.target.x, f.rest.tip.y - f.rest.target.y); if (d > 14) note('R4', { d: +d.toFixed(1), ...f.rest }); }
     await sleep(250);
   }
-  if (phase === 'still') await page.mouse.up();
+  if (phase !== 'bot') await page.mouse.up();
   }
   await page.screenshot({ path: `${out}/${br}-${size}-end.png` });
-  const rec = { size, br, samples: n, seen, viol, firsts, errors: errs.length, ok: Object.values(viol).every((v) => v === 0) && seen.pill > 0 && seen.ghost > 0 };
+  const rec = { size, br, samples: n, seen, viol, firsts, errors: errs.length, ok: Object.values(viol).every((v) => v === 0) && seen.pill > 0 && seen.ghost > 0 && seen.arrowNoHand > 0 && seen.arrowStall > 0 };
   report.push(rec);
   console.log(JSON.stringify(rec));
   await page.context().close();
