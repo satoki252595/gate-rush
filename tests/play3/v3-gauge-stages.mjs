@@ -1,5 +1,5 @@
 // Gate Rush v3 P2e B1: the FEVER gauge with one part at its cap on every stage background (stage 1 noon snow, stage 2
-// sunset, stage 3), 375x549: the cannon holds the left gate until its part has stood at the cap 2.5 s.
+// sunset, stage 3), 375x549.
 // node tests/play3/v3-gauge-stages.mjs <outdir> <tag> [browser]   (URL env)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
@@ -13,16 +13,16 @@ const p = await (await b.newContext({ viewport: { width: 375, height: 549 }, dev
 await p.goto(url); await p.waitForFunction(() => window.__dbg && window.__dbg.ready);
 for (const stage of [1, 2, 3]) {
   await p.evaluate((st) => window.__dbg.startStage(st, 3300 + st, false), stage);
+  // the centre gate's part set at its cap (every stage opens the centre gate; stage 2's swing would otherwise feed both
+  // types), then the thumb holds the centre for 2.6 s: the capped look, the blink and the text, the same on every stage
   const r = await p.evaluate(() => {
     window.__dbg.freeze(true);
-    let t = 0;
-    for (let i = 0; i < 600; i++) {
-      window.__dbg.ff(0.1, 'left');
-      const g = window.__dbg.lesson().gauge;
-      if (g && g.capForS >= 2.5) { t = window.__dbg.state().sim.t; break; }
-      if (window.__dbg.state().sim.fever.ready) break;
-    }
-    return { t, gauge: window.__dbg.lesson().gauge };
+    window.__dbg.ff(1, 'hold');
+    const s = window.__dbg.game.ses.s;
+    const cap = Math.round(s.K.FEVER_GATE_CAP * s.FILL);
+    s.mg[0] = s.mg[1] = s.mg[2] = 0; s.mg[s.type[1]] = cap;
+    window.__dbg.ff(2.6, 'hold');
+    return { t: s.t, gauge: window.__dbg.lesson().gauge };
   });
   await p.waitForTimeout(600);
   const gr = await p.evaluate(() => document.getElementById('gauge').getBoundingClientRect().toJSON());
