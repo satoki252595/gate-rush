@@ -138,6 +138,8 @@ export class Game {
   private hornGhostUntil = -1;
   /** P2e B4: the "tap the gauge" cue until (performance.now ms) */
   private tapCueUntil = -1;
+  /** P2f B3: the result card's star sounds and its tap guard (cleared when the card is left) */
+  private cardTimers: number[] = [];
   /** P2f A0: this run showed a squad line; the back-to-the-gates chip has been shown */
   private hornLineRun = false;
   private sentBack = false;
@@ -187,6 +189,7 @@ export class Game {
 
   // ------------------------------------------------------------------ screens
   private screen(id: string | null): void {
+    if (id !== 'result') { for (const t of this.cardTimers) clearTimeout(t); this.cardTimers = []; }
     for (const s of ['title', 'select', 'pause', 'hidden', 'result', 'credits']) $('scr-' + s).classList.toggle('on', id === s);
   }
   private hudOn(on: boolean): void { $('hud').classList.toggle('off', !on); $('gauge').classList.toggle('off', !on); }
@@ -715,6 +718,8 @@ export class Game {
     const cur = this.bannerCur;
     if (cur && now < cur.until) {
       if (cur.text === text) return;
+      // (P2f B5) a "できた!" that cannot show now is dropped: shown late it would confirm the wrong line
+      if (kind === 'ok' && prio <= cur.prio) return;
       if (prio <= cur.prio) {
         if (!this.bannerQ.some((b) => b.text === text)) {
           this.bannerQ.push({ kind, text, dur, prio, at: now });
@@ -807,6 +812,12 @@ export class Game {
     this.hudOn(false);
     const card = $('rcard');
     const sc = r.starConds;
+    // (P2f B3) the card replaces the end banner at once; it ignores taps for 300 ms (a thumb still tapping the game)
+    this.clearBanners();
+    for (const t of this.cardTimers) clearTimeout(t);
+    this.cardTimers = [];
+    card.classList.add('settling');
+    this.cardTimers.push(window.setTimeout(() => card.classList.remove('settling'), 300));
     if (r.win) {
       // (rounded DOWN to one decimal: an unearned star never shows the target number)
       // (P2e B2: short - whole percent ROUNDED DOWN, so an unearned star never shows the target number)
@@ -816,13 +827,15 @@ export class Game {
         [sc.noSeize, 'ゲートを まもった', sc.seized > 0 ? `とられた ゲート: ${sc.seized}` : 'いちども とられなかった'],
       ];
       // the gold-rush star only on the real stages (its threshold is not calibrated for the practice stage)
-      if (ses.stageId !== 0) rows.push([sc.goldRush, 'ゴールドラッシュ', `${pct} / めやす ${need}`]);
+      // (P2f B4) an unearned third star says what to do, in kana; the practice shows it greyed and says when it starts
+      if (ses.stageId !== 0) rows.push([sc.goldRush, 'ゴールドラッシュ', sc.goldRush ? `${pct} / めやす ${need}` : `ひかる ゲートを もっと つかおう (${pct} / ${need})`]);
+      else rows.push([false, 'ゴールドラッシュ', 'ステージ1 から']);
       // (P2e B2) the stars arrive one by one (with their sound); the way forward is always the first, blue button
       const next = ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button>' : ses.stageId < LAST_STAGE ? '<button class="btn blue big" id="r-next" data-ui>つぎへ</button>' : '';
       card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}" style="--i:${i}"><i>★</i><span>${t}<small>${why}</small></span></div>`).join('')}</div>
         <div class="row">${next}<button class="btn" id="r-retry" data-ui>もういちど</button></div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
-      rows.forEach(([got], i) => { if (got) setTimeout(() => this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }), 250 + i * 280); });
+      rows.forEach(([got], i) => { if (got) this.cardTimers.push(window.setTimeout(() => { if (this.mode === 'result') this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }); }, 250 + i * 280)); });
     } else {
       // the loss teaches (P2b 4): how far the player got as a bar, and ONE thing to try next time
       const got = defeatedShare(r.kills, r.margin);
@@ -932,10 +945,23 @@ export class Game {
     }
     if (missK > 0) { x += Math.sin(performance.now() / 28) * 7 * missK; op = 1; }
     el.style.opacity = op.toFixed(2);
+    this.targetMark();
     // (the fingertip of the hand is at about (19, 5) of its 44 px box)
     el.style.transform = `translate(${(x - 19).toFixed(0)}px, ${(y - 5).toFixed(0)}px)`;
   }
 
+  /** P2f B1: while a dig / big-snow / stall line is up, an arrow bounces over the snow it sends the player to, so a
+   *  glance that catches the hand in mid-travel still reads the target */
+  private targetMark(): void {
+    const el = $('target');
+    const l = this.stageId === 0 ? this.lesson : null;
+    const g = l && l.ghost && l.ghost.kind === 'drag' && (l.key === 'dig' || l.key === 'aimFever' || l.key === 'stall') ? l.ghost.c : -1;
+    const on = g >= 0 && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
+    el.classList.toggle('on', on);
+    if (!on) return;
+    const b = this.scene.corridorTargetPx(g);
+    el.style.transform = `translate(${(b.x - 18).toFixed(0)}px, ${(b.y - 64).toFixed(0)}px)`;
+  }
   private hud(v: SimView | null, dt: number, dn: number): void {
     this.ghost(dt);
     const rcEl = $('rc'), bcEl = $('bc');

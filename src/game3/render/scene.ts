@@ -78,6 +78,8 @@ export class Scene3 {
   /** P2e B5: the red total last frame (front-line puffs), and the puff accumulator */
   private lastRedTotal = -1;
   private puffAcc = 0;
+  /** P2f B5: FEVER is running (the gate labels flash less often) */
+  private feverNow = false;
   private doorT = -1;
   speedK = 0;
   private impacts: { t: number; power: number }[] = [];
@@ -339,7 +341,8 @@ export class Scene3 {
       const n = this.popAcc[c], gold = this.popGold[c];
       this.popAcc[c] = 0; this.popGold[c] = false;
       const big = n >= 999;
-      this.popNext[c] = now + (big ? 0.6 : 0.28);
+      // (P2f B5) fewer label flashes while FEVER runs (three gates pay at once next to the FEVER banner)
+      this.popNext[c] = now + (big ? 0.6 : this.feverNow ? 0.55 : 0.28);
       if (this.quiet) continue;
       this.popEl[c]?.remove();
       const el = document.createElement('div');
@@ -686,6 +689,7 @@ export class Scene3 {
     const avail = fZ - L.CASTLE_Z;
     const depth = share < 0.5 ? Math.max(0.6, avail) : redDepth(Rc, v.red.start, avail);
     w.red.update({ R: Rc, Rg: s.Rg, frontZ: fZ, depth, time: this.rigT, dt, contact: v.blue > 0, dents, squads, reinforce: v.reinforcements.active ? 5 : 0, clip });
+    this.feverNow = v.fever.active;
     // (P2e B5) snow puffs along the line where blue meets red, as many as what falls there
     const fell = this.lastRedTotal >= 0 ? this.lastRedTotal - v.red.total : 0;
     this.lastRedTotal = v.red.total;
@@ -804,7 +808,7 @@ export class Scene3 {
       if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 1.85);
       if (this.seizedEl[c]) this.placeLabel(this.seizedEl[c]!, c, 2.5);
       // the mouth tag: "とまった!" while a squad stands, "とられた!" once seized
-      const tag = seized ? 'とられた!' : stopped ? 'とまった!' : null;
+      const tag = seized ? 'とられた!' : stopped ? 'とまった! うって!' : null;
       if (tag) this.seizedTag(c, true, tag); else if (this.seizedEl[c]) this.seizedTag(c, false);
     }
     this.flushPops(now);
