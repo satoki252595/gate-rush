@@ -5,7 +5,7 @@
 import { createAudio, type AudioEngine } from '../audio';
 import { InputController } from '../input/input';
 import { Scene3 } from './render/scene';
-import { lostCanvases, repaintCanvases, blankCanvases, canvasCount } from './render/canvases';
+import { lostCanvases, repaintLost, newHealRound, blankCanvases, canvasCount, canvasList } from './render/canvases';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
 import { MISSES_FOR_TAP_CUE, CUE_TAP } from './lessons';
@@ -165,7 +165,7 @@ export class Game {
     this.wireUi();
     this.wireVisibility();
     // P2e A1: a restored WebGL context re-uploads textures from their canvases - make sure those are painted
-    this.scene.gl.domElement.addEventListener('webglcontextrestored', () => this.scheduleCanvasCheck(300));
+    this.scene.gl.domElement.addEventListener('webglcontextrestored', () => this.scheduleCanvasLooks(true));
     this.showTitle();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -250,24 +250,31 @@ export class Game {
    *  WebKit drop every 2D canvas drawn around that moment on device (P2e A1) */
   private unlockAudio(): void {
     this.audio.unlock();
-    this.scheduleCanvasCheck(600);
+    this.scheduleCanvasLooks(false);
   }
-  /** P2e A1: probe the world's opaque canvases (one pixel each) a moment from now; repaint + re-upload when empty */
-  private canvasT = 0;
-  private canvasTries = 0;
+  /** P2f A2: the canvases are looked at (one probe pixel each, inside its ink) at FIXED times after every moment that
+   *  can drop them - 0.5, 1.5, 3 and 6 s - whatever the earlier looks found: on device WebKit dropped them after the
+   *  first look. A new schedule never cancels another (a look within 250 ms of a pending one is shared). A stage start,
+   *  a return from the hidden state and a restored context start a new round (every canvas may be repainted again);
+   *  an audio unlock only adds looks (frequent taps cannot make a repaint that did not help repeat). */
+  private lookAt: number[] = [];
   canvasHeals = 0;
-  scheduleCanvasCheck(ms = 500): void {
-    clearTimeout(this.canvasT);
-    this.canvasT = window.setTimeout(() => this.canvasCheck(), ms);
+  canvasLooks = 0;
+  scheduleCanvasLooks(newRound: boolean): void {
+    if (newRound) newHealRound();
+    const now = performance.now();
+    for (const d of [500, 1500, 3000, 6000]) {
+      const t = now + d;
+      if (this.lookAt.some((x) => Math.abs(x - t) < 250)) continue;
+      this.lookAt.push(t);
+      window.setTimeout(() => { this.lookAt = this.lookAt.filter((x) => x !== t); this.canvasCheck(); }, d);
+    }
   }
+  /** one look: repaint (and re-upload) only the lost canvases; returns the names that were lost */
   canvasCheck(): string[] {
+    this.canvasLooks++;
     const lost = lostCanvases();
-    if (lost.length) {
-      repaintCanvases();
-      this.canvasHeals++;
-      // (WebKit may still be dropping canvases: look again shortly, a few times)
-      if (++this.canvasTries < 5) this.scheduleCanvasCheck(500);
-    } else this.canvasTries = 0;
+    if (lost.length && repaintLost().length) this.canvasHeals++;
     return lost;
   }
   /** the practice stage exists (the sim's stage 0, or the debug stand-in) */
@@ -281,7 +288,7 @@ export class Game {
         if (this.mode === 'play') { this.mode = 'hidden'; this.input.release(); this.input.enabled = false; this.screen('hidden'); }
       } else {
         this.audio.onVisible();
-        this.scheduleCanvasCheck(500);
+        this.scheduleCanvasLooks(true);
       }
     });
     window.addEventListener('pagehide', () => this.audio.onHidden());
@@ -376,7 +383,7 @@ export class Game {
     this.clearBanners();
     this.scene.dolly(0.2, 1.4);
     this.last = performance.now();
-    this.scheduleCanvasCheck(500);
+    this.scheduleCanvasLooks(true);
     if (!hold) this.startPlay();
   }
   private startPlay(): void {
@@ -1116,7 +1123,7 @@ export function installDebug(g: Game): void {
     lesson: () => g.lessonNow(),
     // P2e A1: blank every live canvas texture (what WebKit's drop does); the canvas check state; run the check now
     blankCanvases: () => blankCanvases(),
-    canvases: () => ({ count: canvasCount(), lost: lostCanvases(), heals: g.canvasHeals }),
+    canvases: () => ({ count: canvasCount(), lost: lostCanvases(), heals: g.canvasHeals, looks: g.canvasLooks, list: canvasList() }),
     canvasCheck: () => g.canvasCheck(),
     lossTip: () => g.lossTip(),
     freeze: (on = true) => { g.frozen = !!on; },

@@ -3,10 +3,9 @@
 // draw calls. Everything that depends on the field depth reads the LIVE layout bindings and is rebuilt when the
 // solver changes the depth.
 import * as THREE from 'three';
-import { paintedTexture } from './canvases';
+import { paintedTexture, healingCrackAtlas } from './canvases';
 import { hull, merge, paint, paintBy, roundBox, xf, flapBy, type Col } from '../../render/geom';
 import { toonMesh, type ToonMaterial } from '../../render/materials';
-import { makeCrackAtlas } from '../../render/textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   CASTLE_Z, CORR_NEAR, COURT_NEAR, DIV_T, DIV_X, GATE_Z, INNER_HALF, OUT_T, OUT_X, CANNON_Z, CASTLE_TOP, SIDE_TOWER_X,
@@ -152,7 +151,7 @@ export function buildFloor(): THREE.Mesh {
     cg.addColorStop(0, 'rgba(60,80,135,0.35)'); cg.addColorStop(1, 'rgba(60,80,135,0)');
     x.fillStyle = cg; x.fillRect(X(-8), Z(CASTLE_Z), X(8) - X(-8), Z(CASTLE_Z + 0.9) - Z(CASTLE_Z));
   };
-  const t = paintedTexture('floor', c, paint, true);
+  const t = paintedTexture('floor', c, paint);
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -188,7 +187,7 @@ export function buildSkyCard(pitchDeg: number): THREE.Mesh {
     hill(247, 16, THEME.hills[1], 2.1);
     hill(253, 8, THEME.hills[2], 4.0);
   };
-  const t = paintedTexture('sky', c, paint, true);
+  const t = paintedTexture('sky', c, paint);
   const geo = new THREE.PlaneGeometry(40, 8);
   geo.translate(0, 4, 0);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, depthWrite: false }));
@@ -539,7 +538,7 @@ export function buildCastle(pitchDeg: number): Castle {
   gm.renderOrder = 4;
   group.add(gm);
   // crack decals on the rampart face, revealed as the horde falls
-  const crackTex = makeCrackAtlas();
+  const crackTex = healingCrackAtlas('castle-cracks');
   crackTex.repeat.set(1, 1 / 3);
   crackTex.offset.set(0, 1 / 3);
   const cracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 8);

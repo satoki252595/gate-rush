@@ -2,12 +2,12 @@
 // live gates, a flash on every pass) and the snow plugs (blocks of varied size that chip away one by one,
 // a dug trench behind the dig face, cracks on the next blocks, break debris).
 import * as THREE from 'three';
-import { paintedTexture } from './canvases';
+import { paintedTexture, healingCrackAtlas } from './canvases';
 import { hull, merge, paint, paintBy, roundBox, triCount, xf } from '../../render/geom';
 import { toonMesh, type ToonMaterial } from '../../render/materials';
 import { Crowd } from '../../render/crowd';
 import type { InstModel } from '../../render/models/soldier';
-import { FONT, makeCrackAtlas } from '../../render/textures';
+import { FONT } from '../../render/textures';
 import {
   BOARD_H, BOARD_TILT, BOARD_W, BOARD_Y, BOARD_Z, CORR_X, DIV_T, DIV_X, GATE_LABEL, GATE_Z, INNER_HALF, PLUG_Z0, PLUG_Z1, POST_H,
 } from './layout';
@@ -73,7 +73,7 @@ function boardTexture(i: number): BoardTex {
     x.fillStyle = '#FFFFFF'; x.fillText(label, TW / 2, by);
   };
   const top = by - asc, bot = by + desc;
-  const t = paintedTexture('board' + i, c, paint, true);
+  const t = paintedTexture('board' + i, c, paint);
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -425,7 +425,7 @@ export class Plugs {
     this.crowd = new Crowd(cubeModel(), 60, { outlineColor: COL.navy, outlineWidth: 0.035, bob: { freq: 0, amp: 0, tilt: 0 }, shadow: false, dirK: 0.05 });
     this.plugs = [new Plug(0, root), new Plug(2, root)];
     root.add(this.crowd.group);
-    this.crackTex = makeCrackAtlas();
+    this.crackTex = healingCrackAtlas('plug-cracks');
     this.crackTex.repeat.set(1, 1 / 3);
     this.crackTex.offset.set(0, 1 / 3);
     this.cracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.crackTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 60);

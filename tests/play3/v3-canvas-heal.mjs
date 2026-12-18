@@ -1,7 +1,8 @@
 // Gate Rush v3 P2e A1: the world heals itself when its 2D canvases are lost. Per engine (375x549): the debug call
 // __dbg.blankCanvases() empties every canvas texture (what WebKit's drop does: black sky, floor, corridors); then each
 // path the game uses must repaint them: (1) the check half a second after begin(), (2) the return from the hidden
-// screen, (3) a real tap (every audio unlock schedules the check - a rejected resume() is the device trigger).
+// screen, (3) a real tap (every audio unlock schedules the check - a rejected resume() is the device trigger); and
+// (0, P2f A2) blanked 1.2 s after a begin() - after its first look - with no touch: the fixed later looks repair it.
 // Each frame is measured in a real screenshot (ImageMagick: the share of near-black pixels - a blanked world is about
 // half black, a normal one none), and the canvases are probed through __dbg.canvases().
 // node tests/play3/v3-canvas-heal.mjs <outdir> [browsers]   (URL env, default http://127.0.0.1:5191/v3.html)
@@ -38,9 +39,21 @@ for (const br of brs) {
   await page.click('#b-start'); await sleep(300);
   await page.mouse.move(W / 2, H * 0.8); await page.mouse.down(); await sleep(1200);
   const ok0 = await look('0-normal');
+  const list = await page.evaluate(() => window.__dbg.canvases().list);
+  // (every blank must empty every probed canvas at once; the screenshots after it may already show a look's repair)
+  const blankLost = [];
+  // (0) P2f A2: blanked 1.2 s AFTER a begin() (after the first look) with no touch at all: repaired within 2 s
+  await page.mouse.up();
+  await page.evaluate(() => window.__dbg.startStage(2, 2201, true));
+  await sleep(1200);
+  blankLost.push(await page.evaluate(() => { window.__dbg.blankCanvases(); return window.__dbg.canvases().lost.length; }));
+  await sleep(120);
+  const b0 = await look('0a-blank-1.2s-after-begin');
+  await sleep(1880);
+  const h0 = await look('0b-healed-within-2s-no-touch');
   // (1) blanked right after a begin(): the check 0.5 s later repaints
   await page.mouse.up();
-  await page.evaluate(() => { window.__dbg.startStage(1, 1203, true); window.__dbg.blankCanvases(); });
+  blankLost.push(await page.evaluate(() => { window.__dbg.startStage(1, 1203, true); window.__dbg.blankCanvases(); return window.__dbg.canvases().lost.length; }));
   await sleep(150);
   const b1 = await look('1a-blank-after-begin');
   await sleep(900);
@@ -48,7 +61,7 @@ for (const br of brs) {
   // (2) blanked while playing; the page goes hidden and comes back: repainted
   await page.mouse.move(W / 2, H * 0.8); await page.mouse.down(); await sleep(600); await page.mouse.up();
   await sleep(900); // (the check a tap schedules has run)
-  await page.evaluate(() => window.__dbg.blankCanvases());
+  blankLost.push(await page.evaluate(() => { window.__dbg.blankCanvases(); return window.__dbg.canvases().lost.length; }));
   await sleep(200);
   const b2 = await look('2a-blank-in-play');
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -58,7 +71,7 @@ for (const br of brs) {
   const h2 = await look('2b-healed-on-return');
   await page.mouse.click(W / 2, H / 2); await sleep(1200); // the hidden overlay: tap to resume (its check runs too)
   // (3) blanked; a real tap (the audio unlock schedules the check)
-  await page.evaluate(() => window.__dbg.blankCanvases());
+  blankLost.push(await page.evaluate(() => { window.__dbg.blankCanvases(); return window.__dbg.canvases().lost.length; }));
   await sleep(200);
   const b3 = await look('3a-blank-before-tap');
   await page.mouse.move(W / 2, H * 0.8); await page.mouse.down(); await sleep(100); await page.mouse.up();
@@ -68,12 +81,15 @@ for (const br of brs) {
   const bright = (s) => s.dark < 0.02 && s.lost.length === 0;
   rec.ok = {
     normal: ok0.lost.length === 0 && ok0.dark < 0.02,
-    blanksAreBlack: [b1, b2, b3].every(dark),
+    blanksEmptyAll: blankLost.length === 4 && blankLost.every((n) => n === list.length),
+    blankBlackSeen: [b0, b1, b2, b3].some(dark),
+    healedLateNoTouch: bright(h0),
+    allProbed: list.every((x) => !!x.probe),
     healedByBegin: bright(h1), healedOnReturn: bright(h2), healedByTap: bright(h3),
   };
   rec.errors = errs.length;
   all.push(rec);
-  console.log(JSON.stringify({ br, ok: rec.ok, steps: rec.steps.map((s) => `${s.name}:dark${s.dark}:lost${s.lost.length}:heals${s.heals}`), canvases: ok0.count, errors: errs.length }));
+  console.log(JSON.stringify({ br, ok: rec.ok, steps: rec.steps.map((s) => `${s.name}:dark${s.dark}:lost${s.lost.length}:heals${s.heals}`), canvases: ok0.count, list: list.map((x) => x.name + (x.probe ? '' : '(no probe)')).join(','), errors: errs.length }));
   await browser.close();
 }
 fs.writeFileSync(`${out}/canvas-heal.json`, JSON.stringify(all, null, 1));
