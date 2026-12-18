@@ -108,6 +108,8 @@ export class Game {
   /** the capped type when the stall line first showed (-1 not shown yet), and the open plugs then */
   private stallArmedG = -1;
   private stallPlugs0 = 0;
+  /** B8: the cannon has stood in the big snow's corridor since this full meter began */
+  private atBig = false;
   /** lesson-scoped done (P2d addendum): which lines have been on screen this run, and the counters when they first were */
   private shown: Partial<Record<LessonKey, boolean>> = {};
   private base = { traded: 0, pops: 0 };
@@ -330,7 +332,11 @@ export class Game {
     this.ghostMode = null; this.lesson = null; this.lessonSince = 0; this.startCx = this.ses.s.cx; this.botFullSince = -1;
     // practice lessons already done stay done (each line shows only until the player has done it, across runs)
     this.lessonDone = {};
-    for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
+    // (P2e A5: while the practice has not been cleared, a retry shows every lesson again - a lost run must not leave
+    // the player without the dig line)
+    const freshLessons = stageId === 0 && this.save.practice <= 0;
+    if (!freshLessons) for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
+    this.atBig = false;
     this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
     this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
     this.lineSince = 0; this.upSince = -1; this.chipUntil = -1; $('tipok').classList.remove('on');
@@ -436,7 +442,7 @@ export class Game {
     const cv = v.corridors;
     const mult = s.p.glow ? s.p.glow.mult : 3;
     const sh = this.shown;
-    if (this.chipUntil >= 0 && s.t >= this.chipUntil) { $('tipok').classList.remove('on'); this.chipUntil = -1; }
+    if (this.chipUntil >= 0 && s.t >= this.chipUntil) this.chipUntil = -1;
     // ---- what the player did since each line was first shown
     const fingerX = this.ffing ? s.cx : this.input.targetX;
     if (sh.aim && !this.lessonDone.aim) this.aimTravel += Math.abs(fingerX - this.lastTargetX);
@@ -481,8 +487,9 @@ export class Game {
       stallC = cand.length ? cand[0] : -1;
     }
     const readyS = v.fever.ready && this.tele.readySince >= 0 ? s.t - this.tele.readySince : 0;
+    if (!v.fever.ready) this.atBig = false; else if (c === 2) this.atBig = true;
     const sinceTouch = s.t; // (the sim starts at the first touch)
-    const want = pickLesson({ t: s.t, sinceTouch, cannonC: c, plug: s.plug, glowC, glowIn, squadC, ready: v.fever.ready, readyS, mult, stalled, stallC }, this.lessonDone);
+    const want = pickLesson({ t: s.t, sinceTouch, cannonC: c, plug: s.plug, glowC, glowIn, squadC, ready: v.fever.ready, readyS, mult, stalled, stallC, atBig: this.atBig }, this.lessonDone);
     // ---- one line at a time: an undone line keeps its 2.5 s unless a squad / FEVER line pre-empts it
     const cur = this.lesson;
     let show: Lesson | null = want;
@@ -498,7 +505,8 @@ export class Game {
         if ((show.key === 'fever' || show.key === 'aimFever') && !this.feverBaseSet) { this.feverBaseSet = true; this.base.pops = s.st.pops; }
         if (show.key === 'aim') { this.aimTravel = 0; this.lastTargetX = fingerX; }
       }
-      if (show.key === 'stall' && this.stallArmedG < 0) { this.stallArmedG = this.capG >= 0 ? this.capG : -2; this.stallPlugs0 = plugsOpen; }
+      // (B8: the stall baseline is taken again on each showing, so a second stall is judged on what follows it)
+      if (show.key === 'stall' && this.lessonSince === s.t) { this.stallArmedG = this.capG >= 0 ? this.capG : -2; this.stallPlugs0 = plugsOpen; }
       if (show.key === 'glow') this.glowPointC = glowC;
     }
     // ---- what the tip band says: a cue, or the line
@@ -525,11 +533,12 @@ export class Game {
     }
     this.tipT = 1e9;
   }
-  /** the small "できた!" chip beside the line */
+  /** the "できた!" chip (P2e A4): a small green banner in the one banner slot under the HUD - never over the line, the
+   *  cart or the ghost; the next line can start below at once */
+  private chipText = '';
   private chip(text: string, t: number): void {
-    const el = $('tipok');
-    el.textContent = text;
-    el.classList.add('on');
+    this.banner('ok', text, 1600, 1);
+    this.chipText = text;
     this.chipUntil = t + CHIP_S;
   }
 
@@ -819,7 +828,8 @@ export class Game {
     if (!on || !mode) return;
     this.ghostT += dt;
     const a = this.scene.cannonPx();
-    const y0 = Math.min(this.scene.pageH - 120, a.y + 40);
+    // (P2e A4) the fingertip starts on the cart - the lesson strip is below the crew and the hand stays out of it
+    const y0 = a.y - 6;
     let x = a.x, y = y0, op = 1;
     if (mode.kind === 'flick') {
       // a thumb that rests, then flicks down fast (1.2 s loop)
@@ -833,15 +843,18 @@ export class Game {
       x = a.x + Math.sin(u * Math.PI * 2) * Math.min(90, this.scene.pageW * 0.22);
       op = 0.95;
     } else {
+      // drag: from the cart up to the thing to touch (the front of the target corridor's snow), then rest on it
       const u = (this.ghostT % 1.4) / 1.4;
-      const b = this.scene.corridorPx(mode.c);
+      const b = this.scene.corridorTargetPx(mode.c);
       const k = Math.min(1, u / 0.6), e = k * k * (3 - 2 * k);
       x = a.x + (b.x - a.x) * e;
+      y = y0 + (b.y - y0) * e;
       op = u < 0.1 ? u / 0.1 : u > 0.8 ? (1 - u) / 0.2 : 1;
     }
     if (missK > 0) { x += Math.sin(performance.now() / 28) * 7 * missK; op = 1; }
     el.style.opacity = op.toFixed(2);
-    el.style.transform = `translate(${(x - 22).toFixed(0)}px, ${y.toFixed(0)}px)`;
+    // (the fingertip of the hand is at about (19, 5) of its 44 px box)
+    el.style.transform = `translate(${(x - 19).toFixed(0)}px, ${(y - 5).toFixed(0)}px)`;
   }
 
   private hud(v: SimView | null, dt: number, dn: number): void {
@@ -980,7 +993,7 @@ export class Game {
       lineDone: !!this.lesson && !!this.lessonDone[this.lesson.key],
       // what the tip band shows right now (a line, a cue or a nudge; null = nothing), and the "できた!" chip
       text: $('tip').classList.contains('on') ? $('tip').textContent : null,
-      chip: $('tipok').classList.contains('on') ? $('tipok').textContent : null,
+      chip: this.chipUntil >= 0 ? this.chipText : null,
       // the golden gates as DRAWN (what a player can see: the practice hides a glow on the only open gate)
       glowDrawn: this.ses ? this.ses.view().corridors.map((cv, k) => cv.glow.state !== 'none' && !this.scene.glowHide[k]) : [false, false, false],
       // the FEVER gauge: parts per gate type (shares of the meter), the type in use at its cap (-1 none), the gauge text

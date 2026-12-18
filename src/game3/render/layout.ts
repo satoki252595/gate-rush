@@ -83,7 +83,7 @@ export function setDepth(e: number): void {
 /** HUD band at the top of the page (CSS px): the castle (flags included) must stay below it */
 export const HUD_H = 52;
 /** bottom band kept for the FEVER gauge on the parapet (CSS px) */
-export const GAUGE_H = 52;
+export const GAUGE_H = 90;
 /** screen margin for cannon, ring and boards (CSS px) */
 export const MARGIN = 6;
 /** peak additive shake (world units, camera + target translate together) */

@@ -35,6 +35,15 @@ describe('practice lessons', () => {
     expect(pickLesson({ ...base, ready: true }, { ...dug, fever: true })).toMatchObject({ key: 'aimFever' });
     expect(pickLesson({ ...base, ready: true, cannonC: 2 }, { ...dug, fever: true })).toBe(null);
   });
+  it('P2e B8: the FEVER lines do not flip back while the cannon wobbles out of the big snow corridor', () => {
+    expect(pickLesson({ ...base, ready: true, cannonC: -1 }, dug)?.key).toBe('aimFever');
+    expect(pickLesson({ ...base, ready: true, cannonC: -1, atBig: true }, dug)?.key).toBe('fever');
+    expect(pickLesson({ ...base, ready: true, cannonC: 1, atBig: true }, dug)?.key).toBe('fever');
+  });
+  it('P2e B8: the full-meter fallback flick also beats a standing squad', () => {
+    expect(pickLesson({ ...base, squadC: 1, ready: true, readyS: 4 }, { ...dug, fever: true })?.key).toBe('squad');
+    expect(pickLesson({ ...base, squadC: 1, ready: true, readyS: 5 }, { ...dug, fever: true })?.key).toBe('fever');
+  });
   it('a meter full 5 s gets the flick line wherever the cannon is, even once the flick is known', () => {
     expect(pickLesson({ ...base, ready: true, readyS: 5 }, dug)).toMatchObject({ key: 'fever', ghost: { kind: 'flick' } });
     expect(pickLesson({ ...base, ready: true, readyS: 5 }, { ...dug, fever: true })).toMatchObject({ key: 'fever' });

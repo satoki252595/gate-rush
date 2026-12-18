@@ -63,6 +63,9 @@ export interface LessonInput {
   stalled?: boolean;
   /** then: the nearest OPEN gate whose part is not capped (-1 none) */
   stallC?: number;
+  /** the cannon has stood in the big snow's corridor since this full meter began (the FEVER lines do not flip back
+   *  to "おおきな ゆきへ" while it wobbles on the corridor edge) */
+  atBig?: boolean;
 }
 
 /** what the player has done (persisted by the game) */
@@ -82,11 +85,12 @@ export function pickLesson(i: LessonInput, done: Done): Lesson | null {
   const flick: Lesson = { key: 'fever', line: LINES.fever, ghost: { kind: 'flick' }, preempt: true };
   const bigStep: Lesson = { key: 'aimFever', line: LINES.aimFever, ghost: drag(2, i.cannonC), preempt: true };
   const bigSnow = i.plug[2] > 0;
-  if (i.ready && !done.fever && i.squadC >= 0 && (i.readyS ?? 0) >= FLICK_OVER_SQUAD_S) return flick;
+  // the flick beats a standing squad after 3 s full (FEVER clears it too) - and after 5 s full, even once it is known
+  if (i.ready && i.squadC >= 0 && ((!done.fever && (i.readyS ?? 0) >= FLICK_OVER_SQUAD_S) || (i.readyS ?? 0) >= FLICK_FALLBACK_S)) return flick;
   if (!done.squad && i.squadC >= 0) return { key: 'squad', line: LINES.squad, ghost: drag(i.squadC, i.cannonC), preempt: true };
   if (i.ready) {
     if ((i.readyS ?? 0) >= FLICK_FALLBACK_S) return flick;
-    if (!done.fever) return bigSnow && i.cannonC !== 2 ? bigStep : flick;
+    if (!done.fever) return bigSnow && i.cannonC !== 2 && !i.atBig ? bigStep : flick;
     if (!done.aimFever && bigSnow && i.cannonC !== 2) return bigStep;
   }
   if (!done.dig && i.plug[0] > 0) return i.t >= 1.5 ? { key: 'dig', line: LINES.dig, ghost: drag(0, i.cannonC) } : null;

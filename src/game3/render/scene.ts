@@ -11,6 +11,7 @@ import { disposeTree, keep } from '../../render/dispose';
 import { paintedTexture } from './canvases';
 import { FONT } from '../../render/textures';
 import * as L from './layout';
+import { PLUG_Z0 } from './layout';
 import { solve, evaluate, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, BOARD_W, BOARD_H, BOARD_Y, BOARD_TILT, INNER_HALF, SHAKE_MAX, DIV_X, CORR_NEAR, POST_H, GAUGE_H, FLAG_TOP_C, FLAG_TOP_S, SIDE_TOWER_X, CASTLE_TOP, type Solution } from './layout';
 import { buildFloor, buildSkyCard, buildScenery, buildWalls, buildCastle, buildFort, setTheme, THEME, LANTERNS, WALL_H_CORR, type Castle } from './art';
 import { buildGates, boardTextures, Plugs, GATE_COL, type Gates } from './gates';
@@ -312,6 +313,8 @@ export class Scene3 {
   }
   /** screen x of corridor c at the cannon's row (where a finger would steer to aim at it) */
   corridorPx(c: number): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
+  /** P2e A4: the thing a drag lesson points at - the front of the corridor's snow (where its plug faces the cannon) */
+  corridorTargetPx(c: number): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.7, PLUG_Z0 + 0.25)); return { x: p.x, y: p.y }; }
   cannonPx(): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(this.w ? this.w.cart.x : 0, 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
 
   // ------------------------------------------------------------------ DOM labels
