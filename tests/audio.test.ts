@@ -1,5 +1,5 @@
 // Audio assets + engine logic (node environment; no Web Audio). The loudness / seam proof runs in real browsers:
-// node tools/audio/render-proof.mjs (see public/audio/README.md).
+// node tools/audio/render-proof.mjs (see docs/audio-README.md).
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';

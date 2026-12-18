@@ -3,52 +3,327 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#8FD3FF" />
+<meta name="theme-color" content="#79B6E6" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<!-- "default", not "black-translucent": on iOS 26 an installed (home-screen) web app with black-translucent gets a
-     web view that stops one status-bar height short of the bottom, so the lowest ~60 pt of the thumb zone is dead
-     to touch and painted with the manifest background (R1 device finding, DEVIATIONS.md). Safari tabs ignore this tag. -->
+<!-- "default", not "black-translucent": on iOS 26 an installed web app with black-translucent stops one status-bar
+     height short of the bottom (the live game's R1 device finding, docs/DEVIATIONS.md). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta name="apple-mobile-web-app-title" content="ゆきのとりで" />
+<meta name="apple-mobile-web-app-title" content="ゲートラッシュ" />
 <meta name="format-detection" content="telephone=no" />
-<meta name="description" content="ゆきのとりで - Gate Rush: Snow Line. 雪の砦から兵隊を撃ち出し、増殖ゲートで大軍にして赤い大群を押し返そう。" />
+<meta name="description" content="ゲートラッシュ - たいほうを ゆびで うごかして、ゲートで なかまを ふやし、ゆきの おしろを おとそう! スマホで あそべる ワンタッチ ゲーム。" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="ゲートラッシュ" />
+<meta property="og:description" content="ゲートで なかまを ふやして、ゆきの おしろを おとそう!" />
+<meta property="og:image" content="https://satoki252595.github.io/gate-rush/social-card.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png" />
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-<title>ゆきのとりで - Gate Rush: Snow Line</title>
+<title>ゲートラッシュ</title>
 <style>
-  /* Page hardening (GDD 3.3 / checklist 24). Never use 100vh: the controller sizes #app from visualViewport. */
+  /* Never 100vh: #app is sized from visualViewport by src/game3/game.ts. Every text >= 16 px. */
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{background:linear-gradient(var(--page,#79B6E6) 0 50%,#EEF4FC 50% 100%)}
   html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;
-    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;background:#0b1a33}
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;
+    font-family:"Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif}
+  body{background:transparent}
   #app{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;touch-action:none}
-  #stage{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;overflow:hidden;touch-action:none}
+  #stage{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;overflow:hidden;touch-action:none;background:#87BFE8}
   #game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-  #labels,#hud,#screens{position:absolute;inset:0;pointer-events:none}
-  #boot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 18px/1.4 "Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;background:#0b1a33}
+  #fx,#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  #hud{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:6px;padding:4px 8px 0;pointer-events:none;transition:opacity .2s}
+  #hud.off{opacity:0}
+  .hbtn{pointer-events:auto;flex:none;width:40px;height:40px;border-radius:13px;border:2.5px solid #14234B;background:rgba(255,255,255,.92);color:#14234B;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(20,35,75,.3);cursor:pointer}
+  .hbtn svg{width:20px;height:20px}
+  .hbtn.muted{opacity:.55}
+  .count{flex:1 1 0;min-width:0;height:40px;border-radius:20px;border:2.5px solid #14234B;display:flex;align-items:center;gap:6px;padding:0 10px 0 5px;
+    box-shadow:0 2px 0 rgba(20,35,75,.3);color:#fff;font-weight:900;font-size:24px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .count b{display:inline-block;transform-origin:left center;-webkit-text-stroke:5px #14234B;paint-order:stroke fill}
+  .count.red{background:#DC2626 linear-gradient(#F05A50,#DC2626)}
+  .count.blue{background:#2563EB linear-gradient(#4F8BFF,#2563EB);justify-content:flex-end;padding:0 5px 0 10px}
+  .count.blue b{transform-origin:right center}
+  .ico{flex:none;width:28px;height:28px;position:relative}
+  .ico i{position:absolute;inset:3px 2px 1px;border-radius:50%;border:2.5px solid #14234B}
+  .red .ico i{background:#E5352B}
+  .red .ico i::before,.red .ico i::after{content:"";position:absolute;top:-6px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:8px solid #FFE0A0;filter:drop-shadow(0 -1.5px 0 #14234B) drop-shadow(1.5px 0 0 #14234B) drop-shadow(-1.5px 0 0 #14234B)}
+  .red .ico i::before{left:2px;transform:rotate(-28deg)} .red .ico i::after{right:2px;transform:rotate(28deg)}
+  .blue .ico i{background:#2F7DFF}
+  .blue .ico i::before{content:"";position:absolute;top:-8px;left:50%;margin-left:-5px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #14234B}
+  .ico i b{position:absolute;top:7px;width:5px;height:7px;border-radius:50%;background:#14234B;-webkit-text-stroke:0}
+  .ico i b:first-child{left:5px} .ico i b:last-child{right:5px}
+  /* FEVER gauge on the fort's parapet (bottom band): fills from the sim meter, pulses when ready, drains in FEVER */
+  #gauge{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(62%,290px);height:30px;border-radius:15px;border:2.5px solid #14234B;
+    background:#3D4B78;overflow:hidden;pointer-events:none;box-shadow:0 2px 0 rgba(20,35,75,.3);transition:opacity .2s}
+  #gfill{position:absolute;left:0;top:0;bottom:0;width:0;background:#4F8BFF linear-gradient(90deg,#4F8BFF,#7FD0FF);border-radius:12px}
+  #gtxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:17px;letter-spacing:.08em;
+    -webkit-text-stroke:4px #14234B;paint-order:stroke fill}
+  /* ready: hot pink / orange stripes sliding (never the flat gold of the x99 part) */
+  #gauge.ready #gfill{background:#FF4FA3 repeating-linear-gradient(115deg,#FF4FA3 0 12px,#FF8A3D 12px 24px);animation:gslide .5s linear infinite}
+  @keyframes gslide{to{background-position:53px 0}}
+  #gauge.fever #gfill{background:#FFB020 linear-gradient(90deg,#FFB020,#FFD84A)}
+  #gauge.ready{box-shadow:0 0 14px 4px rgba(255,79,163,.85)}
+  #gauge.off{opacity:0}
+  @keyframes gp{to{filter:brightness(1.25)}}
+  /* (P2e B6) the hold hint is a cue, not a button: outlined text with no box, in the line's slot below the crew */
+  #hint{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:2px 6px;color:#fff;-webkit-text-stroke:5px #14234B;paint-order:stroke fill;
+    font-size:24px;font-weight:900;white-space:nowrap;pointer-events:none;animation:hintBreath 1.6s ease-in-out infinite;display:none;align-items:center;gap:6px;opacity:1}
+  /* (P2f A1) it never fades: it breathes by scale and its hand taps - always the easiest thing on the screen to read */
+  @keyframes hintBreath{50%{transform:translateX(-50%) scale(1.07)}}
+  @keyframes hintTap{0%,40%,100%{transform:translateY(0) scale(1)}55%{transform:translateY(4px) scale(.88)}70%{transform:translateY(0) scale(1)}}
+  #hint svg{animation:hintTap 1.6s ease-in-out infinite}
+  #hint svg{filter:drop-shadow(0 0 1.5px #14234B) drop-shadow(0 0 1.5px #14234B) drop-shadow(0 0 1px #14234B)}
+  #hint.on{display:flex}
+  #hint svg{width:28px;height:28px}
+  /* first-time tips live in the bottom band, above the FEVER gauge (never over the castle, never under a banner) */
+  #tip{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.94);color:#14234B;border:2.5px solid #14234B;
+    font-size:17px;font-weight:900;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s}
+  #tip.on{opacity:1}
+  /* P2d: the small "できた!" chip of a lesson just done, above the line (the next line can already start below it) */
+  #tipok{position:absolute;left:50%;bottom:88px;transform:translateX(-50%) scale(.8);padding:2px 12px;border-radius:12px;background:#16A34A;color:#fff;border:2.5px solid #14532D;
+    font-size:16px;font-weight:900;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s}
+  #tipok.on{opacity:1;transform:translateX(-50%) scale(1)}
+  /* P2d: the FEVER meter in three parts, one per gate TYPE (gold x99, cyan x20, violet x999), each up to its cap */
+  #gparts{position:absolute;inset:0}
+  #gparts i{position:absolute;top:0;bottom:0;left:0;width:0;box-shadow:inset -2px 0 0 rgba(20,35,75,.55)}
+  #gparts i.t99{background:#FBBF24 linear-gradient(#FFE58A,#FBBF24)}
+  #gparts i.t20{background:#38BDF8 linear-gradient(#A5E8FF,#38BDF8)}
+  #gparts i.t999{background:#A78BFA linear-gradient(#DDD3FF,#A78BFA)}
+  /* a part at its cap looks full: stripes and a white stop at its end; the one in use blinks */
+  #gparts i.max::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.4) 0 4px,transparent 4px 9px);border-right:3px solid #fff}
+  /* (P2e B1) the part in use at its cap blinks BRIGHTER - it keeps its gate colour on every background */
+  #gparts i.stuck{animation:gblink .5s steps(2,end) infinite}
+  @keyframes gblink{50%{filter:brightness(1.45) saturate(1.2)}}
+  #gauge.cap #gtxt{font-size:16px;letter-spacing:0}
+  /* the cap reads without words: a fixed notch at 60 % (one gate type fills at most that much) */
+  /* (short ticks at the top and bottom edges: the notch never runs through the gauge text) */
+  #gnotch{position:absolute;left:60%;top:0;bottom:0;width:4px;margin-left:-2px;pointer-events:none;display:none;
+    background:linear-gradient(#fff 0 4px,transparent 4px calc(100% - 4px),#fff calc(100% - 4px));filter:drop-shadow(0 0 1px #14234B)}
+  #gnotch.on{display:block}
+  #gauge.ready #gnotch,#gauge.fever #gnotch{display:none}
+  #gmax.hide{display:none !important}
+  /* a small MAX on the part at its cap; the gauge text moves to the other side so they never overlap */
+  #gmax{position:absolute;top:50%;left:0;transform:translateY(-50%);font-style:normal;font-size:16px;font-weight:900;line-height:1;color:#fff;
+    -webkit-text-stroke:3.5px #14234B;paint-order:stroke fill;display:none;pointer-events:none}
+  #gmax.on{display:block}
+  #gauge.tl #gtxt{justify-content:flex-start;padding-left:9px}
+  #gauge.tr #gtxt{justify-content:flex-end;padding-right:9px}
+  /* the plain "FEVER" sits in the 0-60 % zone one gate can fill, clear of the notch */
+  #gauge:not(.ready):not(.fever):not(.tl):not(.tr) #gtxt{padding-right:40%}
+  @keyframes pulse{50%{transform:translateX(-50%) scale(1.06)}}
+  .pop{position:absolute;left:0;top:0;font-weight:900;white-space:nowrap;will-change:transform,opacity;-webkit-text-stroke:6px #14234B;paint-order:stroke fill;
+    text-shadow:0 3px 0 rgba(20,35,75,.45)}
+  .pop.g1{color:#BFF0FF;font-size:22px} .pop.g0{color:#FFE58A;font-size:24px} .pop.g2{color:#F1EBFF;font-size:26px}
+  .pop.big{color:#F1EBFF;font-size:34px;-webkit-text-stroke-width:7px}
+  .pop.gold{color:#FFE066;font-size:30px;-webkit-text-stroke:7px #8A4B00;text-shadow:0 0 12px rgba(255,216,74,.9)}
+  .mouth,.seized{position:absolute;left:0;top:0;pointer-events:none;text-align:center;will-change:transform}
+  .mouth span{display:block;padding:5px 12px;border-radius:12px;background:#991B1B linear-gradient(#B91C1C,#7F1010);border:2.5px solid #14234B;color:#fff;font-size:18px;font-weight:900;white-space:nowrap;
+    animation:hornb .4s ease-in-out infinite alternate}
+  .mouth i{display:block;height:7px;margin:3px 6px 0;border-radius:4px;background:rgba(20,35,75,.6);overflow:hidden}
+  .mouth i b{display:block;height:100%;background:#FFD84A;transform-origin:left center}
+  @keyframes hornb{to{transform:scale(1.07)}}
+  .seized.stop span{background:#7F1010;border-color:#FFB4A8;color:#fff}
+  .seized span{display:block;padding:4px 12px;border-radius:12px;background:#3A0A0E;border:2.5px solid #FF6A5A;color:#FFD0C8;font-size:17px;font-weight:900;white-space:nowrap}
+  /* the one banner slot: under the HUD (and the FEVER chip), over the castle roofs - never over the gates or the red edge */
+  #bslot{position:absolute;left:0;right:0;top:70px;height:0;pointer-events:none;z-index:2}
+  .banner{position:absolute;left:0;right:0;top:0;text-align:center;pointer-events:none;font-weight:900;white-space:nowrap}
+  .banner span{display:inline-block;padding:8px 22px;border-radius:18px;font-size:26px;color:#fff;-webkit-text-stroke:6px #14234B;paint-order:stroke fill}
+  .banner.warn span{background:#991B1B linear-gradient(#B91C1C,#7F1010);border:3px solid #14234B;-webkit-text-stroke:0;font-size:22px}
+  .banner.info span{background:rgba(20,35,75,.88);border:3px solid #fff;-webkit-text-stroke:0;font-size:21px}
+  /* P2e A4: a lesson done - the small green "できた!" in the banner slot */
+  .banner.ok span{background:#16A34A;border:3px solid #14532D;-webkit-text-stroke:0;font-size:21px;padding:5px 16px}
+  .banner.gold span{background:#F59E0B linear-gradient(#FFD84A,#F59E0B);border:3px solid #8A4B00;color:#fff;-webkit-text-stroke:5px #8A4B00;font-size:26px}
+  .banner.fever span{font-size:40px;font-style:italic;color:#FFD84A;-webkit-text-stroke:8px #8A4B00;text-shadow:0 0 18px rgba(255,201,60,.9)}
+  .banner.win span{font-size:40px;color:#fff;-webkit-text-stroke:8px #14234B;text-shadow:0 0 16px rgba(143,193,255,.95)}
+  .banner.lose span{font-size:36px;color:#FFD0C8;-webkit-text-stroke:8px #5A0A0E}
+  /* FEVER ready chip under the blue counter (point 7: ready without looking down) */
+  #fchip{position:absolute;top:47px;right:58px;padding:1px 10px;border-radius:10px;background:#F5B400 linear-gradient(#FFE066,#F5B400);border:2.5px solid #8A4B00;color:#fff;
+    font-size:16px;font-weight:900;font-style:italic;-webkit-text-stroke:3.5px #8A4B00;paint-order:stroke fill;pointer-events:none;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
+  #fchip.on{opacity:1;transform:scale(1);animation:fcp .45s ease-in-out infinite alternate}
+  /* (P2f B2) the ready chip does not say FEVER a second time: a down arrow and OK! (the bar says "FEVER OK!") */
+  #fchip svg{width:13px;height:15px;margin-right:3px;vertical-align:-1px}
+  /* (P2f B1) the target of a drag line: a gold arrow bouncing over its snow */
+  #target{position:absolute;left:0;top:0;z-index:3;width:36px;height:44px;pointer-events:none;display:none}
+  #target.on{display:block}
+  #target svg{width:36px;height:44px;animation:tgtBob .7s ease-in-out infinite alternate}
+  @keyframes tgtBob{to{transform:translateY(10px)}}
+  /* (P2f B3) the result card ignores taps for its first 300 ms */
+  #rcard.settling button{pointer-events:none}
+  @keyframes fcp{to{transform:scale(1.12);filter:brightness(1.2)}}
+  /* the ghost finger (first stage-1 run only) */
+  #ghost{position:absolute;left:0;top:0;z-index:4;width:44px;height:44px;pointer-events:none;opacity:0;display:none;filter:drop-shadow(0 3px 2px rgba(20,35,75,.35))}
+  #ghost.on{display:block}
+  #ghost svg{width:44px;height:44px}
+  /* P2d: the flick ghost carries a down arrow; after a missed flick it shakes and the arrow pulses down */
+  #ghost svg.arr{position:absolute;left:10px;top:42px;width:24px;height:34px;display:none}
+  #ghost.fk svg.arr{display:block}
+  #ghost.miss svg.arr{animation:arrp .22s ease-in-out infinite alternate}
+  @keyframes arrp{to{transform:translateY(9px)}}
+  #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(255,250,225,.9)}
+  #redglow{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 70px 22px rgba(220,38,38,.8)}
+  #feverEdge{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 34px 12px rgba(255,201,60,.95),inset 0 0 6px 3px rgba(255,255,255,.9)}
+  #speed{position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:repeating-conic-gradient(from var(--ang) at var(--cx,50%) var(--cy,80%),rgba(255,255,255,.0) 0deg 5deg,rgba(255,255,255,.75) 5.6deg 6.4deg,rgba(255,255,255,0) 7deg 11deg);
+    -webkit-mask:radial-gradient(circle at var(--cx,50%) var(--cy,80%),transparent 0 42%,#000 75%);mask:radial-gradient(circle at var(--cx,50%) var(--cy,80%),transparent 0 42%,#000 75%)}
+  /* (P2d) it spins only while it is visible */
+  #speed.run{animation:spin .45s linear infinite}
+  @property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+  @keyframes spin{to{--ang:11deg}}
+  /* screens */
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;color:#14234B;z-index:5}
+  .screen.on{display:flex}
+  #scr-credits{background:#0b1a33;padding:max(10px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));gap:10px;justify-content:flex-start}
+  #credits-frame{flex:1;width:100%;border:0;background:#0b1a33}
+  .scrim{background:rgba(20,35,75,.42)}
+  .credit{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;font-size:16px;font-weight:700;color:#fff;
+    text-decoration:underline;text-underline-offset:3px;-webkit-text-stroke:3px #14234B;paint-order:stroke fill;pointer-events:auto}
+  .card{width:min(92%,360px);background:#fff;border:3px solid #14234B;border-radius:22px;box-shadow:0 5px 0 rgba(20,35,75,.35);padding:16px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .btn{pointer-events:auto;cursor:pointer;min-width:200px;min-height:52px;padding:10px 22px;border-radius:18px;border:3px solid #14234B;background:#FBBF24 linear-gradient(#FFE066,#FBBF24);color:#14234B;
+    font:inherit;font-size:22px;font-weight:900;box-shadow:0 4px 0 #14234B;display:flex;align-items:center;justify-content:center;gap:8px}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #14234B}
+  .btn.blue{background:#2563EB linear-gradient(#5B98FF,#2563EB);color:#fff;-webkit-text-stroke:0}
+  .btn.white{background:#fff}
+  .btn.small{min-width:0;min-height:46px;font-size:18px;padding:8px 16px}
+  .logo{font-size:56px;font-weight:900;color:#fff;-webkit-text-stroke:10px #14234B;paint-order:stroke fill;letter-spacing:.02em;line-height:1;text-align:center;font-style:italic;
+    text-shadow:0 6px 0 rgba(20,35,75,.35)}
+  .logo small{display:block;font-size:26px;-webkit-text-stroke:7px #14234B;color:#FFD84A;margin-top:8px;font-style:normal}
+  .sub{font-size:18px;font-weight:900;color:#fff;-webkit-text-stroke:5px #14234B;paint-order:stroke fill}
+  /* (P2e B6) the logo and its subtitle above the gate plates, the start button lower, toward the thumb */
+  #scr-title{justify-content:flex-start;padding-top:max(54px,9vh)}
+  #scr-title .logo{font-size:52px}
+  #scr-title #b-start{margin-top:auto;margin-bottom:max(64px,17vh)}
+  h2{font-size:26px;font-weight:900}
+  .stages{display:flex;flex-direction:column;gap:10px;width:min(92%,360px)}
+  .st{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;border:3px solid #14234B;background:#fff;box-shadow:0 4px 0 #14234B;font:inherit;color:#14234B;text-align:left}
+  .st .n{flex:none;width:44px;height:44px;border-radius:12px;background:#2563EB;color:#fff;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2.5px solid #14234B}
+  .st .t{flex:1;font-size:19px;font-weight:900;line-height:1.2;word-break:keep-all}
+  .st .t small{display:block;font-size:16px;font-weight:700;color:#4A5A86}
+  .st .s{flex:none;font-size:20px;letter-spacing:1px;color:#C9D2E6}
+  /* (P2f A4) narrow pages (320-340 px): the two counters must not run into each other */
+  @media (max-width: 345px){
+    #hud{gap:4px;padding:4px 5px 0}
+    .count{font-size:20px;gap:3px;padding:0 7px 0 3px}
+    .count .ico{width:22px;height:22px}
+    .hbtn{width:36px;height:36px}
+  }
+  /* (P2f A4) a phone held sideways: the picture cannot keep its sizes - ask to turn it */
+  #rotate{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#79B6E6;color:#fff;
+    font-size:26px;font-weight:900;-webkit-text-stroke:6px #14234B;paint-order:stroke fill;text-align:center;pointer-events:auto}
+  #rotate svg{width:64px;height:64px}
+  /* (P2g B1) only a touch screen held sideways (a desktop window or a split view that is short and wide is not a phone),
+     and it can be left: "このまま あそぶ" hides it for this visit */
+  @media (orientation: landscape) and (max-height: 519px) and (pointer: coarse){ #rotate{display:flex} }
+  #rotate.gone{display:none !important}
+  #rotate .btn{min-width:0;min-height:44px;margin-top:6px;padding:6px 18px;font-size:18px;-webkit-text-stroke:0}
+  /* (P2f A4 / P2g B2) pages under 520 px tall: the layout's bottom band is 76 px (layout.ts bottomBand), so the gauge, the
+     line pill and the hold hint sit lower and a little slimmer; every text stays >= 16 px. The class is set by the layout
+     from the SAME rounded height the solver uses (a media query could disagree at 519.x px). The hint sits 42 px up so its
+     tapping hand stays clear of the 34 px gauge. */
+  #app.short #gauge{bottom:8px;height:26px;border-radius:13px}
+  #app.short #gtxt{font-size:16px}
+  #app.short #tip{bottom:38px;font-size:16px;padding:4px 12px}
+  #app.short #hint{bottom:42px;font-size:21px}
+  /* short pages (375x549): six cards (practice + 5 stages) and the back button must fit; text stays >= 16 px */
+  @media (max-height: 620px){
+    #scr-select{gap:8px;padding:10px 16px}
+    #scr-select h2{font-size:22px !important}
+    .stages{gap:6px}
+    .st{padding:4px 12px;gap:10px;box-shadow:0 3px 0 #14234B}
+    .st .n{width:36px;height:36px;font-size:20px}
+    .st .t{font-size:17px;line-height:1.1}
+    .st .t small{font-size:16px}
+    #b-back{min-height:44px}
+  }
+  .st .s .on{color:#F5B400;-webkit-text-stroke:1px #8A4B00}
+  /* locked cards are dimmed by colour, not opacity: the scene's gate labels must not show through their text */
+  .st.lock{cursor:default;background:#E8ECF4;color:#5B6788;border-color:#7C88A6;box-shadow:0 3px 0 #7C88A6}
+  .st.lock .t small{color:#6B7695}
+  .st.lock .n{border-color:#7C88A6}
+  .st.practice .n{background:#F5B400;font-size:21px}
+  .btn.big{min-width:230px;font-size:24px}
+  .st.lock .n{background:#8A94AE}
+  .res-title{font-size:38px;font-weight:900;color:#fff;-webkit-text-stroke:8px #14234B;paint-order:stroke fill}
+  .res-title.lose{color:#FFD0C8;-webkit-text-stroke-color:#5A0A0E}
+  .stars{display:flex;flex-direction:column;gap:6px;width:100%}
+  .star{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:900;padding:6px 10px;border-radius:12px;background:#F1F5FD;opacity:.55}
+  .star.got{opacity:1;background:#FFF6D6}
+  /* P2e B2: the rows arrive one by one (250 ms + 280 ms each, with the star sound); a won star pops */
+  .star{animation:starIn .32s ease-out both;animation-delay:calc(250ms + var(--i,0) * 280ms)}
+  .star.got i{animation:starPop .45s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(250ms + var(--i,0) * 280ms)}
+  @keyframes starIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
+  @keyframes starPop{0%{transform:scale(0) rotate(-40deg)}100%{transform:scale(1) rotate(0)}}
+  .star i{font-style:normal;font-size:28px;color:#C9D2E6;line-height:1}
+  .star.got i{color:#F5B400;-webkit-text-stroke:1.5px #8A4B00}
+  .star small{display:block;font-size:16px;font-weight:700;color:#4A5A86}
+  .prog{width:100%;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+  .prog-l{font-size:17px;font-weight:900;color:#4A5A86;text-align:center}
+  .bar{position:relative;height:30px;border-radius:15px;border:3px solid #14234B;background:#F1F5FD;overflow:hidden}
+  .bar i{position:absolute;left:0;top:0;bottom:0;background:#2563EB linear-gradient(90deg,#4F8BFF,#2563EB)}
+  .bar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#fff;-webkit-text-stroke:4px #14234B;paint-order:stroke fill}
+  .ltip{width:100%;padding:8px 10px;border-radius:14px;background:#FFF6D6;border:2.5px solid #F5B400;font-size:19px;font-weight:900;color:#14234B;text-align:center;word-break:keep-all;line-height:1.3}
+  .margin{font-size:44px;font-weight:900;color:#DC2626;-webkit-text-stroke:2px #14234B;line-height:1.1;text-align:center}
+  .margin small{display:block;font-size:18px;color:#14234B;-webkit-text-stroke:0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .tapmsg{font-size:24px;font-weight:900;color:#fff;-webkit-text-stroke:6px #14234B;paint-order:stroke fill;animation:pulse2 1.1s ease-in-out infinite}
+  @keyframes pulse2{50%{transform:scale(1.06)}}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="stage">
     <canvas id="game"></canvas>
+    <div id="fx"><div id="speed"></div><div id="flash"></div><div id="redglow"></div><div id="feverEdge"></div></div>
     <div id="labels"></div>
-    <div id="hud"></div>
-    <div id="screens"></div>
-    <div id="boot">よみこみ中…</div>
+    <div id="bslot"></div>
+    <div id="fchip"><svg viewBox="0 0 16 18"><path d="M8 2v11M3 9l5 6 5-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>OK!</div>
+    <div id="target"><svg viewBox="0 0 36 44"><path d="M18 4v26M7 21l11 14 11-14" fill="none" stroke="#14234B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 4v26M7 21l11 14 11-14" fill="none" stroke="#FFD84A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div id="ghost"><svg class="arr" viewBox="0 0 24 34"><path d="M12 3v22M4 17l8 10 8-10" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 3v22M4 17l8 10 8-10" fill="none" stroke="#FF4FA3" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 48 48"><path d="M18 22V9a3 3 0 0 1 6 0v11l10.4 2.2a4 4 0 0 1 3.2 4.4l-1.2 10A4 4 0 0 1 32.4 40H22a4 4 0 0 1-3.2-1.6L12 29.2a2.8 2.8 0 0 1 4-4z" fill="#fff" stroke="#14234B" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
+    <div id="gauge"><div id="gfill"></div><div id="gparts"><i></i><i></i><i></i></div><b id="gnotch"></b><em id="gmax">MAX</em><div id="gtxt">FEVER</div></div>
+    <div id="hud">
+      <button class="hbtn" id="pause" data-ui aria-label="pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#14234B"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#14234B"/></svg></button>
+      <div class="count red" aria-label="red count"><span class="ico"><i><b></b><b></b></i></span><b id="rc">0</b></div>
+      <div class="count blue" aria-label="blue count"><b id="bc">0</b><span class="ico"><i><b></b><b></b></i></span></div>
+      <button class="hbtn" id="snd" data-ui aria-label="sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#14234B"/><path id="sndw" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#14234B" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
+    </div>
+    <div id="tip"></div>
+    <div id="tipok"></div>
+    <div id="hint"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10l5.2 1.1a2 2 0 0 1 1.6 2.2l-.6 5A2 2 0 0 1 16.2 20H11a2 2 0 0 1-1.6-.8L6 14.6a1.4 1.4 0 0 1 2-2z" fill="#fff"/></svg><span>タッチで スタート</span></div>
+
+    <div class="screen scrim" id="scr-title" data-ui>
+      <div class="logo">GATE RUSH<small>ゲートラッシュ</small></div>
+      <div class="sub">ゲートで ふやして しろを おとせ!</div>
+      <button class="btn" id="b-start" data-ui>スタート</button>
+      <a class="credit" id="b-credits" href="credits.html" data-ui>クレジット</a>
+    </div>
+    <!-- (P2e, code review) the credits open INSIDE the game: credits.html's own back link leads to the v2 game, and an
+         installed app has no browser back -->
+    <div class="screen" id="scr-credits" data-ui><iframe id="credits-frame" title="クレジット"></iframe><button class="btn white small" id="b-credits-back" data-ui>もどる</button></div>
+    <div class="screen scrim" id="scr-select" data-ui>
+      <h2 class="sub" style="font-size:28px">ステージを えらぶ</h2>
+      <div class="stages" id="stages"></div>
+      <button class="btn white small" id="b-back" data-ui>もどる</button>
+    </div>
+    <div class="screen scrim" id="scr-pause" data-ui>
+      <div class="card">
+        <h2>ポーズ</h2>
+        <button class="btn" id="b-resume" data-ui>つづける</button>
+        <button class="btn white" id="b-pretry" data-ui>やりなおす</button>
+        <button class="btn white" id="b-psel" data-ui>ステージ</button>
+      </div>
+    </div>
+    <div id="rotate" data-ui><svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="44" rx="5" fill="#fff" stroke="#14234B" stroke-width="4"/><path d="M50 40a18 18 0 0 1-16 16" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round"/><path d="M31 52l4 4-4 4" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div>たてに もって あそんでね</div><button class="btn" id="b-rotate-go" type="button">このまま あそぶ</button></div>
+    <div class="screen scrim" id="scr-hidden" data-ui>
+      <div class="tapmsg">タップで つづける</div>
+    </div>
+    <div class="screen scrim" id="scr-result" data-ui>
+      <div class="card" id="rcard"></div>
+    </div>
   </div>
 </div>
-<noscript>このゲームには JavaScript が必要です。</noscript>
-<script>
-  // Fallback for browsers that cannot run the game bundle at all (very old iOS): if boot never replaced the
-  // loading text, say so in Japanese and offer a reload instead of 「よみこみ中…」 forever.
-  setTimeout(function () {
-    var b = document.getElementById('boot');
-    if (!b || b.getAttribute('data-state')) return;
-    b.innerHTML = '<div style="text-align:center;padding:24px">うまく よみこめなかったみたい…<br><button onclick="location.reload()" style="margin-top:16px;min-height:52px;padding:0 24px;font:inherit;border-radius:16px;border:3px solid #14234B;background:#fff">もういちど よみこむ</button></div>';
-  }, 25000);
-</script>
-<script type="module" src="./src/main.ts"></script>
+<script type="module" src="./src/game3/main.ts"></script>
 </body>
 </html>

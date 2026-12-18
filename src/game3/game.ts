@@ -201,7 +201,16 @@ export class Game {
   private screen(id: string | null): void {
     if (id !== 'result') { for (const t of this.cardTimers) clearTimeout(t); this.cardTimers = []; }
     for (const s of ['title', 'select', 'pause', 'hidden', 'result', 'credits']) $('scr-' + s).classList.toggle('on', id === s);
+    this.scr = id;
+    // (R1) a new build may take this page over now (title, select) or soon after (a result card); never in a stage
+    if (this.safeForUpdate()) this.onSafeScreen?.(id === 'result' ? 3500 : 0);
   }
+  /** R1: the screen on show (null: the stage) */
+  private scr: string | null = null;
+  /** R1: the page may reload into a new build only on the title, the stage select or a result card - never in a stage */
+  safeForUpdate(): boolean { return this.scr === 'title' || this.scr === 'select' || this.scr === 'result'; }
+  /** R1: set by main.ts (the worker's update protocol, src/pwa/register.ts) */
+  onSafeScreen: ((afterMs: number) => void) | null = null;
   private hudOn(on: boolean): void { $('hud').classList.toggle('off', !on); $('gauge').classList.toggle('off', !on); }
   showTitle(): void {
     this.endRunTelemetry('quit');

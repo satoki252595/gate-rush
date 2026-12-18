@@ -46,11 +46,11 @@ function findProbe(c: HTMLCanvasElement): Pt | null {
 const isLost = (e: Painted): boolean => !e.probe || alphaAt(e.c, e.probe[0], e.probe[1]) === 0;
 
 /** debug (the heal test): canvases registered while this is on are BORN BLANK - their first paint draws nothing, as
- *  when the GPU process dies while the world is built. Also read from `window.__blankBirth` (set before the page
- *  loads, so the canvases built at boot are blank too). */
+ *  when the GPU process dies while the world is built. With ?dbg=1, main.ts also turns it on from `window.__blankBirth`
+ *  (set before the page loads, so the canvases built at boot are blank too). */
 let blankBirth = false;
 export function setBlankBirth(on: boolean): void { blankBirth = on; }
-const bornBlank = (): boolean => blankBirth || !!(globalThis as { __blankBirth?: boolean }).__blankBirth;
+const bornBlank = (): boolean => blankBirth;
 function clear(c: HTMLCanvasElement): void {
   const x = ctx(c);
   if (x) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); }

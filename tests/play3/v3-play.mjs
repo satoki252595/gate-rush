@@ -7,14 +7,14 @@
 //     "next" -> stage 2 waits for a touch. Both on the stage's real numbers (WIN_PARAMS env: a debug override)
 //   - margins (cart, ring, boards inside the page at both cannon extremes and peak shake), every visible text >= 16 px,
 //     console errors, frame stats of the finale
-// node tests/play3/v3-play.mjs <browser> <sizes> <outdir>   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-play.mjs <browser> <sizes> <outdir>   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 
 const br = process.argv[2] || 'chromium';
 const sizes = (process.argv[3] || '375x549,402x714,440x796').split(',');
 const outDir = process.argv[4] || '.scratch/v3play';
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 // stage overrides for the win path (debug only); empty = the stage's real numbers (the default since the P1c retune)
 const WIN = JSON.parse(process.env.WIN_PARAMS || '{}');
 const winParams = Object.keys(WIN).length ? WIN : undefined;

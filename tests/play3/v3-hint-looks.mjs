@@ -7,7 +7,7 @@ import fs from 'node:fs';
 const out = process.argv[2] || '.scratch/hint';
 const br = process.argv[3] || 'chromium';
 const [W, H] = (process.argv[4] || '375x549').split('x').map(Number);
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 fs.mkdirSync(out, { recursive: true });
 const b = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).newPage();

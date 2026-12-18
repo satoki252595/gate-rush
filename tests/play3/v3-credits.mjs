@@ -1,14 +1,15 @@
 // P2f A3: the in-game credits cannot trap or go blank. Per engine at 375x549: open from the title; every text in the
 // frame >= 16 px; every link opens OUTSIDE the frame (a new page) and the frame stays on the credits; the v2 back link
-// is hidden; もどる returns to the title without leaving v3.html; a second open loads a fresh credits page.
+// is hidden; もどる returns to the title without leaving the game page; a second open loads a fresh credits page.
 // node tests/play3/v3-credits.mjs [browsers]   (URL env)
 import { chromium, webkit } from 'playwright';
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 for (const br of (process.argv[2] || 'chromium,webkit').split(',')) {
   const b = await (br === 'webkit' ? webkit : chromium).launch();
   const ctx = await b.newContext({ viewport: { width: 375, height: 549 } });
   const p = await ctx.newPage();
   await p.goto(url); await p.waitForFunction(() => window.__dbg && window.__dbg.ready);
+  const startPath = await p.evaluate(() => location.pathname);
   await p.click('#b-credits'); await p.waitForTimeout(1200);
   const frame = () => p.frames().find((f) => f !== p.mainFrame());
   const info = await frame().evaluate(() => {
@@ -24,7 +25,7 @@ for (const br of (process.argv[2] || 'chromium,webkit').split(',')) {
   const firstSrc = frame().url();
   await p.click('#b-credits'); await p.waitForTimeout(1000);
   const fresh = frame().url() !== firstSrc;
-  const ok = info.minFont >= 16 && info.outside && info.backHidden && !!popup && frameStays && back.title && /v3\.html$/.test(back.path) && fresh;
+  const ok = info.minFont >= 16 && info.outside && info.backHidden && !!popup && frameStays && back.title && back.path === startPath && fresh;
   console.log(JSON.stringify({ br, ok, ...info, popup: !!popup, frameStays, back, fresh }));
   await b.close();
 }

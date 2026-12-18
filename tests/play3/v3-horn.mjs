@@ -4,13 +4,13 @@
 //     corridor; the mouth tag says "てきが くる!" at the run's first horn and "てきが でたら うとう" at the later ones
 //   - when the first squad stands: "てきを うちかえそう" in the pill and the ghost (unless the cart is already there)
 //   - the loss tip "てきが でたら うとう!" for a run lost after long waits at announced gates (the debug horn-goer plays one)
-// node tests/play3/v3-horn.mjs <outdir> [browser]   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-horn.mjs <outdir> [browser]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 
 const out = process.argv[2] || '.scratch/horn';
 const br = process.argv[3] || 'chromium';
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 fs.mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });

@@ -14,7 +14,7 @@ let guard: Guard = () => true;
 let pending = false;
 let reloading = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
-const info = { pending: false, messages: 0, controllerChanges: 0, lastSafe: null as boolean | null, reloadAt: null as number | null };
+const info = { pending: false, messages: 0, controllerChanges: 0, sameBuild: 0, lastSafe: null as boolean | null, reloadAt: null as number | null };
 
 function isSafe(): boolean {
   try { return !!guard(); } catch { return true; }
@@ -25,6 +25,22 @@ function reloadNow(): void {
   reloading = true;
   info.reloadAt = Math.round(performance.now());
   try { location.reload(); } catch { reloading = false; }
+}
+
+/** R1: this page's own build id (<meta name="gr-build">, stamped by the build); '' in dev */
+function ownBuild(): string {
+  try { return document.querySelector('meta[name="gr-build"]')?.getAttribute('content') || ''; } catch { return ''; }
+}
+/** R1: the build of the worker now controlling the page (it answers gr-sw-build); null when it does not answer */
+function controllerBuild(sw: ServiceWorkerContainer, ms = 1500): Promise<string | null> {
+  return new Promise((resolve) => {
+    const c = sw.controller;
+    if (!c) { resolve(null); return; }
+    const ch = new MessageChannel();
+    const t = setTimeout(() => resolve(null), ms);
+    ch.port1.onmessage = (e) => { clearTimeout(t); const d = e.data as { build?: string } | null; resolve(d && typeof d.build === 'string' ? d.build : null); };
+    try { c.postMessage({ type: 'gr-sw-build' }, [ch.port2]); } catch { clearTimeout(t); resolve(null); }
+  });
 }
 
 /** A newer build is active: reload now if safe, otherwise remember it for notifySafeScreen(). Returns "safe now". */
@@ -55,10 +71,11 @@ export function swUpdateState(): typeof info & { safeNow: boolean } {
   return { ...info, safeNow: isSafe() };
 }
 
-/** Registers the service worker. Safe to call unconditionally; never throws. */
-export function registerSW(): void {
+/** Registers the service worker. Safe to call unconditionally; never throws. `debug` (R1: the v3 page passes its
+ *  ?dbg=1 flag) exposes window.__grSw for QA drivers. */
+export function registerSW(opts: { debug?: boolean } = {}): void {
   try {
-    (window as unknown as { __grSw?: () => unknown }).__grSw = swUpdateState;
+    if (opts.debug !== false) (window as unknown as { __grSw?: () => unknown }).__grSw = swUpdateState;
     if (!('serviceWorker' in navigator)) return;
     if (!location.protocol.startsWith('http')) return;
     if (import.meta.env?.DEV) return;
@@ -67,15 +84,22 @@ export function registerSW(): void {
     // the very first install also fires controllerchange, but that page is already the current build
     const hadController = !!sw.controller;
     sw.addEventListener('message', (e: MessageEvent) => {
-      const d = e.data as { type?: string } | null;
+      const d = e.data as { type?: string; build?: string } | null;
       if (!d || d.type !== 'gr-sw-activated') return;
       info.messages++;
+      // (R1) a page that IS the build that just activated has nothing to update (the first open after a deploy: the
+      // old worker served the new page from the network, then the new worker took over)
+      if (d.build && ownBuild() && d.build === ownBuild()) { info.sameBuild++; try { e.ports?.[0]?.postMessage({ type: 'gr-sw-ack', safe: true, same: true }); } catch { /* ignore */ } return; }
       const safe = updateArrived();
       try { e.ports?.[0]?.postMessage({ type: 'gr-sw-ack', safe }); } catch { /* ignore */ }
     });
     sw.addEventListener('controllerchange', () => {
       info.controllerChanges++;
-      if (hadController) updateArrived();
+      if (!hadController) return;
+      // (R1) ask the new controller its build: the page that already is that build does not reload
+      const own = ownBuild();
+      if (!own) { updateArrived(); return; }
+      void controllerBuild(sw).then((b) => { if (b !== own) updateArrived(); else info.sameBuild++; });
     });
     try { sw.startMessages(); } catch { /* old Safari: the queue starts on its own */ }
     // tell the worker this is a v2 page: it never navigates such a page itself (it reloads itself on a safe screen),

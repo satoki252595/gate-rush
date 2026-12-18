@@ -23,7 +23,7 @@ const br = process.argv[3] || 'chromium';
 const sizes = (process.argv[4] || '402x714').split(',');
 const RUNS = +(process.argv[5] || 1);
 const P = process.argv[6] || 'follower';
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 const SHOTS = process.env.SHOTS === '1';
 fs.mkdirSync(out, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });

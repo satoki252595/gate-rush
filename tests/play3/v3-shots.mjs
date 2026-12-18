@@ -1,14 +1,14 @@
 // Gate Rush v3 P2: full-size screenshots of the beats (title, S1 start, a dig, a sortie, a glow, FEVER, the flood, win
 // card, lose card; S2 and S3 once) at the three phone sizes. Uses window.__dbg.ff (the human plan, fast) to reach
 // each beat; a beat that is reached by waiting for a sim condition says so in the log.
-// node tests/play3/v3-shots.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-shots.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 
 const out = process.argv[2] || '.scratch/v3shots';
 const br = process.argv[3] || 'chromium';
 const sizes = (process.argv[4] || '375x549,402x714,440x796').split(',');
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 // while the sim's P1c starting numbers are unwinnable (see REPORT), the win beats use a debug-only override
 // debug stage override for the win beats; empty = the real numbers (the default since the P1c retune)
 const WIN0 = JSON.parse(process.env.WIN_PARAMS || '{}');

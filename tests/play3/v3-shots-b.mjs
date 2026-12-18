@@ -5,14 +5,14 @@
 //      all three gates paying: no two text boxes overlap (pairwise rect test) at every sampled frame
 //   C. the loss card with each of the four tips
 //   D. FEVER ready (gold ring + chip), the lane light, a halted gate, the ghost finger, stage 2 swing + glow
-// node tests/play3/v3-shots-b.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-shots-b.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 
 const out = process.argv[2] || '.scratch/shots-b';
 const br = process.argv[3] || 'chromium';
 const sizes = (process.argv[4] || '375x549,402x714,440x796').split(',');
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 fs.mkdirSync(out, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

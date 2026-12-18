@@ -21,8 +21,9 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      # unit tests + the bot CI balance gate (exits 1 on any red row) must pass before anything is deployed
-      - run: npm test
+      # the unit tests (the v3 game, its simulation and the shared code) must pass before anything is deployed. R1: the
+      # v2 balance CI (npm run test:bots / test:tension) no longer gates a deploy - v2 is not shipped any more.
+      - run: npm run test:unit
       - run: npm run build
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

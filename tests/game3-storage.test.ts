@@ -1,6 +1,6 @@
 // v3 saves: a NEW key (the live v2 save `grs3` is never touched), tolerant parsing, unlocks, best stars / times.
 import { describe, it, expect } from 'vitest';
-import { SAVE_KEY_V3, TELEMETRY_KEY_V3, defaultSave3, parseSave3, unlocked, recordResult } from '../src/game3/storage3';
+import { SAVE_KEY_V3, TELEMETRY_KEY_V3, SAVE_KEY_V2, defaultSave3, parseSave3, unlocked, recordResult, loadSave3, v2Mute } from '../src/game3/storage3';
 import { SAVE_KEY } from '../src/game/storage';
 
 describe('v3 saves', () => {
@@ -49,5 +49,52 @@ describe('v3 saves', () => {
     d = recordResult(d, 2, false, 0, 40);
     expect(d.stars[1]).toBe(0);
     expect(d.bestTime[1]).toBeNull();
+  });
+});
+
+describe('R1: the release and the saves that exist', () => {
+  /** a fake localStorage in node, recording every write */
+  function fakeWindow(init: Record<string, string>) {
+    const data: Record<string, string> = { ...init };
+    const writes: string[] = [];
+    const ls = { getItem: (k: string) => (k in data ? data[k] : null), setItem: (k: string, v: string) => { writes.push(k); data[k] = v; }, removeItem: (k: string) => { writes.push('-' + k); delete data[k]; } };
+    (globalThis as unknown as { window: unknown }).window = { localStorage: ls };
+    return { data, writes };
+  }
+  it('the live save key is the v2 one and is never the v3 one', () => {
+    expect(SAVE_KEY_V2).toBe(SAVE_KEY);
+    expect(SAVE_KEY_V2).not.toBe(SAVE_KEY_V3);
+  });
+  it('first run: only the mute setting comes over from the live save; the live save is read, never written', () => {
+    const live = JSON.stringify({ v: 3, stars: [3, 3, 2, 1, 0], mute: true });
+    const w = fakeWindow({ [SAVE_KEY_V2]: live });
+    const d = loadSave3();
+    expect(d.mute).toBe(true);
+    expect(d.stars).toEqual([0, 0, 0, 0, 0]); // the old stars are not carried over
+    expect(w.data[SAVE_KEY_V2]).toBe(live);
+    expect(w.writes.filter((k) => k.includes(SAVE_KEY_V2))).toEqual([]);
+    delete (globalThis as { window?: unknown }).window;
+  });
+  it('a v3 save wins over the live mute; a broken live save is ignored', () => {
+    fakeWindow({ [SAVE_KEY_V2]: JSON.stringify({ mute: true }), [SAVE_KEY_V3]: JSON.stringify({ v: 1, mute: false, stars: [1] }) });
+    expect(loadSave3().mute).toBe(false);
+    expect(v2Mute('{broken')).toBe(false);
+    expect(v2Mute(null)).toBe(false);
+    expect(v2Mute(JSON.stringify({ mute: 'yes' }))).toBe(false);
+    delete (globalThis as { window?: unknown }).window;
+  });
+  it('saves written by the P2 test builds load as they are (same schema v1; the new counter starts at 0)', () => {
+    const p2c = { v: 1, stars: [0, 0, 0, 0, 0], bestTime: [null, null, null, null, null], mute: false, seen: { aim: true, hornLine: true }, practice: 2 };
+    const p2g = { ...p2c, stars: [3, 2, 1, 0, 0], bestTime: [55.2, 61, 70.4, null, null], seen: { ...p2c.seen, glow: true, swTip1: true, ghostRun: true } };
+    for (const o of [p2c, p2g]) {
+      const d = parseSave3(JSON.stringify(o));
+      expect(d.stars).toEqual(o.stars);
+      expect(d.bestTime).toEqual(o.bestTime);
+      expect(d.practice).toBe(2);
+      expect(d.seen).toEqual(o.seen);
+      expect(d.answered).toBe(0);
+    }
+    expect(parseSave3(JSON.stringify({ ...p2g, answered: 7.6 })).answered).toBe(7);
+    expect(parseSave3(JSON.stringify({ ...p2g, answered: -1 })).answered).toBe(0);
   });
 });

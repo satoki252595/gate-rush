@@ -10,7 +10,7 @@
 // Three phases: a still thumb (the dig line and its ghost at rest), a STEERING thumb (to the left snow: the dig line
 // stays up while the cart digs with no hand - "hand off, arrow still due" - then it stays on x99 until its share caps:
 // the stall line, then over to the gate the stall line names), and the newcomer bot.
-// node tests/play3/v3-strip.mjs <outdir> [browser] [sizes] [seconds]   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-strip.mjs <outdir> [browser] [sizes] [seconds]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 
@@ -18,7 +18,7 @@ const out = process.argv[2] || '.scratch/strip';
 const br = process.argv[3] || 'chromium';
 const sizes = (process.argv[4] || '375x549').split(',');
 const SECS = +(process.argv[5] || 40);
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 fs.mkdirSync(out, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

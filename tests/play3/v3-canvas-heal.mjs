@@ -9,14 +9,14 @@
 // the GPU process dies while the world is built): every canvas must still carry its probe, count as lost, and the world
 // behind the title must be repaired within 2 s with no touch; then a stage is built born blank (a new look rebuilds the
 // floor, sky and castle): repaired within 2 s with no touch. Then the page reloads normally for the rest.
-// node tests/play3/v3-canvas-heal.mjs <outdir> [browsers]   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-canvas-heal.mjs <outdir> [browsers]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
 const out = process.argv[2] || '.scratch/heal';
 const brs = (process.argv[3] || 'chromium,webkit').split(',');
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 fs.mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const W = 375, H = 549, DPR = 2;

@@ -1,7 +1,7 @@
 // Gate Rush v3 P2c screenshots: the practice stage with each lesson (fresh save, first start goes straight into it),
 // its result card, the select after it; stage 1 at 10 / 30 / 60 s of a winning run on the P1d numbers (with the drawn
 // edge, danger and the sim front), and the stage 1 loss card of a newcomer.
-// node tests/play3/v3-shots-c.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-shots-c.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 // PRACTICE_PARAMS env (JSON): a debug stand-in for stage 0, used only while the sim has no STAGES[0]
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 const out = process.argv[2] || '.scratch/shots-c';
 const br = process.argv[3] || 'chromium';
 const sizes = (process.argv[4] || '375x549,402x714,440x796').split(',');
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 const STAND_IN = process.env.PRACTICE_PARAMS ? JSON.parse(process.env.PRACTICE_PARAMS) : null;
 fs.mkdirSync(out, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });

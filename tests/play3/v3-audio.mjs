@@ -1,10 +1,10 @@
 // Gate Rush v3 P2: the sound path in a real browser (Chromium, autoplay allowed only after the first click as on a
 // phone): title tap unlocks and starts the music, play fires cues, FEVER / danger cross to the second track, pause
 // lowers, a loss plays its cadence. Reads __dbg.audio() (the live engine's debug()). Cannot judge loudness by ear.
-// node tests/play3/v3-audio.mjs   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-audio.mjs   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium } from 'playwright';
 
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 const WIN0 = JSON.parse(process.env.WIN_PARAMS || '{}');
 const WIN = Object.keys(WIN0).length ? WIN0 : undefined;
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });

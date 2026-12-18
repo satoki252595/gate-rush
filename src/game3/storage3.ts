@@ -18,10 +18,12 @@ export interface Save3 {
   /** P2c: best stars on the practice stage (id 0, out of 2: clear + gates, no gold-rush star); 0 = never cleared (the
    *  title then goes straight into it) */
   practice: number;
+  /** R1: squads the player has answered with the stream (in any stage, capped): the squad pointer stays until three */
+  answered: number;
 }
 
 export function defaultSave3(): Save3 {
-  return { v: 1, stars: new Array(STAGES).fill(0), bestTime: new Array(STAGES).fill(null), mute: false, seen: {}, practice: 0 };
+  return { v: 1, stars: new Array(STAGES).fill(0), bestTime: new Array(STAGES).fill(null), mute: false, seen: {}, practice: 0, answered: 0 };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -36,6 +38,7 @@ export function parseSave3(raw: string | null): Save3 {
     if (Array.isArray(o.bestTime)) for (let i = 0; i < STAGES; i++) { const t = o.bestTime[i]; d.bestTime[i] = typeof t === 'number' && t > 0 && t < 1e4 ? t : null; }
     d.mute = o.mute === true;
     d.practice = typeof o.practice === 'number' && o.practice >= 0 && o.practice <= 3 ? Math.floor(o.practice) : 0;
+    d.answered = typeof o.answered === 'number' && o.answered >= 0 ? Math.min(99, Math.floor(o.answered)) : 0;
     if (isObj(o.seen)) for (const [k, v] of Object.entries(o.seen)) if (v === true && k.length < 40) d.seen[k] = true;
   } catch { /* corrupt save: defaults */ }
   return d;
@@ -53,8 +56,25 @@ function store(): Pick<Storage, 'getItem' | 'setItem'> {
   }
 }
 
+/** the live v2 game's save (src/game/storage.ts). R1: never written or deleted by v3; read once, for the mute setting. */
+export const SAVE_KEY_V2 = 'grs3';
+
+/** R1: the mute setting of the live v2 save, carried over on the very first v3 run (no v3 save yet); false otherwise */
+export function v2Mute(raw: string | null): boolean {
+  if (!raw) return false;
+  try { const o = JSON.parse(raw) as unknown; return isObj(o) && o.mute === true; } catch { return false; }
+}
+
 export function loadSave3(): Save3 {
-  try { return parseSave3(store().getItem(SAVE_KEY_V3)); } catch { return defaultSave3(); }
+  try {
+    const st = store();
+    const raw = st.getItem(SAVE_KEY_V3);
+    if (raw) return parseSave3(raw);
+    // first run of the new game: only the player's mute choice comes over from the live game (its stars do not)
+    const d = defaultSave3();
+    d.mute = v2Mute(st.getItem(SAVE_KEY_V2));
+    return d;
+  } catch { return defaultSave3(); }
 }
 export function writeSave3(d: Save3): void {
   try { store().setItem(SAVE_KEY_V3, JSON.stringify(d)); } catch { /* quota / private mode: keep playing */ }

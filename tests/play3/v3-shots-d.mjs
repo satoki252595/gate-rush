@@ -3,14 +3,14 @@
 // the big snow, the flick with its arrow), the "できた!" chips, the cues (thumb up, a nudge, the answer to a missed
 // flick), the stage-1 loss cards with the fifth tip and the stall tip, the title with its credits link.
 // Real pointer input where the player acts (drags, flicks, lifting the thumb); the debug fast-forward between beats.
-// node tests/play3/v3-shots-d.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/v3.html)
+// node tests/play3/v3-shots-d.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
 
 const out = process.argv[2] || '.scratch/shots-d';
 const br = process.argv[3] || 'chromium';
 const sizes = (process.argv[4] || '375x549,402x714,440x796').split(',');
-const url = process.env.URL || 'http://127.0.0.1:5191/v3.html';
+const url = process.env.URL || 'http://127.0.0.1:5191/?dbg=1';
 fs.mkdirSync(out, { recursive: true });
 const browser = await (br === 'webkit' ? webkit : chromium).launch(br === 'webkit' ? {} : { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
