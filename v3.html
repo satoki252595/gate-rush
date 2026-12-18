@@ -53,12 +53,15 @@
   #gauge.off{opacity:0}
   @keyframes gp{to{filter:brightness(1.25)}}
   /* (P2e B6) the hold hint is a cue, not a button: outlined text with no box, in the line's slot below the crew */
-  #hint{position:absolute;left:50%;bottom:50px;transform:translateX(-50%);padding:2px 6px;color:#fff;-webkit-text-stroke:5px #14234B;paint-order:stroke fill;
-    font-size:22px;font-weight:900;white-space:nowrap;pointer-events:none;animation:hintBreath 1.6s ease-in-out infinite;display:none;align-items:center;gap:6px}
-  @keyframes hintBreath{50%{opacity:.55}}
-  #hint svg{filter:drop-shadow(0 0 1.5px #14234B) drop-shadow(0 0 1.5px #14234B)}
+  #hint{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:2px 6px;color:#fff;-webkit-text-stroke:5px #14234B;paint-order:stroke fill;
+    font-size:24px;font-weight:900;white-space:nowrap;pointer-events:none;animation:hintBreath 1.6s ease-in-out infinite;display:none;align-items:center;gap:6px;opacity:1}
+  /* (P2f A1) it never fades: it breathes by scale and its hand taps - always the easiest thing on the screen to read */
+  @keyframes hintBreath{50%{transform:translateX(-50%) scale(1.07)}}
+  @keyframes hintTap{0%,40%,100%{transform:translateY(0) scale(1)}55%{transform:translateY(4px) scale(.88)}70%{transform:translateY(0) scale(1)}}
+  #hint svg{animation:hintTap 1.6s ease-in-out infinite}
+  #hint svg{filter:drop-shadow(0 0 1.5px #14234B) drop-shadow(0 0 1.5px #14234B) drop-shadow(0 0 1px #14234B)}
   #hint.on{display:flex}
-  #hint svg{width:24px;height:24px}
+  #hint svg{width:28px;height:28px}
   /* first-time tips live in the bottom band, above the FEVER gauge (never over the castle, never under a banner) */
   #tip{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.94);color:#14234B;border:2.5px solid #14234B;
     font-size:17px;font-weight:900;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s}
