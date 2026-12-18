@@ -173,9 +173,10 @@ for (const size of sizes) {
   rec.practice = await page.evaluate(() => { const s = window.__dbg.state().sim; return { t: s.t, bigOpen: s.corridors[2].plug === 0, pops: window.__dbg.game.ses.s.st.pops, missed: window.__dbg.game.tele.missedFlicks }; });
   await page.mouse.up();
 
-  // ---- stage 1 losses: the fifth tip (a newcomer who did the four things) and the stall tip
-  for (const [name, mode, seed] of [['L1-loss-fifth-tip', 'newcomer', 1206], ['L2-loss-stall-tip', 'left', 1206]]) {
-    await page.evaluate(([sd]) => window.__dbg.startStage(1, sd, false), [seed]);
+  // ---- losses: the fifth tip (a newcomer who did the four things; stage 3 - since P2g it wins stage 1 two runs in three)
+  // and the stall tip (stage 1, a left-only hold)
+  for (const [name, mode, seed, st] of [['L1-loss-fifth-tip', 'newcomer', 1206, 3], ['L2-loss-stall-tip', 'left', 1206, 1]]) {
+    await page.evaluate(([sd, s3]) => window.__dbg.startStage(s3, sd, false), [seed, st]);
     await page.evaluate((m) => window.__dbg.ff(150, m), mode);
     await page.waitForFunction(() => window.__dbg.state().screen === 'result', null, { timeout: 9000 }).catch(() => {});
     await sleep(1300);

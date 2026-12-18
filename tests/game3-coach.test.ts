@@ -48,8 +48,9 @@ describe('loss tip: one, from what the player did not do, in the brief order', (
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxCapS: 20 })).toBe('wait');
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxReadyIdleS: 6 })).toBe('fever');
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, dug: 0 })).toBe('dig');
-    expect(lossTipKey({ ...good, hornWaitS: 4.9, horns: 1 })).toBe('chase'); // short in all
-    expect(lossTipKey({ ...good, hornWaitS: 6, horns: 5 })).toBe('chase'); // 1.2 s a horn: passing through
+    expect(lossTipKey({ ...good, hornWaitS: 3.9, horns: 3 })).toBe('chase'); // short in all
+    expect(lossTipKey({ ...good, hornWaitS: 6, horns: 1 })).toBe('chase'); // one horn only
+    expect(lossTipKey({ ...good, hornWaitS: 0, horns: 0, maxCapS: 20 })).toBe('stall'); // never moved: a stall
     expect(tipText('wait', 4)).toBe('てきが でたら うとう!');
   });
 });

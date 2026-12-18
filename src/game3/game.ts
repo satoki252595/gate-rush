@@ -37,8 +37,9 @@ const LAST_STAGE = 3;
 interface Tele {
   wallTicks: number; fullTicks: number; switches: number; lastCorr: number;
   horns: { c: number; t: number; answerS: number | null }[];
-  /** P2g A1: seconds the cannon waited in an announced corridor before the squad stood */
+  /** P2g A1: seconds the cannon waited in an announced corridor it moved to after the horn, and how many horns it did */
   hornWaitS: number;
+  hornMoves: number;
   pops: { t: number; aim: number; blasted: number }[];
   /** P2b: flick-shaped strokes the game did not accept (FEVER not ready / already used) */
   rejectedFlicks: number;
@@ -146,6 +147,9 @@ export class Game {
   private hornLineRun = false;
   /** P2g A1: horns heard this run (the first says "てきが くる!", the later ones "てきが でたら うとう") */
   private hornsRun = 0;
+  /** P2g A1: the cannon's corridor when the current horn sounded (-2: no horn up), and whether it moved to the named gate */
+  private annFromC = -2;
+  private annMoved = false;
   private sentBack = false;
   /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
   private ffing = false;
@@ -190,7 +194,7 @@ export class Game {
   }
 
   private freshTele(): Tele {
-    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, missedFlicks: 0, maxCapS: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0, hornWaitS: 0 };
+    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, missedFlicks: 0, maxCapS: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0, hornWaitS: 0, hornMoves: 0 };
   }
 
   // ------------------------------------------------------------------ screens
@@ -403,7 +407,7 @@ export class Game {
     // the player without the dig line)
     const freshLessons = stageId === 0 && this.save.practice <= 0;
     if (!freshLessons) for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
-    this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.scene.mouthText = 'てきが くる!';
+    this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.annFromC = -2; this.annMoved = false; this.scene.mouthText = 'てきが くる!';
     this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
     this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
     this.lineSince = 0; this.upSince = -1; this.chipUntil = -1; $('tipok').classList.remove('on');
@@ -481,8 +485,15 @@ export class Game {
     for (let k = 0; k < 3; k++) this.scene.glowHide[k] = open.length === 1 && open[0] === k; // (P2f: on every stage)
     this.capWatch(s, v);
     if (this.capSince >= 0) this.tele.maxCapS = Math.max(this.tele.maxCapS, s.t - this.capSince);
-    // (P2g A1) the time the cannon waits in an announced corridor before its squad stands (the loss tip 'wait')
-    if (s.annC >= 0 && v.cannon.corridor === s.annC) this.tele.hornWaitS += DT;
+    // (P2g A1) the time the cannon waits in an announced corridor it MOVED to after the horn, before the squad stands (the
+    // loss tip 'wait'; a cannon that was there already and never moves is a stall, not a wait)
+    if (s.annC >= 0) {
+      if (this.annFromC === -2) this.annFromC = v.cannon.corridor;
+      if (v.cannon.corridor === s.annC && this.annFromC !== s.annC) {
+        this.tele.hornWaitS += DT;
+        if (!this.annMoved) { this.annMoved = true; this.tele.hornMoves++; }
+      }
+    } else { this.annFromC = -2; this.annMoved = false; }
     if (this.stageId === 0) this.teach(s, v);
     else if (!this.capTipRun && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S) {
       // real stages: the same stall line as a first-times tip, at most once a run and twice a save
@@ -826,7 +837,7 @@ export class Game {
     const st = ses.s.st, r = ses.result();
     const s = ses.s;
     const bigOpen = s.plug0[2] <= 0 || s.plug[2] === 0;
-    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare, bigOpen, maxCapS: this.tele.maxCapS, hornWaitS: this.tele.hornWaitS, horns: this.tele.horns.length });
+    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare, bigOpen, maxCapS: this.tele.maxCapS, hornWaitS: this.tele.hornWaitS, horns: this.tele.hornMoves });
   }
 
   private showResult(): void {

@@ -51,13 +51,14 @@ while (Date.now() - t0 < 50000) {
 await page.mouse.up();
 // the loss tip: a scripted run that waits at every announced gate and loses (the debug horn-goer, fast-forwarded)
 let tip = null;
-for (let seed = 3301; seed < 3321 && !tip; seed++) {
-  const r = await page.evaluate((sd) => { const d = window.__dbg; d.startStage(3, sd, false); d.ff(150, 'horn'); const st = d.state(); return { over: st.over, win: d.game.ses.s.win, tip: d.lossTip() }; }, seed);
-  if (r.over && !r.win) {
+// (a loss whose run moved to the named gate at two horns or more; a run lost before its second horn gets another tip)
+for (let seed = 3301; seed < 3341 && !tip; seed++) {
+  const r = await page.evaluate((sd) => { const d = window.__dbg; d.startStage(3, sd, false); d.ff(150, 'horn'); const st = d.state(); return { over: st.over, win: d.game.ses.s.win, tip: d.lossTip(), moves: d.game.tele.hornMoves }; }, seed);
+  if (r.over && !r.win && r.moves >= 2) {
     await sleep(2600); // the loss card
     const card = await page.evaluate(() => { const e = document.querySelector('#rcard .ltip'); if (!e) return null; const b = e.getBoundingClientRect(); return { text: e.textContent, key: e.dataset.tip, w: b.width, h: b.height, fs: parseFloat(getComputedStyle(e).fontSize), lines: (() => { const rg = document.createRange(); rg.selectNodeContents(e); return new Set([...rg.getClientRects()].map((r) => Math.round(r.top))).size; })() }; });
     await page.screenshot({ path: `${out}/${br}-wait-tip-card.png` });
-    tip = { seed, key: r.tip, card };
+    tip = { seed, key: r.tip, moves: r.moves, card };
   }
 }
 const first = rec.horns[0], later = rec.horns.slice(1);

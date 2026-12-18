@@ -44,4 +44,4 @@ INFO  S0 single and small rules (win%, median time): hold-x20 1% 69.1, hold-bigg
 INFO  S0 planner wins / median time: 100% / 29.1 s
 INFO  S0 gold share of wins (median): human 10% / newcomer; third star share of wins human 10%: 36% / 28%; 81%
 
-14 PASS, 0 FAIL of the stage 0 lines  (13 s)
+14 PASS, 0 FAIL of the stage 0 lines  (6 s)
