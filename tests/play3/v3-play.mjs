@@ -219,6 +219,34 @@ for (const size of sizes) {
     res.next = { stage2: n0.stage === 2, waitedForTouch: n0.holding && n0.tick === 0, startedOnTouch: !n1.holding && n1.tick > 0, streamAfterTouch: n1.inFlight > 0 };
     await page.screenshot({ path: `${outDir}/${br}-${W}x${H}-s2-started.png` });
   }
+  // ---- P2d.1: with a full meter, the touch that restarts play after a pause (a tap on the gauge, then a tap on the
+  // cannon ring) must not pop FEVER; a deliberate tap on the gauge once play runs again still pops
+  res.resumeTap = await (async () => {
+    const out = {};
+    await page.evaluate(() => window.__dbg.startStage(1, 1203, false));
+    await page.mouse.move(Math.round(W / 2), Math.round(H * 0.72)); await page.mouse.down(); await sleep(300);
+    await page.evaluate(() => { window.__dbg.freeze(true); for (let i = 0; i < 400 && !window.__dbg.state().sim.fever.ready; i++) window.__dbg.ff(0.1, 'nopop'); window.__dbg.freeze(false); });
+    await page.mouse.up();
+    const pops = () => page.evaluate(() => window.__dbg.game.ses.s.st.pops);
+    const center = (id) => page.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, id);
+    out.ready = await page.evaluate(() => window.__dbg.state().sim.fever.ready);
+    const p0 = await pops();
+    for (const [name, where] of [['gauge', () => center('gauge')], ['ring', () => page.evaluate(() => { const c = window.__dbg.input().cannonPx; const r = document.getElementById('stage').getBoundingClientRect(); return { x: Math.round(r.left + c.x), y: Math.round(r.top + c.y) }; })]]) {
+      await page.click('#pause'); await sleep(250);
+      await page.click('#b-resume'); await sleep(250);
+      const held = await page.evaluate(() => window.__dbg.state().holding);
+      const tip = await page.evaluate(() => ({ tip: document.getElementById('tip').classList.contains('on'), chip: document.getElementById('tipok').classList.contains('on'), hint: document.getElementById('hint').classList.contains('on') }));
+      const pt = await where();
+      await page.mouse.move(pt.x, pt.y); await page.mouse.down(); await sleep(90); await page.mouse.up(); await sleep(400);
+      out[name] = { heldAfterResume: held, hintOnly: tip.hint && !tip.tip && !tip.chip, popped: (await pops()) > p0, playing: !(await page.evaluate(() => window.__dbg.state().holding)) };
+    }
+    // play runs again: now a deliberate tap on the gauge pops
+    const g = await center('gauge');
+    await page.mouse.move(g.x, g.y); await page.mouse.down(); await sleep(90); await page.mouse.up(); await sleep(400);
+    out.laterGaugeTapPops = (await pops()) > p0;
+    out.ok = out.ready && !out.gauge.popped && !out.ring.popped && out.gauge.heldAfterResume && out.ring.heldAfterResume && out.gauge.playing && out.laterGaugeTapPops;
+    return out;
+  })();
   // ---- margins at both cannon extremes and peak shake
   const peak = await page.evaluate(() => window.__dbg.peakRects());
   const hudBottom = peak[0].hudBottom;
@@ -231,7 +259,7 @@ for (const size of sizes) {
   res.errorCount = errs.length;
   results.push(res);
   fs.writeFileSync(`${outDir}/${br}-results.json`, JSON.stringify(results, null, 1));
-  console.log(JSON.stringify({ size, br, practice: res.practice, standIn: res.practiceStandIn, select: res.select, cards: (res.selectCards || []).join(","), selectFits: res.selectFits, textPractice: res.textPractice && res.textPractice.bad.length, lose: { ...res.lose, play: undefined }, win: { win: res.win.win, time: res.win.time, stars: res.win.stars }, pause: res.win.play.checks.pause, hidden: res.win.play.checks.hidden, next: res.next, hold: res.holdToStart, margins: res.margins.allInside, text: [res.textTitle.bad.length, res.textSelect.bad.length, res.textLose.bad.length, res.textWin.bad.length], errors: res.errorCount, finale: res.win.play.finale && res.win.play.finale.frameMs }));
+  console.log(JSON.stringify({ size, br, practice: res.practice, standIn: res.practiceStandIn, select: res.select, cards: (res.selectCards || []).join(","), selectFits: res.selectFits, textPractice: res.textPractice && res.textPractice.bad.length, lose: { ...res.lose, play: undefined }, win: { win: res.win.win, time: res.win.time, stars: res.win.stars }, pause: res.win.play.checks.pause, hidden: res.win.play.checks.hidden, next: res.next, hold: res.holdToStart, margins: res.margins.allInside, text: [res.textTitle.bad.length, res.textSelect.bad.length, res.textLose.bad.length, res.textWin.bad.length], errors: res.errorCount, finale: res.win.play.finale && res.win.play.finale.frameMs, resumeTap: res.resumeTap }));
   await ctx.close();
 }
 await browser.close();

@@ -27,8 +27,8 @@
   .count{flex:1 1 0;min-width:0;height:40px;border-radius:20px;border:2.5px solid #14234B;display:flex;align-items:center;gap:6px;padding:0 10px 0 5px;
     box-shadow:0 2px 0 rgba(20,35,75,.3);color:#fff;font-weight:900;font-size:24px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .count b{display:inline-block;transform-origin:left center;-webkit-text-stroke:5px #14234B;paint-order:stroke fill}
-  .count.red{background:linear-gradient(#F05A50,#DC2626)}
-  .count.blue{background:linear-gradient(#4F8BFF,#2563EB);justify-content:flex-end;padding:0 5px 0 10px}
+  .count.red{background:#DC2626 linear-gradient(#F05A50,#DC2626)}
+  .count.blue{background:#2563EB linear-gradient(#4F8BFF,#2563EB);justify-content:flex-end;padding:0 5px 0 10px}
   .count.blue b{transform-origin:right center}
   .ico{flex:none;width:28px;height:28px;position:relative}
   .ico i{position:absolute;inset:3px 2px 1px;border-radius:50%;border:2.5px solid #14234B}
@@ -42,13 +42,13 @@
   /* FEVER gauge on the fort's parapet (bottom band): fills from the sim meter, pulses when ready, drains in FEVER */
   #gauge{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(62%,290px);height:30px;border-radius:15px;border:2.5px solid #14234B;
     background:rgba(20,35,75,.55);overflow:hidden;pointer-events:none;box-shadow:0 2px 0 rgba(20,35,75,.3);transition:opacity .2s}
-  #gfill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#4F8BFF,#7FD0FF);border-radius:12px}
+  #gfill{position:absolute;left:0;top:0;bottom:0;width:0;background:#4F8BFF linear-gradient(90deg,#4F8BFF,#7FD0FF);border-radius:12px}
   #gtxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:17px;letter-spacing:.08em;
     -webkit-text-stroke:4px #14234B;paint-order:stroke fill}
   /* ready: hot pink / orange stripes sliding (never the flat gold of the x99 part) */
-  #gauge.ready #gfill{background:repeating-linear-gradient(115deg,#FF4FA3 0 12px,#FF8A3D 12px 24px);animation:gslide .5s linear infinite}
+  #gauge.ready #gfill{background:#FF4FA3 repeating-linear-gradient(115deg,#FF4FA3 0 12px,#FF8A3D 12px 24px);animation:gslide .5s linear infinite}
   @keyframes gslide{to{background-position:53px 0}}
-  #gauge.fever #gfill{background:linear-gradient(90deg,#FFB020,#FFD84A)}
+  #gauge.fever #gfill{background:#FFB020 linear-gradient(90deg,#FFB020,#FFD84A)}
   #gauge.ready{box-shadow:0 0 14px 4px rgba(255,79,163,.85)}
   #gauge.off{opacity:0}
   @keyframes gp{to{filter:brightness(1.25)}}
@@ -67,9 +67,9 @@
   /* P2d: the FEVER meter in three parts, one per gate TYPE (gold x99, cyan x20, violet x999), each up to its cap */
   #gparts{position:absolute;inset:0}
   #gparts i{position:absolute;top:0;bottom:0;left:0;width:0;box-shadow:inset -2px 0 0 rgba(20,35,75,.55)}
-  #gparts i.t99{background:linear-gradient(#FFE58A,#FBBF24)}
-  #gparts i.t20{background:linear-gradient(#A5E8FF,#38BDF8)}
-  #gparts i.t999{background:linear-gradient(#DDD3FF,#A78BFA)}
+  #gparts i.t99{background:#FBBF24 linear-gradient(#FFE58A,#FBBF24)}
+  #gparts i.t20{background:#38BDF8 linear-gradient(#A5E8FF,#38BDF8)}
+  #gparts i.t999{background:#A78BFA linear-gradient(#DDD3FF,#A78BFA)}
   /* a part at its cap looks full: stripes and a white stop at its end; the one in use blinks */
   #gparts i.max::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 4px,transparent 4px 9px);border-right:3px solid #fff}
   #gparts i.stuck{animation:gblink .5s steps(2,end) infinite}
@@ -95,7 +95,7 @@
   .pop.big{color:#F1EBFF;font-size:34px;-webkit-text-stroke-width:7px}
   .pop.gold{color:#FFE066;font-size:30px;-webkit-text-stroke:7px #8A4B00;text-shadow:0 0 12px rgba(255,216,74,.9)}
   .mouth,.seized{position:absolute;left:0;top:0;pointer-events:none;text-align:center;will-change:transform}
-  .mouth span{display:block;padding:5px 12px;border-radius:12px;background:linear-gradient(#B91C1C,#7F1010);border:2.5px solid #14234B;color:#fff;font-size:18px;font-weight:900;white-space:nowrap;
+  .mouth span{display:block;padding:5px 12px;border-radius:12px;background:#991B1B linear-gradient(#B91C1C,#7F1010);border:2.5px solid #14234B;color:#fff;font-size:18px;font-weight:900;white-space:nowrap;
     animation:hornb .4s ease-in-out infinite alternate}
   .mouth i{display:block;height:7px;margin:3px 6px 0;border-radius:4px;background:rgba(20,35,75,.6);overflow:hidden}
   .mouth i b{display:block;height:100%;background:#FFD84A;transform-origin:left center}
@@ -106,14 +106,14 @@
   #bslot{position:absolute;left:0;right:0;top:70px;height:0;pointer-events:none;z-index:2}
   .banner{position:absolute;left:0;right:0;top:0;text-align:center;pointer-events:none;font-weight:900;white-space:nowrap}
   .banner span{display:inline-block;padding:8px 22px;border-radius:18px;font-size:26px;color:#fff;-webkit-text-stroke:6px #14234B;paint-order:stroke fill}
-  .banner.warn span{background:linear-gradient(#B91C1C,#7F1010);border:3px solid #14234B;-webkit-text-stroke:0;font-size:22px}
+  .banner.warn span{background:#991B1B linear-gradient(#B91C1C,#7F1010);border:3px solid #14234B;-webkit-text-stroke:0;font-size:22px}
   .banner.info span{background:rgba(20,35,75,.88);border:3px solid #fff;-webkit-text-stroke:0;font-size:21px}
-  .banner.gold span{background:linear-gradient(#FFD84A,#F59E0B);border:3px solid #8A4B00;color:#fff;-webkit-text-stroke:5px #8A4B00;font-size:26px}
+  .banner.gold span{background:#F59E0B linear-gradient(#FFD84A,#F59E0B);border:3px solid #8A4B00;color:#fff;-webkit-text-stroke:5px #8A4B00;font-size:26px}
   .banner.fever span{font-size:40px;font-style:italic;color:#FFD84A;-webkit-text-stroke:8px #8A4B00;text-shadow:0 0 18px rgba(255,201,60,.9)}
   .banner.win span{font-size:40px;color:#fff;-webkit-text-stroke:8px #14234B;text-shadow:0 0 16px rgba(143,193,255,.95)}
   .banner.lose span{font-size:36px;color:#FFD0C8;-webkit-text-stroke:8px #5A0A0E}
   /* FEVER ready chip under the blue counter (point 7: ready without looking down) */
-  #fchip{position:absolute;top:47px;right:58px;padding:1px 10px;border-radius:10px;background:linear-gradient(#FFE066,#F5B400);border:2.5px solid #8A4B00;color:#fff;
+  #fchip{position:absolute;top:47px;right:58px;padding:1px 10px;border-radius:10px;background:#F5B400 linear-gradient(#FFE066,#F5B400);border:2.5px solid #8A4B00;color:#fff;
     font-size:16px;font-weight:900;font-style:italic;-webkit-text-stroke:3.5px #8A4B00;paint-order:stroke fill;pointer-events:none;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
   #fchip.on{opacity:1;transform:scale(1);animation:fcp .45s ease-in-out infinite alternate}
   @keyframes fcp{to{transform:scale(1.12);filter:brightness(1.2)}}
@@ -143,10 +143,10 @@
   .credit{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;font-size:16px;font-weight:700;color:#fff;
     text-decoration:underline;text-underline-offset:3px;-webkit-text-stroke:3px #14234B;paint-order:stroke fill;pointer-events:auto}
   .card{width:min(92%,360px);background:#fff;border:3px solid #14234B;border-radius:22px;box-shadow:0 5px 0 rgba(20,35,75,.35);padding:16px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:10px}
-  .btn{pointer-events:auto;cursor:pointer;min-width:200px;min-height:52px;padding:10px 22px;border-radius:18px;border:3px solid #14234B;background:linear-gradient(#FFE066,#FBBF24);color:#14234B;
+  .btn{pointer-events:auto;cursor:pointer;min-width:200px;min-height:52px;padding:10px 22px;border-radius:18px;border:3px solid #14234B;background:#FBBF24 linear-gradient(#FFE066,#FBBF24);color:#14234B;
     font:inherit;font-size:22px;font-weight:900;box-shadow:0 4px 0 #14234B;display:flex;align-items:center;justify-content:center;gap:8px}
   .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #14234B}
-  .btn.blue{background:linear-gradient(#5B98FF,#2563EB);color:#fff;-webkit-text-stroke:0}
+  .btn.blue{background:#2563EB linear-gradient(#5B98FF,#2563EB);color:#fff;-webkit-text-stroke:0}
   .btn.white{background:#fff}
   .btn.small{min-width:0;min-height:46px;font-size:18px;padding:8px 16px}
   .logo{font-size:56px;font-weight:900;color:#fff;-webkit-text-stroke:10px #14234B;paint-order:stroke fill;letter-spacing:.02em;line-height:1;text-align:center;font-style:italic;
@@ -190,7 +190,7 @@
   .prog{width:100%;display:flex;flex-direction:column;gap:4px;align-items:stretch}
   .prog-l{font-size:17px;font-weight:900;color:#4A5A86;text-align:center}
   .bar{position:relative;height:30px;border-radius:15px;border:3px solid #14234B;background:#F1F5FD;overflow:hidden}
-  .bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#4F8BFF,#2563EB)}
+  .bar i{position:absolute;left:0;top:0;bottom:0;background:#2563EB linear-gradient(90deg,#4F8BFF,#2563EB)}
   .bar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#fff;-webkit-text-stroke:4px #14234B;paint-order:stroke fill}
   .ltip{width:100%;padding:8px 10px;border-radius:14px;background:#FFF6D6;border:2.5px solid #F5B400;font-size:19px;font-weight:900;color:#14234B;text-align:center;word-break:keep-all;line-height:1.3}
   .margin{font-size:44px;font-weight:900;color:#DC2626;-webkit-text-stroke:2px #14234B;line-height:1.1;text-align:center}

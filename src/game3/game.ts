@@ -255,7 +255,11 @@ export class Game {
     this.input.enabled = true;
     this.last = performance.now();
     // P2d: back to hold-to-start - the simulation never runs while the thumb is up after a resume
-    if (this.ses && !this.ses.over) { this.holding = true; this.input.release(); this.input.touchedOnce = false; this.acc = 0; $('hint').classList.add('on'); }
+    // (the lesson line and its chip go while the hold hint shows; teach() puts the line back on the first tick)
+    if (this.ses && !this.ses.over) {
+      this.holding = true; this.input.release(); this.input.touchedOnce = false; this.acc = 0; $('hint').classList.add('on');
+      this.tip('', 0); $('tipok').classList.remove('on'); this.chipUntil = -1;
+    }
   }
 
   // ------------------------------------------------------------------ an attempt
@@ -271,7 +275,8 @@ export class Game {
     this.scene.setStage(stageId);
     this.input.configure({
       travelPerU: this.scene.travelPerU(), stageId: 4 /* v2 lane assist off: the sim has its own corridor assist */,
-      cannonPx: () => this.scene.cannonPx(), ready: () => !!this.ses && this.ses.ready() && this.mode === 'play',
+      // (never while holding: the touch that only means 'go on' after a pause or the hidden screen must not pop FEVER)
+      cannonPx: () => this.scene.cannonPx(), ready: () => !!this.ses && this.ses.ready() && this.mode === 'play' && !this.holding,
       pageH: () => this.scene.pageH, pageW: () => this.scene.pageW, xMax: this.ses.K.X_MAX,
       // P2b: a held thumb may flick FEVER again whenever it is ready again (no lift needed)
       rearmFlick: true,
