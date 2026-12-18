@@ -12,7 +12,16 @@ const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 for (const size of sizes) {
   const [W, H] = size.split('x').map(Number);
-  const p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).newPage();
+  // (P2g B1) sideways: a TOUCH screen gets the turn card (and can leave it); a mouse window of the same size does not
+  if (W > H) {
+    const d = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).newPage();
+    await d.goto(url); await d.waitForFunction(() => window.__dbg && window.__dbg.ready); await sleep(300);
+    const desk = await d.evaluate(() => getComputedStyle(document.getElementById('rotate')).display !== 'none');
+    await d.screenshot({ path: `${out}/${size}-mouse-window.png` });
+    console.log(JSON.stringify({ size, mouseWindowCard: desk }));
+    await d.context().close();
+  }
+  const p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, ...(W > H ? { hasTouch: true, isMobile: true } : {}) })).newPage();
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.goto(url);
   await p.waitForFunction(() => window.__dbg && window.__dbg.ready); await sleep(400);
   await p.screenshot({ path: `${out}/${size}-title.png` });
@@ -25,7 +34,11 @@ for (const size of sizes) {
     await p.setViewportSize({ width: W, height: H }); await sleep(600);
     const st = await p.evaluate(() => ({ mode: window.__dbg.state().mode }));
     await p.screenshot({ path: `${out}/${size}-rotate-card.png` });
-    console.log(JSON.stringify({ size, rotateCard: true, pausedUnderIt: st.mode === 'paused' }));
+    // its way out (a split view): the card goes and stays gone for the visit
+    await p.click('#b-rotate-go'); await sleep(300);
+    const gone = await p.evaluate(() => getComputedStyle(document.getElementById('rotate')).display === 'none');
+    await p.screenshot({ path: `${out}/${size}-rotate-left.png` });
+    console.log(JSON.stringify({ size, rotateCard: true, pausedUnderIt: st.mode === 'paused', leftByButton: gone }));
     await p.context().close();
     continue;
   }

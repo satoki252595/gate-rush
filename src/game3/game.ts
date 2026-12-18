@@ -21,7 +21,7 @@ export const PLAN: Record<string, unknown> = { ...BRAIN_DEFAULT, ...HUMAN_PLAN, 
 /** the newcomer (P1d): centre first, then the nearest plug, no glow; it learns the FEVER flick 4 s after the meter fills */
 export const NEWCOMER: Record<string, unknown> = { ...BRAIN_DEFAULT, ...NEWCOMER_PLAN };
 type BotKind = 'plan' | 'newcomer';
-type FfMode = 'plan' | 'hold' | 'left' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer' | 'calm';
+type FfMode = 'plan' | 'hold' | 'left' | 'nopop' | 'nodefend' | 'noglow' | 'newcomer' | 'calm' | 'horn';
 type Mode = 'title' | 'select' | 'play' | 'paused' | 'hidden' | 'result';
 
 export const STAGE_INFO: Record<number, { name: string; sub: string; ready: boolean }> = {
@@ -37,6 +37,8 @@ const LAST_STAGE = 3;
 interface Tele {
   wallTicks: number; fullTicks: number; switches: number; lastCorr: number;
   horns: { c: number; t: number; answerS: number | null }[];
+  /** P2g A1: seconds the cannon waited in an announced corridor before the squad stood */
+  hornWaitS: number;
   pops: { t: number; aim: number; blasted: number }[];
   /** P2b: flick-shaped strokes the game did not accept (FEVER not ready / already used) */
   rejectedFlicks: number;
@@ -142,6 +144,8 @@ export class Game {
   private cardTimers: number[] = [];
   /** P2f A0: this run showed a squad line; the back-to-the-gates chip has been shown */
   private hornLineRun = false;
+  /** P2g A1: horns heard this run (the first says "てきが くる!", the later ones "てきが でたら うとう") */
+  private hornsRun = 0;
   private sentBack = false;
   /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
   private ffing = false;
@@ -186,7 +190,7 @@ export class Game {
   }
 
   private freshTele(): Tele {
-    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, missedFlicks: 0, maxCapS: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0 };
+    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, missedFlicks: 0, maxCapS: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0, hornWaitS: 0 };
   }
 
   // ------------------------------------------------------------------ screens
@@ -257,6 +261,8 @@ export class Game {
       this.screen('credits');
     });
     $('b-credits-back').addEventListener('click', () => { this.audio.sfx('ui_tap'); this.screen('title'); });
+    // (P2g B1) the turn card can be left: a short wide touch screen that is not a phone held sideways (a split view)
+    $('b-rotate-go').addEventListener('click', () => { this.audio.sfx('ui_tap'); $('rotate').classList.add('gone'); this.relayout(); });
     $('pause').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.pause(); });
     $('snd').addEventListener('click', () => {
       this.unlockAudio();
@@ -397,7 +403,7 @@ export class Game {
     // the player without the dig line)
     const freshLessons = stageId === 0 && this.save.practice <= 0;
     if (!freshLessons) for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
-    this.atBig = false; this.hornLineRun = false; this.sentBack = false;
+    this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.scene.mouthText = 'てきが くる!';
     this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
     this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
     this.lineSince = 0; this.upSince = -1; this.chipUntil = -1; $('tipok').classList.remove('on');
@@ -475,6 +481,8 @@ export class Game {
     for (let k = 0; k < 3; k++) this.scene.glowHide[k] = open.length === 1 && open[0] === k; // (P2f: on every stage)
     this.capWatch(s, v);
     if (this.capSince >= 0) this.tele.maxCapS = Math.max(this.tele.maxCapS, s.t - this.capSince);
+    // (P2g A1) the time the cannon waits in an announced corridor before its squad stands (the loss tip 'wait')
+    if (s.annC >= 0 && v.cannon.corridor === s.annC) this.tele.hornWaitS += DT;
     if (this.stageId === 0) this.teach(s, v);
     else if (!this.capTipRun && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S) {
       // real stages: the same stall line as a first-times tip, at most once a run and twice a save
@@ -539,7 +547,8 @@ export class Game {
     // ---- the field
     const glowIn = this.glowInC >= 0;
     const glowC = glowIn ? this.glowInC : [0, 1, 2].find((k) => k !== c && glowing(k)) ?? -1;
-    const squadC = cv.findIndex((x) => !!x.squad);
+    // (P2g A1) a squad that STANDS (or holds the gate) - not one the horn only announced: the line comes at the stand
+    const squadC = cv.findIndex((x) => !!x.squad && x.squad.state !== 'announced');
     const stalled = this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S;
     let stallC = -1;
     if (stalled) {
@@ -660,14 +669,20 @@ export class Game {
       case 'horn':
         a.sfx('surge_horn');
         this.tele.horns.push({ c: e.c, t: e.t, answerS: null });
-        // (P2e B3) the first squad of the real stages gets one line with its ghost, practice or not (its own key)
+        // (P2g A1) the horn only warns: "てきが くる!" over the mouth at a run's first horn, "てきが でたら うとう" at the
+        // later ones (scene.mouthText) - no line and no ghost: waiting at the announced gate is the mistake
+        this.hornsRun++;
+        this.scene.mouthText = 'てきが でたら うとう';
+        break;
+      case 'squadStand':
+        a.sfx('tempo_go');
+        // (P2e B3 / P2g A1) the first squad of the real stages gets one line with its ghost WHEN IT STANDS (its own key)
         if (!this.save.seen.hornLine && this.stageId !== 0) {
           this.save.seen.hornLine = true; this.save.seen.horn = true; store.writeSave3(this.save);
           this.tip('てきを うちかえそう', 3.2);
           this.hornGhostC = e.c; this.hornGhostUntil = performance.now() + 3200; this.ghostT = 0; this.hornLineRun = true;
         }
         break;
-      case 'squadStand': a.sfx('tempo_go'); break;
       case 'seized': a.sfx('line_break'); this.banner('warn', 'ゲートを とられた!', 1700); break;
       case 'squadClear':
         if (e.by === 'stream') a.sfx('lane_clear');
@@ -679,7 +694,8 @@ export class Game {
         }
         break;
       case 'glowFlicker':
-        if (!this.save.seen.glow && this.stageId !== 0) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
+        // (P2g A4) only a glow that is drawn: on the only open gate it is hidden, so the tip waits for the first drawn glow
+        if (!this.save.seen.glow && this.stageId !== 0 && !this.scene.glowHide[e.c] && [0, 1, 2].filter((k) => ses.s.plug[k] === 0 && !ses.s.seized[k]).length > 1) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
         break;
       case 'glowBurn': if (!this.scene.glowHide[e.c]) a.sfx('glow_burn', { frac: e.forS }); break;
       case 'feverReady':
@@ -810,7 +826,7 @@ export class Game {
     const st = ses.s.st, r = ses.result();
     const s = ses.s;
     const bigOpen = s.plug0[2] <= 0 || s.plug[2] === 0;
-    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare, bigOpen, maxCapS: this.tele.maxCapS });
+    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare, bigOpen, maxCapS: this.tele.maxCapS, hornWaitS: this.tele.hornWaitS, horns: this.tele.horns.length });
   }
 
   private showResult(): void {
@@ -1098,6 +1114,8 @@ export class Game {
     for (let i = 0; i < n && !ses.over; i++) {
       const inp = mode === 'hold' || mode === 'left' ? { touch: true, x: CX[mode === 'left' ? 0 : 1], pop: false } : mode === 'newcomer' || mode === 'calm' ? this.botAct('newcomer') : brainAct(ses.s, this.botMem, P);
       if (mode === 'nopop' || mode === 'calm') inp.pop = false;
+      // (P2g) 'horn': the plan, but waiting in the announced corridor whenever a horn is up (the loss-tip check)
+      if (mode === 'horn' && ses.s.annC >= 0) inp.x = CX[ses.s.annC];
       this.ev.length = 0;
       ses.tick(inp, this.ev);
       const v = ses.view();

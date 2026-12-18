@@ -8,7 +8,7 @@ export type Ghost = { kind: 'drag'; c: number } | { kind: 'wiggle' } | { kind: '
 export const MISSES_FOR_TAP_CUE = 2;
 export const CUE_TAP = 'ここを タップでも OK';
 /** `preempt`: a squad or FEVER line may cut the 2.5 s of the line on screen; `target` (P2g A3): the corridor a dig /
- *  big-snow / stall line sends the player to - the gold arrow stands over it while THIS line is up (the ghost may be
+ *  big-snow / stall / glow line sends the player to - the gold arrow stands over it while THIS line is up (the ghost may be
  *  off: the cart is already there) */
 export interface Lesson { key: LessonKey; line: string; ghost: Ghost; preempt?: boolean; target?: number }
 
@@ -99,7 +99,7 @@ export function pickLesson(i: LessonInput, done: Done): Lesson | null {
     if (!done.aimFever && bigSnow && i.cannonC !== 2) return bigStep;
   }
   if (!done.dig && i.plug[0] > 0) return i.t >= 1.5 ? { key: 'dig', line: LINES.dig, ghost: drag(0, i.cannonC), target: 0 } : null;
-  if (!done.glow && i.plug[0] <= 0 && i.glowC >= 0) return { key: 'glow', line: LINES.glow, ghost: i.glowIn ? null : drag(i.glowC, i.cannonC) };
+  if (!done.glow && i.plug[0] <= 0 && i.glowC >= 0) return { key: 'glow', line: LINES.glow, ghost: i.glowIn ? null : drag(i.glowC, i.cannonC), target: i.glowC };
   if (!done.stall && i.stalled) {
     if ((i.stallC ?? -1) >= 0) return { key: 'stall', line: LINES.stall, ghost: { kind: 'drag', c: i.stallC as number }, target: i.stallC as number };
     // no other gate open: the nearest snow

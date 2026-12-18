@@ -35,12 +35,22 @@ describe('loss tip: one, from what the player did not do, in the brief order', (
     for (const k of ['big', 'chase', 'stall'] as const) { expect(tipText(k, 4).length).toBeLessThanOrEqual(16); expect(tipText(k, 4)).not.toMatch(/[一-鿿]/); }
   });
   it('texts are one short kana line; the glow tip says what a gold body is worth', () => {
-    for (const k of ['dig', 'fever', 'squad', 'glow'] as const) {
+    for (const k of ['dig', 'fever', 'wait', 'squad', 'glow'] as const) {
       const t = tipText(k, 4);
       expect(t.length).toBeLessThanOrEqual(16);
       expect(t).not.toMatch(/[一-鿿]/); // no kanji
     }
     expect(tipText('glow', 4)).toBe('ひかる ゲートは 4ばい!');
+  });
+  it('P2g: long waits at announced gates get their own tip, after dig and FEVER, before the stall', () => {
+    const good: CoachStats = { dug: 50, maxReadyIdleS: 0, maxSquadStandS: 0, goldShare: 0.3, bigOpen: true, maxCapS: 0 };
+    expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4 })).toBe('wait');
+    expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxCapS: 20 })).toBe('wait');
+    expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxReadyIdleS: 6 })).toBe('fever');
+    expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, dug: 0 })).toBe('dig');
+    expect(lossTipKey({ ...good, hornWaitS: 4.9, horns: 1 })).toBe('chase'); // short in all
+    expect(lossTipKey({ ...good, hornWaitS: 6, horns: 5 })).toBe('chase'); // 1.2 s a horn: passing through
+    expect(tipText('wait', 4)).toBe('てきが でたら うとう!');
   });
 });
 

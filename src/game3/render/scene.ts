@@ -232,6 +232,8 @@ export class Scene3 {
     const W = Math.min(vw, 480), H = vh;
     if (!force && W === this.pageW && H === this.pageH) return false;
     this.pageW = W; this.pageH = H;
+    // (P2g B2) the short-page CSS follows the solver's own rounded height, never a media query of its own
+    app.classList.toggle('short', H < L.SHORT_H);
     this.sol = solve(W, H, this.textFrac);
     let rebuilt = false;
     if (!this.w || this.w.e !== this.sol.e || this.w.pitch !== this.sol.pitch) {
@@ -376,12 +378,17 @@ export class Scene3 {
   }
   private typeOfCorridorX(c: number): number { return CORR_X[c]; }
 
+  /** P2g A1: what the horn's tag says (the game sets it: "てきが くる!" at a run's first horn, "てきが でたら うとう" later) */
+  mouthText = 'てきが くる!';
   /** horn: a banner over the mouth the sortie will hit, with a bar that runs out when it strikes */
   private mouthBanner(c: number, inS: number): void {
     this.mouthEl[c]?.remove();
     const el = document.createElement('div');
     el.className = 'mouth';
-    el.innerHTML = '<span>てきが くる!</span><i><b></b></i>';
+    const sp = document.createElement('span');
+    sp.textContent = this.mouthText;
+    el.appendChild(sp);
+    el.insertAdjacentHTML('beforeend', '<i><b></b></i>');
     this.labels.appendChild(el);
     this.mouthEl[c] = el;
     const bar = el.querySelector('b') as HTMLElement;
@@ -861,7 +868,8 @@ export class Scene3 {
     const fz = w.fort.position.z - 0.55;
     const crewX = [-5.6, -3.7, -1.9, 1.9, 3.7, 5.6];
     const dn = o.danger;
-    crewX.forEach((x, i) => w.crew.set(i, x + (dn > 0.5 ? Math.sin(this.rigT * 20 + i) * 0.05 : 0), 0, fz, 0.78, i * 1.3, 0, v.fever.active ? 0.4 : dn > 0.5 ? -0.5 * dn : 0, 1, o.firing ? 1.4 : dn > 0.3 ? 2.6 : 0.6));
+    // (P2g B3) in FEVER the crew keeps its own blue (a gold tint on blue read as grey under the FEVER light) and cheers faster
+    crewX.forEach((x, i) => w.crew.set(i, x + (dn > 0.5 ? Math.sin(this.rigT * 20 + i) * 0.05 : 0), 0, fz, 0.78, i * 1.3, 0, v.fever.active ? 0 : dn > 0.5 ? -0.5 * dn : 0, 1, v.fever.active ? 2.4 : o.firing ? 1.4 : dn > 0.3 ? 2.6 : 0.6));
     w.crew.commit(crewX.length);
     // ---- the ribbon under the stream and streaks behind the fan
     for (const fb of w.blue.flying) if (fb.v > 0.9) w.trails.add(fb.x, 0.06, fb.z, 1.1, 0.34);

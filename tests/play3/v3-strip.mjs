@@ -5,7 +5,7 @@
 //   R3 the ghost hand never sits on the pill's text
 //   R4 a drag ghost at rest points at its target: the fingertip within 14 px of the front of the target corridor's snow
 // plus the pill below the parapet top (the crew stands above it) and inside the page; and (P2g A3)
-//   R5 the gold target arrow has ONE owner, the line in the pill: it is on exactly while a dig / big-snow / stall line
+//   R5 the gold target arrow has ONE owner, the line in the pill: it is on exactly while a dig / big-snow / stall / glow line
 //      (or its nudge) is in the pill, hand drawn or not - never without its line, never a line without it.
 // Three phases: a still thumb (the dig line and its ghost at rest), a STEERING thumb (to the left snow: the dig line
 // stays up while the cart digs with no hand - "hand off, arrow still due" - then it stays on x99 until its share caps:
@@ -92,9 +92,9 @@ for (const size of sizes) {
     if (f.chip) { seen.chip++; if (f.ghost && hit(f.chip, f.ghost)) note('R2', { chip: f.chip, ghost: f.ghost }); }
     if (f.ghost) seen.ghost++;
     // R5: the arrow is due while the pill shows a dig / big-snow / stall line or its nudge
-    const owner = ['ひだりの ゆきを ほろう', 'みぎの ゆきを ほろう', 'おおきな ゆきへ', 'いっぱい! ほかの ゲートへ'];
+    const owner = ['ひだりの ゆきを ほろう', 'みぎの ゆきを ほろう', 'おおきな ゆきへ', 'いっぱい! ほかの ゲートへ', 'ひかる ゲートへ いこう'];
     const nudge = /^ゆびを (ひだり|みぎ)へ$|^そのまま うちつづけよう$/;
-    const due = !!f.pill && (owner.includes(f.line) || (nudge.test(f.line || '') && ['dig', 'aimFever', 'stall'].includes(f.key)));
+    const due = !!f.pill && (owner.includes(f.line) || (nudge.test(f.line || '') && ['dig', 'aimFever', 'stall', 'glow'].includes(f.key)));
     if (f.arrow) { seen.arrow++; if (!f.handOn) seen.arrowNoHand++; if (f.key === 'stall') seen.arrowStall++; if (f.key === 'aimFever') seen.arrowBig++; }
     if (!!f.arrow !== due) note('R5', { arrow: !!f.arrow, due, line: f.line, key: f.key, phase });
     if (f.rest) { seen.dragRest++; const d = Math.hypot(f.rest.tip.x - f.rest.target.x, f.rest.tip.y - f.rest.target.y); if (d > 14) note('R4', { d: +d.toFixed(1), ...f.rest }); }

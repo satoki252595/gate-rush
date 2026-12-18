@@ -197,15 +197,19 @@
   #rotate{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#79B6E6;color:#fff;
     font-size:26px;font-weight:900;-webkit-text-stroke:6px #14234B;paint-order:stroke fill;text-align:center;pointer-events:auto}
   #rotate svg{width:64px;height:64px}
-  @media (orientation: landscape) and (max-height: 519px){ #rotate{display:flex} }
-  /* (P2f A4) pages under 520 px tall: the layout's bottom band is 76 px (layout.ts bottomBand), so the gauge, the line
-     pill and the hold hint sit lower and a little slimmer; every text stays >= 16 px */
-  @media (max-height: 519px){
-    #gauge{bottom:8px;height:26px;border-radius:13px}
-    #gtxt{font-size:16px}
-    #tip{bottom:38px;font-size:16px;padding:4px 12px}
-    #hint{bottom:36px;font-size:21px}
-  }
+  /* (P2g B1) only a touch screen held sideways (a desktop window or a split view that is short and wide is not a phone),
+     and it can be left: "このまま あそぶ" hides it for this visit */
+  @media (orientation: landscape) and (max-height: 519px) and (pointer: coarse){ #rotate{display:flex} }
+  #rotate.gone{display:none !important}
+  #rotate .btn{min-width:0;min-height:44px;margin-top:6px;padding:6px 18px;font-size:18px;-webkit-text-stroke:0}
+  /* (P2f A4 / P2g B2) pages under 520 px tall: the layout's bottom band is 76 px (layout.ts bottomBand), so the gauge, the
+     line pill and the hold hint sit lower and a little slimmer; every text stays >= 16 px. The class is set by the layout
+     from the SAME rounded height the solver uses (a media query could disagree at 519.x px). The hint sits 42 px up so its
+     tapping hand stays clear of the 34 px gauge. */
+  #app.short #gauge{bottom:8px;height:26px;border-radius:13px}
+  #app.short #gtxt{font-size:16px}
+  #app.short #tip{bottom:38px;font-size:16px;padding:4px 12px}
+  #app.short #hint{bottom:42px;font-size:21px}
   /* short pages (375x549): six cards (practice + 5 stages) and the back button must fit; text stays >= 16 px */
   @media (max-height: 620px){
     #scr-select{gap:8px;padding:10px 16px}
@@ -294,7 +298,7 @@
         <button class="btn white" id="b-psel" data-ui>ステージ</button>
       </div>
     </div>
-    <div id="rotate" data-ui><svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="44" rx="5" fill="#fff" stroke="#14234B" stroke-width="4"/><path d="M50 40a18 18 0 0 1-16 16" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round"/><path d="M31 52l4 4-4 4" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div>たてに もって あそんでね</div></div>
+    <div id="rotate" data-ui><svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="44" rx="5" fill="#fff" stroke="#14234B" stroke-width="4"/><path d="M50 40a18 18 0 0 1-16 16" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round"/><path d="M31 52l4 4-4 4" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div>たてに もって あそんでね</div><button class="btn" id="b-rotate-go" type="button">このまま あそぶ</button></div>
     <div class="screen scrim" id="scr-hidden" data-ui>
       <div class="tapmsg">タップで つづける</div>
     </div>
