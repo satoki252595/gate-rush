@@ -110,6 +110,10 @@ export function registerSW(opts: { debug?: boolean } = {}): void {
     sw.ready.then((reg) => { try { reg.active?.postMessage({ type: 'gr-sw-hello' }); } catch { /* ignore */ } }).catch(() => undefined);
     sw.register('./sw.js', { scope: './', updateViaCache: 'none' })
       .then((reg) => {
+        // (R1) look for a new build on every page load: register() alone does not check when the script URL is unchanged,
+        // and a navigation checks only once a day - so a player who just got a new page from the network also gets its
+        // worker (and loses the old caches) now, not tomorrow. One small request, bypassing the HTTP cache.
+        reg.update().catch(() => undefined);
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') reg.update().catch(() => undefined);
         });

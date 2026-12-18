@@ -79,6 +79,12 @@ async function run(size, k) {
     for (let j = 1; j <= 7; j++) { await page.mouse.move(fx, fy + dir * (75 - j * 10)); await sleep(45); }
     await page.mouse.move(fx, fy);
   };
+  // (R1) "ここを タップ!": lift the thumb, tap the bar, put the thumb back
+  const tapBar = async () => {
+    const g = await page.evaluate(() => { const r = document.getElementById('gauge').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.up(); await page.mouse.move(g.x, g.y); await page.mouse.down(); await sleep(60); await page.mouse.up();
+    await page.mouse.move(fx, fy); await page.mouse.down();
+  };
   const read = () => page.evaluate(() => {
     const st = window.__dbg.state(), l = window.__dbg.lesson(), i = window.__dbg.input(), sim = st.sim;
     return {
@@ -148,6 +154,7 @@ async function run(size, k) {
         if (g >= 0) { await aimAt(s, CX[g]); learned.glow = true; did = true; }
       } else if (/うちかえそう/.test(L)) { const q = s.sq.findIndex((x) => x); if (q >= 0) { await aimAt(s, CX[q]); learned.squad = true; did = true; } }
       else if (/おおきな ゆきへ/.test(L)) { await aimAt(s, CX[2]); did = true; }
+      else if (/ここを タップ/.test(L)) { if (s.ready && !s.active) { await tapBar(); flicks++; learned.flick = true; did = true; } }
       else if (/はじいて|したへ/.test(L)) { if (s.ready && !s.active) { await flick(); flicks++; learned.flick = true; did = true; } }
       else if (/ほかの ゲート/.test(L)) { if (ghostC >= 0) { await aimAt(s, CX[ghostC]); did = true; } }
       else if (/ゆびを ひだりへ/.test(L)) { if (s.corr > 0) await aimAt(s, CX[s.corr - 1]); did = true; }

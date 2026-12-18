@@ -74,7 +74,7 @@ for (const size of sizes) {
         const u = (g.ghostT % 1.4) / 1.4;
         if (u > 0.62 && u < 0.78) { const tg = sc.corridorTargetPx(l.ghost.c); const m = new DOMMatrix(getComputedStyle(gh).transform); rest = { tip: { x: m.e + 19, y: m.f + 5 }, target: tg }; }
       }
-      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text, key: l.lesson, lineText: l.line, arrow, handOn: !!ghost, pillOn: tip.classList.contains('on') };
+      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text, key: l.lesson, lineText: l.line, arrow, handOn: !!ghost, pillOn: tip.classList.contains('on'), sqOff: (() => { const v = g.ses.view(), c = v.cannon.corridor; return v.corridors.findIndex((cv, k) => !!cv.squad && cv.squad.state !== 'announced' && k !== c && cv.plug === 0); })(), answered: g.save.answered };
     });
     if (f.over) break;
     n++;
@@ -95,7 +95,8 @@ for (const size of sizes) {
     const owner = ['ひだりの ゆきを ほろう', 'みぎの ゆきを ほろう', 'おおきな ゆきへ', 'いっぱい! ほかの ゲートへ', 'ひかる ゲートへ いこう'];
     const nudge = /^ゆびを (ひだり|みぎ)へ$|^そのまま うちつづけよう$/;
     // (the line's state, not its fade: the pill fades in over a few frames while its line is already up)
-    const due = !!f.pillOn && (owner.includes(f.line) || (nudge.test(f.line || '') && ['dig', 'aimFever', 'stall', 'glow'].includes(f.key)));
+    // (R1) the squad line owns the arrow while its squad stands in a gate the cart is not in (until three answered)
+    const due = !!f.pillOn && ((f.line === 'てきを うちかえそう' && f.sqOff >= 0 && f.answered < 3) || owner.includes(f.line) || (nudge.test(f.line || '') && ['dig', 'aimFever', 'stall', 'glow'].includes(f.key)));
     if (f.arrow) { seen.arrow++; if (!f.handOn) seen.arrowNoHand++; if (f.key === 'stall') seen.arrowStall++; if (f.key === 'aimFever') seen.arrowBig++; }
     if (!!f.arrow !== due) note('R5', { arrow: !!f.arrow, due, line: f.line, key: f.key, phase });
     if (f.rest) { seen.dragRest++; const d = Math.hypot(f.rest.tip.x - f.rest.target.x, f.rest.tip.y - f.rest.target.y); if (d > 14) note('R4', { d: +d.toFixed(1), ...f.rest }); }

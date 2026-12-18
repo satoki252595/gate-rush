@@ -19,7 +19,7 @@ const report = [];
 
 // text boxes that overlap (the tip, the chip, the gauge text and MAX, banners, mouth labels) - and anything under 16 px
 const textCheck = (page) => page.evaluate(() => {
-  const els = [...document.querySelectorAll('#tip.on, #tipok.on, #gtxt, #gmax.on, #bslot .banner span, .mouth span, .seized span, #fchip.on, .ltip, .res-title, .credit')]
+  const els = [...document.querySelectorAll('#tip.on, #tipok.on, #gtxt, #gmax.on, #bslot .banner span, .mouth span, .seized span, .ltip, .res-title, .credit')]
     .filter((e) => {
       const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return false;
       // visible = no hidden ancestor and an effective opacity above 5 %

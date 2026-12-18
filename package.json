@@ -18,7 +18,9 @@
     "sim3:table": "SIM3_WORKERS=4 node src/sim3/ci.js --nosweep",
     "sim3:quick": "SIM3_WORKERS=4 node src/sim3/ci.js --quick",
     "sim3:rescale": "SIM3_WORKERS=4 node src/sim3/rescale.js",
-    "sim3:practice": "SIM3_WORKERS=4 node src/sim3/practice.js --out src/sim3/last-practice-output.txt --json src/sim3/last-practice.json"
+    "sim3:practice": "SIM3_WORKERS=4 node src/sim3/practice.js --out src/sim3/last-practice-output.txt --json src/sim3/last-practice.json",
+    "test:release-sw": "node tests/sw/release-rehearsal.mjs",
+    "release:licenses": "node tools/release/licenses.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"

@@ -34,11 +34,15 @@ for (const size of sizes) {
     await p.setViewportSize({ width: W, height: H }); await sleep(600);
     const st = await p.evaluate(() => ({ mode: window.__dbg.state().mode }));
     await p.screenshot({ path: `${out}/${size}-rotate-card.png` });
-    // its way out (a split view): the card goes and stays gone for the visit
+    // its way out (a split view): the card goes; (R1) a game it paused resumes as the pause screen does (hold-to-start)
     await p.click('#b-rotate-go'); await sleep(300);
-    const gone = await p.evaluate(() => getComputedStyle(document.getElementById('rotate')).display === 'none');
+    const after = await p.evaluate(() => ({ gone: getComputedStyle(document.getElementById('rotate')).display === 'none', mode: window.__dbg.state().mode, holding: window.__dbg.state().holding, pauseCard: document.getElementById('scr-pause').classList.contains('on'), hint: document.getElementById('hint').classList.contains('on') }));
     await p.screenshot({ path: `${out}/${size}-rotate-left.png` });
-    console.log(JSON.stringify({ size, rotateCard: true, pausedUnderIt: st.mode === 'paused', leftByButton: gone }));
+    // (R1) upright, then sideways again: the card is back
+    await p.setViewportSize({ width: H, height: W }); await sleep(500);
+    await p.setViewportSize({ width: W, height: H }); await sleep(600);
+    const back = await p.evaluate(() => getComputedStyle(document.getElementById('rotate')).display !== 'none');
+    console.log(JSON.stringify({ size, rotateCard: true, pausedUnderIt: st.mode === 'paused', leftByButton: after.gone, resumedHoldToStart: after.mode === 'play' && after.holding && after.hint && !after.pauseCard, backAfterUpright: back }));
     await p.context().close();
     continue;
   }

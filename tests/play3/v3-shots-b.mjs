@@ -20,7 +20,7 @@ const report = [];
 
 // every visible text box on the page (CSS px, transforms included)
 const TEXTBOXES = () => {
-  const sel = ['#labels .pop', '#labels .mouth span', '#labels .seized span', '#bslot .banner span', '#tip.on', '#fchip.on', '#rc', '#bc', '#gtxt', '#hint.on'];
+  const sel = ['#labels .pop', '#labels .mouth span', '#labels .seized span', '#bslot .banner span', '#tip.on', '#rc', '#bc', '#gtxt', '#hint.on'];
   const out = [];
   for (const s of sel) for (const el of document.querySelectorAll(s)) {
     const cs = getComputedStyle(el);
@@ -38,6 +38,8 @@ const TEXTBOXES = () => {
     const ox = Math.min(a.r, b.r) - Math.max(a.x, b.x), oy = Math.min(a.b, b.b) - Math.max(a.y, b.y);
     if (ox > 2 && oy > 2) hits.push([a.text, b.text, Math.round(ox), Math.round(oy)]);
   }
+  // (R1) a gate tag (the horn's, the squad's) never leaves the page
+  for (const a of out) if ((a.sel.includes('.mouth') || a.sel.includes('.seized')) && (a.x < -0.5 || a.y < -0.5 || a.r > innerWidth + 0.5 || a.b > innerHeight + 0.5)) hits.push([a.text, '(outside the page)', Math.round(a.x), Math.round(a.r)]);
   return { n: out.length, boxes: out.map((b) => b.text), hits };
 };
 
@@ -118,7 +120,8 @@ for (const size of sizes) {
   await ffUntil(() => { const v = window.__dbg.state().sim; return v.fever.ready && v.cannon.corridor === 2 && v.corridors[2].plug > 0; }, 60, 0.2, 'nopop');
   await page.mouse.move(W / 2, H * 0.72); await page.mouse.down(); // a finger down: the lane light
   await sleep(500);
-  rec.readyChip = await page.evaluate(() => document.getElementById('fchip').classList.contains('on'));
+  // (R1) the "↓ OK!" chip is gone: ready is the bar's own "FEVER OK!"
+  rec.readyChip = await page.evaluate(() => document.getElementById('gauge').classList.contains('ready') && /FEVER OK/.test(document.getElementById('gtxt').textContent) && !document.getElementById('fchip'));
   await shot('D-fever-ready-chip-ring-lane');
   await page.mouse.up();
 

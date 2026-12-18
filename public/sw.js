@@ -22,6 +22,8 @@ const AUDIO_FILES = /*__AUDIO_FILES__*/ [];
 const META_CACHE = 'gaterush-meta';
 const SCOPE = self.registration.scope;
 const abs = (p) => new URL(p, SCOPE).href;
+/** the absolute URLs of this build's own files (no query) */
+const PRE_SET = new Set(PRECACHE.map((u) => abs(u)));
 /** every cache a Gate Rush build ever made: v1 ('gate-rush-v1' / 'gate-rush-v2'), the live v2 ('snowline-<id>'), the
  *  unreleased v2 branch ('snowline-audio-<id>', 'grmeta-v2-clients') and v3 ('gaterush-...') */
 const LEGACY = ['gate-rush-v1', 'gate-rush-v2', 'grmeta-v2-clients'];
@@ -203,6 +205,10 @@ self.addEventListener('fetch', (event) => {
   const isHTML = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   if (isHTML) { event.respondWith(networkFirstHTML(event, req)); return; }
   if (url.pathname.includes('/audio/') && /\.(m4a|json)$/.test(url.pathname)) { event.respondWith(audioFirst(req)); return; }
+  // (R1) only this build's own files are cached (so a page of an OLDER build still open in a tab cannot put its files
+  // into this build's cache); anything else goes to the network untouched
+  const bare = url.origin + url.pathname;
+  if (!PRE_SET.has(bare)) return;
   if (url.pathname.includes('/assets/')) { event.respondWith(cacheFirst(req)); return; }
   event.respondWith(staleWhileRevalidate(event, req));
 });
