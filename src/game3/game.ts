@@ -75,6 +75,7 @@ export class Game {
   private readyBeep = 0;
   private flashK = 0;
   private rcScale = 1;
+  private rcShake = 0;
   private bcScale = 1;
   private shownR = -1;
   private shownA = -1;
@@ -893,12 +894,19 @@ export class Game {
     const rcEl = $('rc'), bcEl = $('bc');
     if (v) {
       const Rt = v.red.total, A = v.blue;
-      if (Rt !== this.shownR) { rcEl.textContent = fmt(Rt); if (Rt < this.shownR) this.rcScale = Math.max(this.rcScale, 1.06); this.shownR = Rt; }
+      if (Rt !== this.shownR) {
+        rcEl.textContent = fmt(Rt);
+        if (Rt < this.shownR) { this.rcScale = Math.max(this.rcScale, 1.06); if (this.shownR - Rt > Math.max(400, v.red.start * 0.006)) this.rcShake = 1; }
+        this.shownR = Rt;
+      }
       if (A !== this.shownA) { bcEl.textContent = fmt(A); if (A > this.shownA + 500) this.bcScale = Math.max(this.bcScale, 1.15); this.shownA = A; }
     }
     this.rcScale += (1 - this.rcScale) * Math.min(1, dt * 10);
     this.bcScale += (1 - this.bcScale) * Math.min(1, dt * 10);
-    rcEl.style.transform = `scale(${this.rcScale.toFixed(3)})`;
+    // (P2e B5) a big chunk falling shakes the red counter
+    this.rcShake = Math.max(0, this.rcShake - dt * 3.5);
+    const rx = this.rcShake > 0.01 ? Math.sin(performance.now() / 22) * 5 * this.rcShake : 0;
+    rcEl.style.transform = rx ? `translateX(${rx.toFixed(1)}px) scale(${this.rcScale.toFixed(3)})` : `scale(${this.rcScale.toFixed(3)})`;
     bcEl.style.transform = `scale(${this.bcScale.toFixed(3)})`;
     this.flashK = Math.max(0, this.flashK - dt * 1.8);
     $('flash').style.opacity = this.flashK.toFixed(3);

@@ -75,6 +75,9 @@ export class Scene3 {
   private towerRock = 0;
   private glowK = 0;
   private flagFall = 0;
+  /** P2e B5: the red total last frame (front-line puffs), and the puff accumulator */
+  private lastRedTotal = -1;
+  private puffAcc = 0;
   private doorT = -1;
   speedK = 0;
   private impacts: { t: number; power: number }[] = [];
@@ -202,7 +205,7 @@ export class Scene3 {
   }
 
   resetFx(): void {
-    this.hitstop = 0; this.castleShake = 0; this.towerRock = 0; this.glowK = 0; this.flagFall = 0; this.doorT = -1; this.speedK = 0;
+    this.hitstop = 0; this.castleShake = 0; this.towerRock = 0; this.glowK = 0; this.flagFall = 0; this.doorT = -1; this.speedK = 0; this.lastRedTotal = -1; this.puffAcc = 0;
     this.impacts.length = 0; this.loose.length = 0; this.giantT = -1; this.overT = -1; this.winT = -1;
     this.shakes = []; this.punch.t = this.punch.dur; this.dollyE.t = this.dollyE.dur;
     this.typeX = [CORR_X[0], CORR_X[1], CORR_X[2]]; this.typeFrom = this.typeX.slice(); this.typeTo = this.typeX.slice(); this.swingT = 1; this.swingFlash = 0;
@@ -602,7 +605,7 @@ export class Scene3 {
     const cx = lerp(ses.prevCx, s.cx, alpha);
     w.cart.x = cx;
     const ready = v.fever.ready;
-    w.cart.update(dt || dtR * 0.2, { firing: o.firing && !s.over, meter: v.fever.meter, ready, fever: v.fever.active, feverK: v.fever.leftS / (K.FEVER_T / HZ), cheer: s.over && s.win, gold: v.fever.active ? 1 : 0 });
+    w.cart.update(dt || dtR * 0.2, { firing: o.firing && !s.over, meter: v.fever.meter, ready, fever: v.fever.active, feverK: v.fever.leftS / (K.FEVER_T / HZ), cheer: s.over && s.win, gold: v.fever.active ? 1.6 + 0.4 * Math.sin(this.rigT * 7) : 0 });
     // damping: a small snow puff when the cannon settles (the corridor assist snap) - RULES-v2 5
     if (this.wasSliding && !v.cannon.sliding && !this.quiet) for (let k = 0; k < 5; k++) w.parts.spawn({ x: cx + (R() - 0.5) * 1.6, y: 0.2, z: CANNON_Z + 0.6 + (R() - 0.5) * 0.6, vx: (R() - 0.5) * 2, vy: 1.2 + R(), vz: 0.5, g: 4, drag: 1.5, life: 0.35, size: 0.4, grow: 1.5, color: '#FFFFFF', alpha: 0.85, kind: PK.Puff });
     this.wasSliding = v.cannon.sliding;
@@ -683,6 +686,17 @@ export class Scene3 {
     const avail = fZ - L.CASTLE_Z;
     const depth = share < 0.5 ? Math.max(0.6, avail) : redDepth(Rc, v.red.start, avail);
     w.red.update({ R: Rc, Rg: s.Rg, frontZ: fZ, depth, time: this.rigT, dt, contact: v.blue > 0, dents, squads, reinforce: v.reinforcements.active ? 5 : 0, clip });
+    // (P2e B5) snow puffs along the line where blue meets red, as many as what falls there
+    const fell = this.lastRedTotal >= 0 ? this.lastRedTotal - v.red.total : 0;
+    this.lastRedTotal = v.red.total;
+    if (fell > 0 && v.blue > 0 && !this.quiet && dt > 0) {
+      this.puffAcc += Math.min(6, fell / 260);
+      while (this.puffAcc >= 1) {
+        this.puffAcc -= 1;
+        const px = -INNER_HALF + 0.6 + R() * (INNER_HALF * 2 - 1.2);
+        w.parts.spawn({ x: px, y: 0.35, z: fZ + 0.15 + (R() - 0.5) * 0.5, vx: (R() - 0.5) * 1.6, vy: 1.4 + R() * 1.2, vz: (R() - 0.5) * 0.8, g: 5, drag: 1.4, life: 0.45, size: 0.5, grow: 1.6, color: R() < 0.5 ? '#FFFFFF' : '#FFE4E0', alpha: 0.85, kind: PK.Puff });
+      }
+    }
     if (!this.quiet) for (const p of w.red.poofs.slice(0, 4)) {
       w.parts.spawn({ x: p.x, y: 0.4, z: p.z, vx: (R() - 0.5) * 1.5, vy: 2.2, vz: -0.5, g: 5, drag: 1, life: 0.45, size: 0.42, grow: 1.5, color: '#FFE4E0', alpha: 0.85, kind: PK.Puff });
     }
