@@ -2,6 +2,7 @@
 // live gates, a flash on every pass) and the snow plugs (blocks of varied size that chip away one by one,
 // a dug trench behind the dig face, cracks on the next blocks, break debris).
 import * as THREE from 'three';
+import { paintedTexture } from './canvases';
 import { hull, merge, paint, paintBy, roundBox, triCount, xf } from '../../render/geom';
 import { toonMesh, type ToonMaterial } from '../../render/materials';
 import { Crowd } from '../../render/crowd';
@@ -40,14 +41,8 @@ function boardTexture(i: number): BoardTex {
   const [c, x] = canvas(TW, TH);
   const k = GATE_COL[i];
   const m = 8;
-  rr(x, m, m, TW - 2 * m, TH - 2 * m, 46); x.fillStyle = COL.navy; x.fill();
-  rr(x, m + 9, m + 9, TW - 2 * m - 18, TH - 2 * m - 18, 38); x.fillStyle = '#FFFFFF'; x.fill();
-  const g = x.createLinearGradient(0, m + 18, 0, TH - m - 18);
-  g.addColorStop(0, k.hi); g.addColorStop(0.45, k.base); g.addColorStop(1, k.sh);
-  rr(x, m + 18, m + 18, TW - 2 * m - 36, TH - 2 * m - 36, 30); x.fillStyle = g; x.fill();
-  x.globalAlpha = 0.35; x.fillStyle = '#FFFFFF';
-  rr(x, m + 34, m + 26, TW - 2 * m - 68, (TH - 2 * m) * 0.26, 18); x.fill();
-  x.globalAlpha = 1;
+  // the label is measured once (the camera solver needs the glyph box); the paint below only draws (P2e A1: it can
+  // run again when WebKit drops the canvas)
   const label = GATE_LABEL[i];
   let size = 180;
   x.font = `900 ${size}px ${FONT}`;
@@ -60,12 +55,25 @@ function boardTexture(i: number): BoardTex {
   const asc = mt.actualBoundingBoxAscent || size * 0.72;
   const desc = mt.actualBoundingBoxDescent || 0;
   const by = TH / 2 + (asc - desc) / 2;
-  x.lineJoin = 'round';
-  x.lineWidth = 22; x.strokeStyle = COL.navy; x.strokeText(label, TW / 2, by);
-  x.lineWidth = 9; x.strokeStyle = k.deep; x.strokeText(label, TW / 2, by);
-  x.fillStyle = '#FFFFFF'; x.fillText(label, TW / 2, by);
+  const paint = () => {
+    rr(x, m, m, TW - 2 * m, TH - 2 * m, 46); x.fillStyle = COL.navy; x.fill();
+    rr(x, m + 9, m + 9, TW - 2 * m - 18, TH - 2 * m - 18, 38); x.fillStyle = '#FFFFFF'; x.fill();
+    const g = x.createLinearGradient(0, m + 18, 0, TH - m - 18);
+    g.addColorStop(0, k.hi); g.addColorStop(0.45, k.base); g.addColorStop(1, k.sh);
+    rr(x, m + 18, m + 18, TW - 2 * m - 36, TH - 2 * m - 36, 30); x.fillStyle = g; x.fill();
+    x.globalAlpha = 0.35; x.fillStyle = '#FFFFFF';
+    rr(x, m + 34, m + 26, TW - 2 * m - 68, (TH - 2 * m) * 0.26, 18); x.fill();
+    x.globalAlpha = 1;
+    x.font = `900 ${size}px ${FONT}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'alphabetic';
+    x.lineJoin = 'round';
+    x.lineWidth = 22; x.strokeStyle = COL.navy; x.strokeText(label, TW / 2, by);
+    x.lineWidth = 9; x.strokeStyle = k.deep; x.strokeText(label, TW / 2, by);
+    x.fillStyle = '#FFFFFF'; x.fillText(label, TW / 2, by);
+  };
   const top = by - asc, bot = by + desc;
-  const t = new THREE.CanvasTexture(c);
+  const t = paintedTexture('board' + i, c, paint, true);
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;

@@ -8,6 +8,7 @@ import { Crowd } from '../../render/crowd';
 import { buildSoldier } from '../../render/models/soldier';
 import { PAL } from '../../render/palette';
 import { disposeTree, keep } from '../../render/dispose';
+import { paintedTexture } from './canvases';
 import { FONT } from '../../render/textures';
 import * as L from './layout';
 import { solve, evaluate, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, BOARD_W, BOARD_H, BOARD_Y, BOARD_TILT, INNER_HALF, SHAKE_MAX, DIV_X, CORR_NEAR, POST_H, GAUGE_H, FLAG_TOP_C, FLAG_TOP_S, SIDE_TOWER_X, CASTLE_TOP, type Solution } from './layout';
@@ -996,18 +997,20 @@ function chipTexture(mult = 3): THREE.Texture {
   const label = '×' + mult;
   const c = document.createElement('canvas');
   c.width = 128; c.height = 74;
-  const x = c.getContext('2d');
-  if (x) {
-    x.fillStyle = '#14234B';
-    x.beginPath(); x.roundRect(4, 6, 120, 62, 26); x.fill();
-    x.fillStyle = '#FFD84A';
-    x.beginPath(); x.roundRect(10, 12, 108, 50, 20); x.fill();
-    x.font = `900 46px ${FONT}`;
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 8; x.strokeStyle = '#8A4B00'; x.strokeText(label, 64, 39);
-    x.fillStyle = '#FFFFFF'; x.fillText(label, 64, 39);
-  }
-  const t = keep(new THREE.CanvasTexture(c));
+  const paint = () => {
+    const x = c.getContext('2d');
+    if (x) {
+      x.fillStyle = '#14234B';
+      x.beginPath(); x.roundRect(4, 6, 120, 62, 26); x.fill();
+      x.fillStyle = '#FFD84A';
+      x.beginPath(); x.roundRect(10, 12, 108, 50, 20); x.fill();
+      x.font = `900 46px ${FONT}`;
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.lineWidth = 8; x.strokeStyle = '#8A4B00'; x.strokeText(label, 64, 39);
+      x.fillStyle = '#FFFFFF'; x.fillText(label, 64, 39);
+    }
+  };
+  const t = keep(paintedTexture('chip' + mult, c, paint));
   chipTexs.set(mult, t);
   return t;
 }

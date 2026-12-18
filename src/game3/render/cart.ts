@@ -3,6 +3,7 @@
 // fires, cheering at the win), squash-and-stretch recoil, a muzzle flash, and a snowy turntable whose groove is
 // the FEVER meter (part of the world, not a UI ring).
 import * as THREE from 'three';
+import { paintedTexture } from './canvases';
 import { hull, merge, paint, paintBy, roundBox, xf } from '../../render/geom';
 import { blobMesh, toonMesh, type ToonMaterial } from '../../render/materials';
 import { PAL } from '../../render/palette';
@@ -56,36 +57,38 @@ function makeGunnerFaces(): THREE.CanvasTexture {
   c.width = S * 2; c.height = S * 2;
   const x = c.getContext('2d') as CanvasRenderingContext2D;
   const navy = PAL.navy;
-  const eye = (cx: number, cy: number, r: number) => {
-    x.fillStyle = '#FFFFFF'; x.beginPath(); x.ellipse(cx, cy, r * 1.08, r * 1.2, 0, 0, Math.PI * 2); x.fill();
-    x.lineWidth = 6; x.strokeStyle = navy; x.stroke();
-    x.fillStyle = navy; x.beginPath(); x.ellipse(cx, cy + r * 0.12, r * 0.72, r * 0.86, 0, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#FFFFFF';
-    x.beginPath(); x.ellipse(cx - r * 0.28, cy - r * 0.3, r * 0.3, r * 0.34, -0.3, 0, Math.PI * 2); x.fill();
-    x.beginPath(); x.arc(cx + r * 0.26, cy + r * 0.36, r * 0.12, 0, Math.PI * 2); x.fill();
+  const paint = () => {
+    const eye = (cx: number, cy: number, r: number) => {
+      x.fillStyle = '#FFFFFF'; x.beginPath(); x.ellipse(cx, cy, r * 1.08, r * 1.2, 0, 0, Math.PI * 2); x.fill();
+      x.lineWidth = 6; x.strokeStyle = navy; x.stroke();
+      x.fillStyle = navy; x.beginPath(); x.ellipse(cx, cy + r * 0.12, r * 0.72, r * 0.86, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#FFFFFF';
+      x.beginPath(); x.ellipse(cx - r * 0.28, cy - r * 0.3, r * 0.3, r * 0.34, -0.3, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.arc(cx + r * 0.26, cy + r * 0.36, r * 0.12, 0, Math.PI * 2); x.fill();
+    };
+    const cheeks = () => { x.fillStyle = 'rgba(255,120,150,0.85)'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(128 + s * 84, 178, 26, 16, 0, 0, Math.PI * 2); x.fill(); } };
+    const nose = () => {
+      x.fillStyle = '#FF8A2B'; x.beginPath(); x.moveTo(116, 152); x.lineTo(140, 152); x.lineTo(128, 182); x.closePath(); x.fill();
+      x.lineWidth = 4; x.strokeStyle = '#C2410C'; x.stroke();
+    };
+    const brows = (up: number) => { x.lineWidth = 9; x.lineCap = 'round'; x.strokeStyle = navy; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(128 + s * 26, 70 - up); x.lineTo(128 + s * 74, 62 - up * 1.6); x.stroke(); } };
+    const cell = (i: number, fn: () => void) => { x.save(); x.translate((i % 2) * S, Math.floor(i / 2) * S); fn(); x.restore(); };
+    cell(0, () => { cheeks(); for (const s of [-1, 1]) eye(128 + s * 52, 118, 33); nose(); x.lineWidth = 9; x.lineCap = 'round'; x.strokeStyle = navy; x.beginPath(); x.arc(128, 190, 26, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); });
+    cell(1, () => {
+      cheeks(); brows(4); for (const s of [-1, 1]) eye(128 + s * 52, 120, 34); nose();
+      x.fillStyle = navy; x.beginPath(); x.ellipse(128, 212, 30, 28, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#FF6F7E'; x.beginPath(); x.ellipse(128, 224, 18, 10, 0, 0, Math.PI * 2); x.fill();
+    });
+    cell(2, () => { cheeks(); x.lineWidth = 10; x.lineCap = 'round'; x.strokeStyle = navy; for (const s of [-1, 1]) { x.beginPath(); x.arc(128 + s * 52, 114, 24, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); } nose(); x.beginPath(); x.arc(128, 190, 26, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); });
+    cell(3, () => {
+      cheeks(); x.lineWidth = 11; x.lineCap = 'round'; x.strokeStyle = navy;
+      for (const s of [-1, 1]) { x.beginPath(); x.arc(128 + s * 52, 130, 24, 1.15 * Math.PI, 1.85 * Math.PI); x.stroke(); }
+      nose();
+      x.fillStyle = navy; x.beginPath(); x.arc(128, 192, 34, 0, Math.PI); x.closePath(); x.fill();
+      x.fillStyle = '#FF6F7E'; x.beginPath(); x.ellipse(128, 214, 18, 9, 0, 0, Math.PI * 2); x.fill();
+    });
   };
-  const cheeks = () => { x.fillStyle = 'rgba(255,120,150,0.85)'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(128 + s * 84, 178, 26, 16, 0, 0, Math.PI * 2); x.fill(); } };
-  const nose = () => {
-    x.fillStyle = '#FF8A2B'; x.beginPath(); x.moveTo(116, 152); x.lineTo(140, 152); x.lineTo(128, 182); x.closePath(); x.fill();
-    x.lineWidth = 4; x.strokeStyle = '#C2410C'; x.stroke();
-  };
-  const brows = (up: number) => { x.lineWidth = 9; x.lineCap = 'round'; x.strokeStyle = navy; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(128 + s * 26, 70 - up); x.lineTo(128 + s * 74, 62 - up * 1.6); x.stroke(); } };
-  const cell = (i: number, fn: () => void) => { x.save(); x.translate((i % 2) * S, Math.floor(i / 2) * S); fn(); x.restore(); };
-  cell(0, () => { cheeks(); for (const s of [-1, 1]) eye(128 + s * 52, 118, 33); nose(); x.lineWidth = 9; x.lineCap = 'round'; x.strokeStyle = navy; x.beginPath(); x.arc(128, 190, 26, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); });
-  cell(1, () => {
-    cheeks(); brows(4); for (const s of [-1, 1]) eye(128 + s * 52, 120, 34); nose();
-    x.fillStyle = navy; x.beginPath(); x.ellipse(128, 212, 30, 28, 0, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#FF6F7E'; x.beginPath(); x.ellipse(128, 224, 18, 10, 0, 0, Math.PI * 2); x.fill();
-  });
-  cell(2, () => { cheeks(); x.lineWidth = 10; x.lineCap = 'round'; x.strokeStyle = navy; for (const s of [-1, 1]) { x.beginPath(); x.arc(128 + s * 52, 114, 24, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); } nose(); x.beginPath(); x.arc(128, 190, 26, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); });
-  cell(3, () => {
-    cheeks(); x.lineWidth = 11; x.lineCap = 'round'; x.strokeStyle = navy;
-    for (const s of [-1, 1]) { x.beginPath(); x.arc(128 + s * 52, 130, 24, 1.15 * Math.PI, 1.85 * Math.PI); x.stroke(); }
-    nose();
-    x.fillStyle = navy; x.beginPath(); x.arc(128, 192, 34, 0, Math.PI); x.closePath(); x.fill();
-    x.fillStyle = '#FF6F7E'; x.beginPath(); x.ellipse(128, 214, 18, 9, 0, 0, Math.PI * 2); x.fill();
-  });
-  const t = new THREE.CanvasTexture(c);
+  const t = paintedTexture('faces', c, paint);
   t.anisotropy = 4;
   return t;
 }

@@ -3,6 +3,7 @@
 // draw calls. Everything that depends on the field depth reads the LIVE layout bindings and is rebuilt when the
 // solver changes the depth.
 import * as THREE from 'three';
+import { paintedTexture } from './canvases';
 import { hull, merge, paint, paintBy, roundBox, xf, flapBy, type Col } from '../../render/geom';
 import { toonMesh, type ToonMaterial } from '../../render/materials';
 import { makeCrackAtlas } from '../../render/textures';
@@ -89,67 +90,69 @@ export function buildFloor(): THREE.Mesh {
   const W = Math.round((FX1 - FX0) * PPU), H = Math.round((FZ1 - FZ0) * PPU);
   const [c, x] = canvas(W, H);
   const X = (wx: number) => (wx - FX0) * PPU, Z = (wz: number) => (wz - FZ0) * PPU;
-  const g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, THEME.floor[0]); g.addColorStop(0.5, THEME.floor[1]); g.addColorStop(1, THEME.floor[2]);
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  reseed(11);
-  for (let i = 0; i < 2600; i++) {
-    const px = rnd() * W, py = rnd() * H, r = 0.6 + rnd() * 1.6;
-    x.fillStyle = rnd() < 0.5 ? 'rgba(170,195,230,0.22)' : 'rgba(255,255,255,0.7)';
-    x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
-  }
-  // courtyard cobbles
-  const cx0 = X(-INNER_HALF), cx1 = X(INNER_HALF), cz0 = Z(CASTLE_Z), cz1 = Z(COURT_NEAR + 0.2);
-  x.fillStyle = THEME.court; x.fillRect(cx0, cz0, cx1 - cx0, cz1 - cz0);
-  const tile = 0.72 * PPU;
-  for (let row = 0; row * tile * 0.8 < cz1 - cz0; row++) {
-    const ty = cz0 + row * tile * 0.8;
-    for (let col = -1; col * tile < cx1 - cx0 + tile; col++) {
-      const tx = cx0 + col * tile + (row % 2 ? tile / 2 : 0);
-      const sh = 0.9 + rnd() * 0.1;
-      x.fillStyle = `rgb(${Math.round(THEME.cobble[0] * sh)},${Math.round(THEME.cobble[1] * sh)},${Math.round(THEME.cobble[2] * sh)})`;
-      rr(x, tx + 2, ty + 2, tile - 4, tile * 0.8 - 4, 6); x.fill();
+  const paint = () => {
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, THEME.floor[0]); g.addColorStop(0.5, THEME.floor[1]); g.addColorStop(1, THEME.floor[2]);
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    reseed(11);
+    for (let i = 0; i < 2600; i++) {
+      const px = rnd() * W, py = rnd() * H, r = 0.6 + rnd() * 1.6;
+      x.fillStyle = rnd() < 0.5 ? 'rgba(170,195,230,0.22)' : 'rgba(255,255,255,0.7)';
+      x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
     }
-  }
-  // corridors: pale stone flags (the white plugs and the slate walls separate from them)
-  const corr = (a: number, b: number) => {
-    x.fillStyle = THEME.corr; x.fillRect(X(a), Z(GATE_Z - 0.3), X(b) - X(a), Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
-    const tw = 0.95 * PPU, th = 0.8 * PPU;
-    let row = 0;
-    for (let ty = Z(GATE_Z - 0.3); ty < Z(CORR_NEAR + 0.4); ty += th, row++) {
-      for (let tx = X(a) - (row % 2 ? tw / 2 : 0); tx < X(b); tx += tw) {
-        const sh = 0.93 + rnd() * 0.07;
-        x.fillStyle = `rgb(${Math.round(THEME.flag[0] * sh)},${Math.round(THEME.flag[1] * sh)},${Math.round(THEME.flag[2] * sh)})`;
-        rr(x, Math.max(X(a), tx) + 1.5, ty + 1.5, Math.min(tw, X(b) - Math.max(X(a), tx)) - 3, th - 3, 4); x.fill();
+    // courtyard cobbles
+    const cx0 = X(-INNER_HALF), cx1 = X(INNER_HALF), cz0 = Z(CASTLE_Z), cz1 = Z(COURT_NEAR + 0.2);
+    x.fillStyle = THEME.court; x.fillRect(cx0, cz0, cx1 - cx0, cz1 - cz0);
+    const tile = 0.72 * PPU;
+    for (let row = 0; row * tile * 0.8 < cz1 - cz0; row++) {
+      const ty = cz0 + row * tile * 0.8;
+      for (let col = -1; col * tile < cx1 - cx0 + tile; col++) {
+        const tx = cx0 + col * tile + (row % 2 ? tile / 2 : 0);
+        const sh = 0.9 + rnd() * 0.1;
+        x.fillStyle = `rgb(${Math.round(THEME.cobble[0] * sh)},${Math.round(THEME.cobble[1] * sh)},${Math.round(THEME.cobble[2] * sh)})`;
+        rr(x, tx + 2, ty + 2, tile - 4, tile * 0.8 - 4, 6); x.fill();
       }
     }
+    // corridors: pale stone flags (the white plugs and the slate walls separate from them)
+    const corr = (a: number, b: number) => {
+      x.fillStyle = THEME.corr; x.fillRect(X(a), Z(GATE_Z - 0.3), X(b) - X(a), Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
+      const tw = 0.95 * PPU, th = 0.8 * PPU;
+      let row = 0;
+      for (let ty = Z(GATE_Z - 0.3); ty < Z(CORR_NEAR + 0.4); ty += th, row++) {
+        for (let tx = X(a) - (row % 2 ? tw / 2 : 0); tx < X(b); tx += tw) {
+          const sh = 0.93 + rnd() * 0.07;
+          x.fillStyle = `rgb(${Math.round(THEME.flag[0] * sh)},${Math.round(THEME.flag[1] * sh)},${Math.round(THEME.flag[2] * sh)})`;
+          rr(x, Math.max(X(a), tx) + 1.5, ty + 1.5, Math.min(tw, X(b) - Math.max(X(a), tx)) - 3, th - 3, 4); x.fill();
+        }
+      }
+    };
+    corr(-INNER_HALF, -DIV_X - DIV_T / 2);
+    corr(DIV_X + DIV_T / 2, INNER_HALF);
+    // centre corridor: the pale ice path with up-field chevrons (kept)
+    const pc0 = X(-1.82), pc1 = X(1.82);
+    x.fillStyle = THEME.path; x.fillRect(pc0, Z(GATE_Z - 0.3), pc1 - pc0, Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
+    x.strokeStyle = 'rgba(56,189,248,0.4)'; x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round';
+    for (let wz = CORR_NEAR - 0.4; wz > GATE_Z + 0.6; wz -= 1.05) {
+      x.beginPath(); x.moveTo(X(-0.7), Z(wz + 0.35)); x.lineTo(X(0), Z(wz)); x.lineTo(X(0.7), Z(wz + 0.35)); x.stroke();
+    }
+    // plaza: the cart's track (two rails with sleepers)
+    x.fillStyle = 'rgba(120,140,185,0.16)'; x.fillRect(X(-6.4), Z(CANNON_Z - 0.75), X(6.4) - X(-6.4), Z(CANNON_Z + 0.75) - Z(CANNON_Z - 0.75));
+    x.strokeStyle = 'rgba(105,125,175,0.55)'; x.lineWidth = 4;
+    for (const dz of [-0.62, 0.62]) { x.beginPath(); x.moveTo(X(-6.3), Z(CANNON_Z + dz)); x.lineTo(X(6.3), Z(CANNON_Z + dz)); x.stroke(); }
+    // soft wall shadows (light from the right)
+    const shadowStrip = (wx0: number, wx1: number, wz0: number, wz1: number) => {
+      const gr = x.createLinearGradient(X(wx1), 0, X(wx0), 0);
+      gr.addColorStop(0, 'rgba(60,80,140,0.36)'); gr.addColorStop(1, 'rgba(60,80,140,0)');
+      x.fillStyle = gr; x.fillRect(X(wx0), Z(wz0), X(wx1) - X(wx0), Z(wz1) - Z(wz0));
+    };
+    for (const wx of [-DIV_X, DIV_X]) shadowStrip(wx - DIV_T / 2 - 0.6, wx - DIV_T / 2, GATE_Z - 0.3, CORR_NEAR + 0.2);
+    shadowStrip(INNER_HALF - 0.6, INNER_HALF, CASTLE_Z, CORR_NEAR + 0.2);
+    shadowStrip(-OUT_X - OUT_T / 2 - 0.7, -OUT_X - OUT_T / 2, CASTLE_Z, CORR_NEAR + 0.2);
+    const cg = x.createLinearGradient(0, Z(CASTLE_Z), 0, Z(CASTLE_Z + 0.9));
+    cg.addColorStop(0, 'rgba(60,80,135,0.35)'); cg.addColorStop(1, 'rgba(60,80,135,0)');
+    x.fillStyle = cg; x.fillRect(X(-8), Z(CASTLE_Z), X(8) - X(-8), Z(CASTLE_Z + 0.9) - Z(CASTLE_Z));
   };
-  corr(-INNER_HALF, -DIV_X - DIV_T / 2);
-  corr(DIV_X + DIV_T / 2, INNER_HALF);
-  // centre corridor: the pale ice path with up-field chevrons (kept)
-  const pc0 = X(-1.82), pc1 = X(1.82);
-  x.fillStyle = THEME.path; x.fillRect(pc0, Z(GATE_Z - 0.3), pc1 - pc0, Z(CORR_NEAR + 0.4) - Z(GATE_Z - 0.3));
-  x.strokeStyle = 'rgba(56,189,248,0.4)'; x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round';
-  for (let wz = CORR_NEAR - 0.4; wz > GATE_Z + 0.6; wz -= 1.05) {
-    x.beginPath(); x.moveTo(X(-0.7), Z(wz + 0.35)); x.lineTo(X(0), Z(wz)); x.lineTo(X(0.7), Z(wz + 0.35)); x.stroke();
-  }
-  // plaza: the cart's track (two rails with sleepers)
-  x.fillStyle = 'rgba(120,140,185,0.16)'; x.fillRect(X(-6.4), Z(CANNON_Z - 0.75), X(6.4) - X(-6.4), Z(CANNON_Z + 0.75) - Z(CANNON_Z - 0.75));
-  x.strokeStyle = 'rgba(105,125,175,0.55)'; x.lineWidth = 4;
-  for (const dz of [-0.62, 0.62]) { x.beginPath(); x.moveTo(X(-6.3), Z(CANNON_Z + dz)); x.lineTo(X(6.3), Z(CANNON_Z + dz)); x.stroke(); }
-  // soft wall shadows (light from the right)
-  const shadowStrip = (wx0: number, wx1: number, wz0: number, wz1: number) => {
-    const gr = x.createLinearGradient(X(wx1), 0, X(wx0), 0);
-    gr.addColorStop(0, 'rgba(60,80,140,0.36)'); gr.addColorStop(1, 'rgba(60,80,140,0)');
-    x.fillStyle = gr; x.fillRect(X(wx0), Z(wz0), X(wx1) - X(wx0), Z(wz1) - Z(wz0));
-  };
-  for (const wx of [-DIV_X, DIV_X]) shadowStrip(wx - DIV_T / 2 - 0.6, wx - DIV_T / 2, GATE_Z - 0.3, CORR_NEAR + 0.2);
-  shadowStrip(INNER_HALF - 0.6, INNER_HALF, CASTLE_Z, CORR_NEAR + 0.2);
-  shadowStrip(-OUT_X - OUT_T / 2 - 0.7, -OUT_X - OUT_T / 2, CASTLE_Z, CORR_NEAR + 0.2);
-  const cg = x.createLinearGradient(0, Z(CASTLE_Z), 0, Z(CASTLE_Z + 0.9));
-  cg.addColorStop(0, 'rgba(60,80,135,0.35)'); cg.addColorStop(1, 'rgba(60,80,135,0)');
-  x.fillStyle = cg; x.fillRect(X(-8), Z(CASTLE_Z), X(8) - X(-8), Z(CASTLE_Z + 0.9) - Z(CASTLE_Z));
-  const t = new THREE.CanvasTexture(c);
+  const t = paintedTexture('floor', c, paint, true);
   t.anisotropy = 8;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -166,24 +169,26 @@ export function buildFloor(): THREE.Mesh {
 export function buildSkyCard(pitchDeg: number): THREE.Mesh {
   const CW = 512, CH = 256;
   const [c, x] = canvas(CW, CH);
-  const g = x.createLinearGradient(0, 0, 0, CH);
-  g.addColorStop(0, THEME.skyStops[0]); g.addColorStop(0.55, THEME.skyStops[1]); g.addColorStop(0.86, THEME.skyStops[2]); g.addColorStop(1, THEME.skyStops[3]);
-  x.fillStyle = g; x.fillRect(0, 0, CW, CH);
-  reseed(3);
-  for (let k = 0; k < 8; k++) {
-    const cx = rnd() * CW, cy = 110 + rnd() * 80, s = 10 + rnd() * 12;
-    x.fillStyle = THEME.clouds;
-    for (let b = 0; b < 5; b++) { x.beginPath(); x.ellipse(cx + (b - 2) * s * 0.8, cy + Math.abs(b - 2) * s * 0.18, s, s * 0.6, 0, 0, Math.PI * 2); x.fill(); }
-  }
-  const hill = (base: number, amp: number, colr: string, snowK: number) => {
-    x.fillStyle = colr; x.beginPath(); x.moveTo(0, CH);
-    for (let px = 0; px <= CW; px += 6) x.lineTo(px, base - amp * (0.55 + 0.45 * Math.sin(px * 0.027 + snowK) * Math.sin(px * 0.009 + 1.3)));
-    x.lineTo(CW, CH); x.closePath(); x.fill();
+  const paint = () => {
+    const g = x.createLinearGradient(0, 0, 0, CH);
+    g.addColorStop(0, THEME.skyStops[0]); g.addColorStop(0.55, THEME.skyStops[1]); g.addColorStop(0.86, THEME.skyStops[2]); g.addColorStop(1, THEME.skyStops[3]);
+    x.fillStyle = g; x.fillRect(0, 0, CW, CH);
+    reseed(3);
+    for (let k = 0; k < 8; k++) {
+      const cx = rnd() * CW, cy = 110 + rnd() * 80, s = 10 + rnd() * 12;
+      x.fillStyle = THEME.clouds;
+      for (let b = 0; b < 5; b++) { x.beginPath(); x.ellipse(cx + (b - 2) * s * 0.8, cy + Math.abs(b - 2) * s * 0.18, s, s * 0.6, 0, 0, Math.PI * 2); x.fill(); }
+    }
+    const hill = (base: number, amp: number, colr: string, snowK: number) => {
+      x.fillStyle = colr; x.beginPath(); x.moveTo(0, CH);
+      for (let px = 0; px <= CW; px += 6) x.lineTo(px, base - amp * (0.55 + 0.45 * Math.sin(px * 0.027 + snowK) * Math.sin(px * 0.009 + 1.3)));
+      x.lineTo(CW, CH); x.closePath(); x.fill();
+    };
+    hill(238, 26, THEME.hills[0], 0.4);
+    hill(247, 16, THEME.hills[1], 2.1);
+    hill(253, 8, THEME.hills[2], 4.0);
   };
-  hill(238, 26, THEME.hills[0], 0.4);
-  hill(247, 16, THEME.hills[1], 2.1);
-  hill(253, 8, THEME.hills[2], 4.0);
-  const t = new THREE.CanvasTexture(c);
+  const t = paintedTexture('sky', c, paint, true);
   const geo = new THREE.PlaneGeometry(40, 8);
   geo.translate(0, 4, 0);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, depthWrite: false }));

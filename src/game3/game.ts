@@ -5,6 +5,7 @@
 import { createAudio, type AudioEngine } from '../audio';
 import { InputController } from '../input/input';
 import { Scene3 } from './render/scene';
+import { lostCanvases, repaintCanvases, blankCanvases, canvasCount } from './render/canvases';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
 import { pickLesson, doneNow, doneChip, nudgeText, gaugeParts, maxPlacement, LINE_MIN_S, CAP_STUCK_S, NUDGE_AFTER_S, NUDGE_S, THUMB_UP_S, CUE_THUMB, CHIP_S, LINES, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
@@ -140,7 +141,7 @@ export class Game {
     this.input = new InputController(this.stageEl);
     this.audio = createAudio();
     this.audio.setMuted(this.save.mute);
-    this.input.onGesture = () => { if (this.audio.status === 'off' && this.mode === 'play') this.audio.unlock(); };
+    this.input.onGesture = () => { if (this.audio.status === 'off' && this.mode === 'play') this.unlockAudio(); };
     this.input.onFirstTouch = () => { /* the loop reads touchedOnce (hold-to-start) */ };
     this.scene.layout(this.app, true);
     this.scene.setStage(1);
@@ -151,6 +152,8 @@ export class Game {
     window.visualViewport?.addEventListener('scroll', onResize);
     this.wireUi();
     this.wireVisibility();
+    // P2e A1: a restored WebGL context re-uploads textures from their canvases - make sure those are painted
+    this.scene.gl.domElement.addEventListener('webglcontextrestored', () => this.scheduleCanvasCheck(300));
     this.showTitle();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -195,7 +198,7 @@ export class Game {
       const stars = id === 0 ? this.save.practice : this.save.stars[id - 1] || 0;
       if (id === 0) b.classList.add('practice');
       b.innerHTML = `<span class="n">${id === 0 ? 'れ' : id}</span><span class="t">${info.name}<small>${open || !info.ready ? info.sub : 'まえの ステージを クリア'}</small></span><span class="s">${(id === 0 ? [1, 2] : [1, 2, 3]).map((k) => `<b class="${k <= stars ? 'on' : ''}">★</b>`).join('')}</span>`;
-      if (open) b.addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.audio.startMusic(); this.begin(id); });
+      if (open) b.addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.audio.startMusic(); this.begin(id); });
       list.appendChild(b);
     }
     this.screen('select');
@@ -203,24 +206,48 @@ export class Game {
 
   private wireUi(): void {
     $('b-start').addEventListener('click', () => {
-      this.audio.unlock(); this.audio.sfx('game_start'); this.audio.startMusic();
+      this.unlockAudio(); this.audio.sfx('game_start'); this.audio.startMusic();
       // the very first start goes straight into the practice stage; once it is cleared, the title leads to the select
       if (this.hasPractice() && this.save.practice <= 0) this.begin(0); else this.showSelect();
     });
-    $('b-back').addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.showTitle(); });
-    $('pause').addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.pause(); });
+    $('b-back').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.showTitle(); });
+    $('pause').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.pause(); });
     $('snd').addEventListener('click', () => {
-      this.audio.unlock();
+      this.unlockAudio();
       this.save.mute = !this.save.mute;
       this.audio.setMuted(this.save.mute);
       store.writeSave3(this.save);
       this.soundIcon();
     });
     $('b-resume').addEventListener('click', () => this.resume());
-    $('b-pretry').addEventListener('click', () => { this.audio.unlock(); this.audio.setPaused(false); this.begin(this.stageId, undefined, true, this.params); });
-    $('b-psel').addEventListener('click', () => { this.audio.unlock(); this.audio.setPaused(false); this.showSelect(); });
+    $('b-pretry').addEventListener('click', () => { this.unlockAudio(); this.audio.setPaused(false); this.begin(this.stageId, undefined, true, this.params); });
+    $('b-psel').addEventListener('click', () => { this.unlockAudio(); this.audio.setPaused(false); this.showSelect(); });
     $('scr-hidden').addEventListener('pointerup', () => this.resume());
     this.soundIcon();
+  }
+  /** every audio unlock (a gesture) - and the canvas check after it: a rejected AudioContext.resume() is what made
+   *  WebKit drop every 2D canvas drawn around that moment on device (P2e A1) */
+  private unlockAudio(): void {
+    this.audio.unlock();
+    this.scheduleCanvasCheck(600);
+  }
+  /** P2e A1: probe the world's opaque canvases (one pixel each) a moment from now; repaint + re-upload when empty */
+  private canvasT = 0;
+  private canvasTries = 0;
+  canvasHeals = 0;
+  scheduleCanvasCheck(ms = 500): void {
+    clearTimeout(this.canvasT);
+    this.canvasT = window.setTimeout(() => this.canvasCheck(), ms);
+  }
+  canvasCheck(): string[] {
+    const lost = lostCanvases();
+    if (lost.length) {
+      repaintCanvases();
+      this.canvasHeals++;
+      // (WebKit may still be dropping canvases: look again shortly, a few times)
+      if (++this.canvasTries < 5) this.scheduleCanvasCheck(500);
+    } else this.canvasTries = 0;
+    return lost;
   }
   /** the practice stage exists (the sim's stage 0, or the debug stand-in) */
   hasPractice(): boolean { return !!(STAGES as Record<number, unknown>)[0] || !!this.practiceParams; }
@@ -233,6 +260,7 @@ export class Game {
         if (this.mode === 'play') { this.mode = 'hidden'; this.input.release(); this.input.enabled = false; this.screen('hidden'); }
       } else {
         this.audio.onVisible();
+        this.scheduleCanvasCheck(500);
       }
     });
     window.addEventListener('pagehide', () => this.audio.onHidden());
@@ -248,7 +276,7 @@ export class Game {
   }
   resume(): void {
     if (this.mode !== 'paused' && this.mode !== 'hidden') return;
-    this.audio.unlock();
+    this.unlockAudio();
     this.audio.setPaused(false);
     this.screen(null);
     this.mode = 'play';
@@ -317,12 +345,13 @@ export class Game {
     this.clearBanners();
     this.scene.dolly(0.2, 1.4);
     this.last = performance.now();
+    this.scheduleCanvasCheck(500);
     if (!hold) this.startPlay();
   }
   private startPlay(): void {
     this.holding = false;
     $('hint').classList.remove('on');
-    this.audio.unlock();
+    this.unlockAudio();
     this.audio.startMusic();
     if (!this.save.seen.aim && this.stageId !== 0) this.tip('ゆびを よこに うごかして ねらう', 2.4);
   }
@@ -727,9 +756,9 @@ export class Game {
         <div class="row"><button class="btn" id="r-retry" data-ui>もういちど</button></div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
     }
-    $('r-retry').addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.begin(ses.stageId, undefined, true, this.params); });
-    $('r-sel').addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.showSelect(); });
-    document.getElementById('r-next')?.addEventListener('click', () => { this.audio.unlock(); this.audio.sfx('ui_tap'); this.begin(ses.stageId + 1, undefined, true, this.params); });
+    $('r-retry').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.begin(ses.stageId, undefined, true, this.params); });
+    $('r-sel').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.showSelect(); });
+    document.getElementById('r-next')?.addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.begin(ses.stageId + 1, undefined, true, this.params); });
     this.screen('result');
   }
 
@@ -992,6 +1021,10 @@ export function installDebug(g: Game): void {
     /** debug-only stand-in for the practice stage while the sim has no stage 0 (tests); null clears it */
     practiceParams: (p: Record<string, unknown> | null) => { g.practiceParams = p; return g.hasPractice(); },
     lesson: () => g.lessonNow(),
+    // P2e A1: blank every live canvas texture (what WebKit's drop does); the canvas check state; run the check now
+    blankCanvases: () => blankCanvases(),
+    canvases: () => ({ count: canvasCount(), lost: lostCanvases(), heals: g.canvasHeals }),
+    canvasCheck: () => g.canvasCheck(),
     lossTip: () => g.lossTip(),
     freeze: (on = true) => { g.frozen = !!on; },
     autoplay: (on = true, kind: 'plan' | 'newcomer' = 'plan') => { g.auto = !!on; g.autoKind = kind; if (on && g.holding) g.input.touchedOnce = true; },
