@@ -227,8 +227,22 @@ export class Game {
     $('b-credits').addEventListener('click', (e) => {
       e.preventDefault();
       const f = $('credits-frame') as HTMLIFrameElement;
-      f.onload = () => { try { const b = f.contentDocument?.getElementById('back'); if (b) b.style.display = 'none'; } catch { /* other origin: leave it */ } };
-      if (!f.src) f.src = 'credits.html';
+      // (P2f A3) the frame can never stay on a foreign site or blank: a fresh credits page on every open; links inside
+      // open OUTSIDE the game (a new window - Safari, in the installed app); every text in it at least 16 px
+      f.onload = () => {
+        try {
+          const d = f.contentDocument;
+          if (!d || !/credits\.html/.test(d.location.pathname)) return;
+          const b = d.getElementById('back'); if (b) b.style.display = 'none';
+          for (const a of Array.from(d.querySelectorAll('a[href]'))) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
+          if (!d.getElementById('v3-credits-style')) {
+            const st = d.createElement('style'); st.id = 'v3-credits-style';
+            st.textContent = 'body,p,li,small,span,a,h3,.en{font-size:max(16px,1em) !important} h3,.en,small{font-size:16px !important}';
+            d.head.appendChild(st);
+          }
+        } catch { /* not the credits page: the next open reloads it */ }
+      };
+      f.src = 'credits.html?v3=' + Date.now();
       this.screen('credits');
     });
     $('b-credits-back').addEventListener('click', () => { this.audio.sfx('ui_tap'); this.screen('title'); });
