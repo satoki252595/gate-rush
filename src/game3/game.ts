@@ -170,7 +170,13 @@ export class Game {
     requestAnimationFrame((t) => this.frame(t));
   }
   private resizeT = 0;
+  /** P2f A4: the "turn the phone" card is up (a phone held sideways): a running game pauses under it */
+  private rotateCheck(): void {
+    const el = document.getElementById('rotate');
+    if (el && getComputedStyle(el).display !== 'none' && this.mode === 'play' && this.ses && !this.ses.over && !this.holding) this.pause();
+  }
   private relayout(): void {
+    this.rotateCheck();
     this.scene.layout(this.app, false, () => { if (this.ses) this.scene.setStage(this.stageId); });
     this.input.setTravel(this.scene.travelPerU());
   }

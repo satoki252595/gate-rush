@@ -57,7 +57,7 @@ for (const size of sizes) {
         const u = (g.ghostT % 1.4) / 1.4;
         if (u > 0.62 && u < 0.78) { const tg = sc.corridorTargetPx(l.ghost.c); const m = new DOMMatrix(getComputedStyle(gh).transform); rest = { tip: { x: m.e + 19, y: m.f + 5 }, target: tg }; }
       }
-      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - 90 + 2, H: innerHeight, W: innerWidth, rest, line: l.text };
+      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text };
     });
     if (f.over) break;
     n++;

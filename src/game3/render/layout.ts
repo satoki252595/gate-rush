@@ -84,6 +84,13 @@ export function setDepth(e: number): void {
 export const HUD_H = 52;
 /** bottom band kept for the FEVER gauge on the parapet (CSS px) */
 export const GAUGE_H = 90;
+/** P2f A4: a SHORT page (iPhone SE 1st gen in Safari, small landscape-ish windows) cannot hold the whole picture at the
+ *  full bands: under SHORT_H px the HUD band, the bottom band (pill + gauge, smaller there) and the gate plates' text
+ *  floor shrink (the plates are in-scene numerals; every DOM text stays >= 16 px) */
+export const SHORT_H = 520;
+export const hudBand = (H: number) => (H < SHORT_H ? 44 : HUD_H);
+export const bottomBand = (H: number) => (H < SHORT_H ? 76 : GAUGE_H);
+export const plateTextMin = (H: number) => (H < SHORT_H ? 14 : 16.4);
 /** screen margin for cannon, ring and boards (CSS px) */
 export const MARGIN = 6;
 /** peak additive shake (world units, camera + target translate together) */
@@ -145,7 +152,7 @@ export function evaluate(pitch: number, fov: number, D: number, tz: number, W: n
     for (let k = 0; k < 16; k++) {
       const a = (k / 16) * Math.PI * 2;
       const q = pr(cx + Math.cos(a) * RING_R, 0.02, CANNON_Z + Math.sin(a) * RING_R);
-      v += over(m - q.x) + over(q.x - (W - m)) + over(q.y - (H - GAUGE_H));
+      v += over(m - q.x) + over(q.x - (W - m)) + over(q.y - (H - bottomBand(H)));
     }
   }
   const [lo, hi] = cannonBand(H);
@@ -159,10 +166,10 @@ export function evaluate(pitch: number, fov: number, D: number, tz: number, W: n
     const bl = pr(...boardPoint(gx, -BOARD_W / 2, -BOARD_H / 2));
     const br = pr(...boardPoint(gx, BOARD_W / 2, -BOARD_H / 2));
     for (const q of [tl, tr, bl, br]) v += over(m - q.x) + over(q.x - (W - m));
-    v += over(HUD_H + 4 - Math.min(tl.y, tr.y));
+    v += over(hudBand(H) + 4 - Math.min(tl.y, tr.y));
     textPx = Math.min(textPx, (bl.y - tl.y) * textFrac);
   }
-  v += over(16.4 - textPx) * 3;
+  v += over(plateTextMin(H) - textPx) * 3;
   // gate bases and board bottoms above the cart top
   const cartTop = pr(0, CART_H, CANNON_Z - CART_HD);
   v += over(g.y + 8 - cartTop.y);
@@ -171,7 +178,7 @@ export function evaluate(pitch: number, fov: number, D: number, tz: number, W: n
   // castle: every flag tip below the HUD band (judges: the pills touched the tower tops), strip >= 70 px
   const fc = pr(0, FLAG_TOP_C, CASTLE_Z - 1.3), fs = pr(SIDE_TOWER_X, FLAG_TOP_S, CASTLE_Z - 0.75);
   const flagY = Math.min(fc.y, fs.y);
-  v += over(HUD_H + 4 - flagY);
+  v += over(hudBand(H) + 4 - flagY);
   const roof = pr(0, CASTLE_TOP, CASTLE_Z - 1.3);
   const cbase = pr(0, 0, CASTLE_Z);
   const castlePx = cbase.y - roof.y;

@@ -177,6 +177,26 @@
   .st .t{flex:1;font-size:19px;font-weight:900;line-height:1.2;word-break:keep-all}
   .st .t small{display:block;font-size:16px;font-weight:700;color:#4A5A86}
   .st .s{flex:none;font-size:20px;letter-spacing:1px;color:#C9D2E6}
+  /* (P2f A4) narrow pages (320-340 px): the two counters must not run into each other */
+  @media (max-width: 345px){
+    #hud{gap:4px;padding:4px 5px 0}
+    .count{font-size:20px;gap:3px;padding:0 7px 0 3px}
+    .count .ico{width:22px;height:22px}
+    .hbtn{width:36px;height:36px}
+  }
+  /* (P2f A4) a phone held sideways: the picture cannot keep its sizes - ask to turn it */
+  #rotate{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#79B6E6;color:#fff;
+    font-size:26px;font-weight:900;-webkit-text-stroke:6px #14234B;paint-order:stroke fill;text-align:center;pointer-events:auto}
+  #rotate svg{width:64px;height:64px}
+  @media (orientation: landscape) and (max-height: 519px){ #rotate{display:flex} }
+  /* (P2f A4) pages under 520 px tall: the layout's bottom band is 76 px (layout.ts bottomBand), so the gauge, the line
+     pill and the hold hint sit lower and a little slimmer; every text stays >= 16 px */
+  @media (max-height: 519px){
+    #gauge{bottom:8px;height:26px;border-radius:13px}
+    #gtxt{font-size:16px}
+    #tip{bottom:38px;font-size:16px;padding:4px 12px}
+    #hint{bottom:36px;font-size:21px}
+  }
   /* short pages (375x549): six cards (practice + 5 stages) and the back button must fit; text stays >= 16 px */
   @media (max-height: 620px){
     #scr-select{gap:8px;padding:10px 16px}
@@ -264,6 +284,7 @@
         <button class="btn white" id="b-psel" data-ui>ステージ</button>
       </div>
     </div>
+    <div id="rotate" data-ui><svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="44" rx="5" fill="#fff" stroke="#14234B" stroke-width="4"/><path d="M50 40a18 18 0 0 1-16 16" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round"/><path d="M31 52l4 4-4 4" fill="none" stroke="#14234B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div>たてに もって あそんでね</div></div>
     <div class="screen scrim" id="scr-hidden" data-ui>
       <div class="tapmsg">タップで つづける</div>
     </div>

@@ -12,7 +12,7 @@ import { paintedTexture } from './canvases';
 import { FONT } from '../../render/textures';
 import * as L from './layout';
 import { PLUG_Z0 } from './layout';
-import { solve, evaluate, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, BOARD_W, BOARD_H, BOARD_Y, BOARD_TILT, INNER_HALF, SHAKE_MAX, DIV_X, CORR_NEAR, POST_H, GAUGE_H, FLAG_TOP_C, FLAG_TOP_S, SIDE_TOWER_X, CASTLE_TOP, type Solution } from './layout';
+import { solve, evaluate, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, BOARD_W, BOARD_H, BOARD_Y, BOARD_TILT, INNER_HALF, SHAKE_MAX, DIV_X, CORR_NEAR, POST_H, bottomBand, FLAG_TOP_C, FLAG_TOP_S, SIDE_TOWER_X, CASTLE_TOP, type Solution } from './layout';
 import { buildFloor, buildSkyCard, buildScenery, buildWalls, buildCastle, buildFort, setTheme, THEME, LANTERNS, WALL_H_CORR, type Castle } from './art';
 import { buildGates, boardTextures, Plugs, GATE_COL, type Gates } from './gates';
 import { Cart } from './cart';
@@ -265,7 +265,7 @@ export class Scene3 {
   }
   /** the parapet sits in the thumb band: its top edge just above the FEVER gauge band */
   private placeFort(): void {
-    const want = this.pageH - GAUGE_H + 2;
+    const want = this.pageH - bottomBand(this.pageH) + 2;
     let best = CANNON_Z + 2.5, bd = 1e9;
     for (let z = CANNON_Z + 1.8; z < 16; z += 0.05) {
       const y = this.projectPx(new THREE.Vector3(0, 0.62, z)).y;
