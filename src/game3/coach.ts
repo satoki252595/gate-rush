@@ -32,7 +32,8 @@ export function lossTipKey(c: CoachStats): TipKey {
   if (c.maxReadyIdleS >= 5) return 'fever';
   // (P2g A1) waiting at the gate a horn named, before the squad stood: the meter starves there (the squad strikes the
   // busiest gate, so waiting pins the cannon to a gate whose share is already full)
-  if ((c.hornWaitS ?? 0) >= WAIT_TOTAL_S && (c.horns ?? 0) >= WAIT_HORNS) return 'wait';
+  // (R1) a squad also left standing 5 s or more: the squad tip comes first
+  if ((c.hornWaitS ?? 0) >= WAIT_TOTAL_S && (c.horns ?? 0) >= WAIT_HORNS) return c.maxSquadStandS >= 5 ? 'squad' : 'wait';
   if ((c.maxCapS ?? 0) > 10) return 'stall';
   if (c.maxSquadStandS >= 5) return 'squad';
   if (c.goldShare < 0.1) return 'glow';

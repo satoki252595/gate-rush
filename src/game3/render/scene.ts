@@ -321,6 +321,8 @@ export class Scene3 {
   /** screen x of corridor c at the cannon's row (where a finger would steer to aim at it) */
   corridorPx(c: number): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.3, CANNON_Z)); return { x: p.x, y: p.y }; }
   /** P2e A4: the thing a drag lesson points at - the front of the corridor's snow (where its plug faces the cannon) */
+  /** R1: the top of a corridor's gate plate (CSS px): the squad pointer's arrow points down at it from above */
+  gateTopPx(c: number): { x: number; y: number } { const p = this.projectPx(this.boardPt(CORR_X[c], 0, BOARD_H / 2)); return { x: p.x, y: p.y }; }
   corridorTargetPx(c: number): { x: number; y: number } { const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.7, PLUG_Z0 + 0.25)); return { x: p.x, y: p.y }; }
   /** the corridor the cart stands in (-1 over a wall band) */
   cannonCorridor(): number { const x = this.w ? this.w.cart.x : 0; return CORR_X.findIndex((cx) => Math.abs(x - cx) < 1.5); }
@@ -393,16 +395,25 @@ export class Scene3 {
     this.mouthEl[c] = el;
     const bar = el.querySelector('b') as HTMLElement;
     bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: inS * 1000, easing: 'linear', fill: 'forwards' });
-    this.placeLabel(el, c, 1.85);
+    this.placeLabel(el, c, 0, true);
   }
-  /** a label centred on the corridor floor `dz` u in front of the arch (the mouth, where a squad will stand) */
-  private placeLabel(el: HTMLElement, c: number, dz: number): void {
-    const p = this.projectPx(new THREE.Vector3(CORR_X[c], 0.2, L.GATE_Z + dz));
-    const wd = el.offsetWidth || 120, ht = el.offsetHeight || 30;
+  /** remove every gate tag (the horn's and the squad's) */
+  clearTags(): void {
+    for (const el of [...this.mouthEl, ...this.seizedEl]) el?.remove();
+    this.mouthEl.fill(null); this.seizedEl.fill(null);
+  }
+  /** a label centred on the corridor floor `dz` u in front of the arch (the mouth, where a squad will stand); `arch`
+   *  (R1, the horn's tag): centred on the arch itself, half way up its posts, under the plate. Measured every frame and
+   *  kept inside the page (it wraps at a space if the page is narrower than the tag). */
+  private placeLabel(el: HTMLElement, c: number, dz: number, arch = false, minTop = 0): void {
+    const p = this.projectPx(arch ? new THREE.Vector3(CORR_X[c], 0.3 + POST_H * 0.5, L.GATE_Z) : new THREE.Vector3(CORR_X[c], 0.2, L.GATE_Z + dz));
+    const wd = el.offsetWidth, ht = el.offsetHeight;
+    if (!wd || !ht) { el.style.visibility = 'hidden'; return; } // not laid out yet: placed next frame
+    el.style.visibility = '';
     const x0 = Math.max(4, Math.min(this.pageW - wd - 4, p.x - wd / 2));
     // never over the gate's board: the tag starts below the board's lower edge (on small pages the mouth is short)
     const boardBottom = this.projectPx(this.boardPt(CORR_X[c], 0, -BOARD_H / 2)).y;
-    const top = Math.max(56, p.y - ht / 2, boardBottom + 4);
+    const top = Math.min(this.pageH - ht - 4, Math.max(56, p.y - ht / 2, boardBottom + 4, minTop));
     el.style.transform = `translate(${x0.toFixed(0)}px, ${top.toFixed(0)}px)`;
   }
   private seizedTag(c: number, on: boolean, text = 'とられた!'): void {
@@ -786,7 +797,9 @@ export class Scene3 {
       // the golden gate tints the ARCH white-gold (never the board): solid while it burns, flickering before
       const gq = gp[c];
       const goldA = gq.burn ? 0.6 * gq.burnK : gq.tele ? 0.5 * gq.flicker * (0.3 + 0.7 * gq.teleK) : 0;
-      if (goldA > tintA && !stopped) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.93, 0.6, goldA);
+      // (R1) the gate a horn names: its arch pulses red while the horn is up ("which gate" is never a question)
+      if (ann && !stopped && !s.over) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.18, 0.14, 0.42 + 0.22 * Math.sin(this.rigT * 9));
+      else if (goldA > tintA && !stopped) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.93, 0.6, goldA);
       else if (stopped) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.55 : 0.7, 0.12, 0.14, tintA);
       else (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(pu > dim || flash ? 1 : 0.6, pu > dim || flash ? 1 : 0.65, pu > dim || flash ? 1 : 0.8, tintA);
       w.gates.arches[g].scale.setScalar(1 + pu * 0.1);
@@ -811,13 +824,17 @@ export class Scene3 {
         }
       }
       // horn banner / seized tag follow the arch
-      if (this.mouthEl[c] && !ann) { this.mouthEl[c]!.remove(); this.mouthEl[c] = null; }
-      if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 1.85);
-      if (this.seizedEl[c]) this.placeLabel(this.seizedEl[c]!, c, 2.5);
+      // (R1) every tag goes when the stage is over (a horn still up at the end used to stay over the result card)
+      if (this.mouthEl[c] && (!ann || s.over)) { this.mouthEl[c]!.remove(); this.mouthEl[c] = null; }
+      if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 0, true);
       // the mouth tag: "とまった!" while a squad stands, "とられた!" once seized
-      const tag = seized ? 'とられた!' : stopped ? 'とまった! うって!' : null;
+      const tag = s.over ? null : seized ? 'とられた!' : stopped ? 'とまった! うって!' : null;
       if (tag) this.seizedTag(c, true, tag); else if (this.seizedEl[c]) this.seizedTag(c, false);
     }
+    // (R1) the squads' tags go below any horn tag (the horn's sits on its arch): two red tags never sit on each other
+    let hornBottom = 0;
+    for (const el of this.mouthEl) if (el && el.style.visibility !== 'hidden') { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(el.style.transform); if (m) hornBottom = Math.max(hornBottom, +m[2] + el.offsetHeight); }
+    for (let c = 0; c < 3; c++) if (this.seizedEl[c]) this.placeLabel(this.seizedEl[c]!, c, 2.5, false, hornBottom ? hornBottom + 4 : 0);
     this.flushPops(now);
     // ---- castle: cracks as the horde falls, windows glow when hit, flags whip, the door bursts at the win
     const shareAll = v.red.start > 0 ? v.red.total / v.red.start : 1;

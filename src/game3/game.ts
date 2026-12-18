@@ -8,7 +8,7 @@ import { Scene3 } from './render/scene';
 import { lostCanvases, repaintLost, newHealRound, blankCanvases, canvasCount, canvasList, setBlankBirth } from './render/canvases';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
-import { MISSES_FOR_TAP_CUE, CUE_TAP } from './lessons';
+import { MISSES_FOR_TAP_CUE, CUE_TAP, CUE_TAP_NOW, FLICK_TO_TAP_S, SQUAD_POINTER_UNTIL, drag } from './lessons';
 import { pickLesson, doneNow, doneChip, nudgeText, gaugeParts, maxPlacement, LINE_MIN_S, CAP_STUCK_S, NUDGE_AFTER_S, NUDGE_S, THUMB_UP_S, CUE_THUMB, CHIP_S, LINES, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
 import { fmt } from './view';
 import * as store from './storage3';
@@ -150,6 +150,8 @@ export class Game {
   /** P2g A1: the cannon's corridor when the current horn sounded (-2: no horn up), and whether it moved to the named gate */
   private annFromC = -2;
   private annMoved = false;
+  /** R1: horns this run, counted in the tick (fast-forward too) */
+  private hornsTicked = 0;
   private sentBack = false;
   /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
   private ffing = false;
@@ -182,10 +184,16 @@ export class Game {
     requestAnimationFrame((t) => this.frame(t));
   }
   private resizeT = 0;
-  /** P2f A4: the "turn the phone" card is up (a phone held sideways): a running game pauses under it */
+  /** P2f A4: the "turn the phone" card is up (a phone held sideways): a running game pauses under it. R1: after
+   *  "このまま あそぶ" the card stays away until the phone has been upright again (then it is back the next time). */
+  private rotateMq: MediaQueryList | null = (() => { try { return window.matchMedia('(orientation: landscape) and (max-height: 519px) and (pointer: coarse)'); } catch { return null; } })();
+  /** R1: the game was paused BY the turn card (leaving the card resumes it, hold-to-start) */
+  private rotatePaused = false;
   private rotateCheck(): void {
     const el = document.getElementById('rotate');
-    if (el && getComputedStyle(el).display !== 'none' && this.mode === 'play' && this.ses && !this.ses.over && !this.holding) this.pause();
+    if (!el) return;
+    if (this.rotateMq && !this.rotateMq.matches) el.classList.remove('gone');
+    if (getComputedStyle(el).display !== 'none' && this.mode === 'play' && this.ses && !this.ses.over && !this.holding) { this.pause(); this.rotatePaused = true; }
   }
   private relayout(): void {
     this.rotateCheck();
@@ -214,6 +222,7 @@ export class Game {
   private hudOn(on: boolean): void { $('hud').classList.toggle('off', !on); $('gauge').classList.toggle('off', !on); }
   showTitle(): void {
     this.endRunTelemetry('quit');
+    this.scene.clearTags();
     this.mode = 'title'; this.ses = null; this.holding = false;
     this.input.enabled = false; this.input.release();
     $('hint').classList.remove('on');
@@ -275,7 +284,12 @@ export class Game {
     });
     $('b-credits-back').addEventListener('click', () => { this.audio.sfx('ui_tap'); this.screen('title'); });
     // (P2g B1) the turn card can be left: a short wide touch screen that is not a phone held sideways (a split view)
-    $('b-rotate-go').addEventListener('click', () => { this.audio.sfx('ui_tap'); $('rotate').classList.add('gone'); this.relayout(); });
+    $('b-rotate-go').addEventListener('click', () => {
+      this.audio.sfx('ui_tap'); $('rotate').classList.add('gone'); this.relayout();
+      // (R1) a game the card paused resumes as the pause screen does (hold-to-start), not on the pause card
+      if (this.rotatePaused && this.mode === 'paused') this.resume();
+      this.rotatePaused = false;
+    });
     $('pause').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.pause(); });
     $('snd').addEventListener('click', () => {
       this.unlockAudio();
@@ -352,6 +366,7 @@ export class Game {
   }
   resume(): void {
     if (this.mode !== 'paused' && this.mode !== 'hidden') return;
+    this.rotatePaused = false;
     this.unlockAudio();
     this.audio.setPaused(false);
     this.screen(null);
@@ -387,7 +402,7 @@ export class Game {
       onFlickReject: () => { if (this.mode === 'play' && this.ses && !this.ses.over && !this.holding) this.tele.rejectedFlicks++; },
       // P2d: a right thumb flicks down AND sideways; the ring tap is wider; a tap on the gauge or the FEVER chip pops
       flickRatio: 1.2, ringR: 64,
-      tapPopRects: () => [$('gauge').getBoundingClientRect(), $('fchip').getBoundingClientRect()],
+      tapPopRects: () => [$('gauge').getBoundingClientRect()],
       // a stroke that was meant as a flick but is not one (up, too sideways) while FEVER is ready: the flick ghost
       // shakes and its arrow pulses down
       onFlickMiss: () => {
@@ -416,7 +431,7 @@ export class Game {
     // the player without the dig line)
     const freshLessons = stageId === 0 && this.save.practice <= 0;
     if (!freshLessons) for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
-    this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.annFromC = -2; this.annMoved = false; this.scene.mouthText = 'てきが くる!';
+    this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.annFromC = -2; this.annMoved = false; this.hornsTicked = 0; this.scene.mouthText = 'てきが くる!';
     this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
     this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
     this.lineSince = 0; this.upSince = -1; this.chipUntil = -1; $('tipok').classList.remove('on');
@@ -497,13 +512,15 @@ export class Game {
     // (P2g A1) the time the cannon waits in an announced corridor it MOVED to after the horn, before the squad stands (the
     // loss tip 'wait'; a cannon that was there already and never moves is a stall, not a wait)
     if (s.annC >= 0) {
-      if (this.annFromC === -2) this.annFromC = v.cannon.corridor;
-      if (v.cannon.corridor === s.annC && this.annFromC !== s.annC) {
+      if (this.annFromC === -2) { this.annFromC = v.cannon.corridor; this.hornsTicked++; }
+      // (R1) from the run's SECOND horn: the first horn's tag says only "てきが くる!", not yet when to go
+      if (this.hornsTicked >= 2 && v.cannon.corridor === s.annC && this.annFromC !== s.annC) {
         this.tele.hornWaitS += DT;
         if (!this.annMoved) { this.annMoved = true; this.tele.hornMoves++; }
       }
     } else { this.annFromC = -2; this.annMoved = false; }
     if (this.stageId === 0) this.teach(s, v);
+    else if (this.realPointer(v)) { /* the squad line holds the band */ }
     else if (!this.capTipRun && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S) {
       // real stages: the same stall line as a first-times tip, at most once a run and twice a save
       this.capTipRun = true;
@@ -513,6 +530,15 @@ export class Game {
     this.prevMg = s.mg.slice();
   }
 
+  /** R1: on a real stage, the squad pointer: the line and the arrow over the gate of a standing squad the cart is not in
+   *  (until three answered squads in a save). Returns true while it holds the line band. */
+  private pointerLine = false;
+  private realPointer(v: SimView): boolean {
+    const pc = this.squadPointerC(v);
+    if (pc >= 0) { this.showLine(LINES.squad); this.arrowC = pc; this.arrowSquad = true; this.pointerLine = true; return true; }
+    if (this.pointerLine) { this.pointerLine = false; this.arrowC = -1; this.arrowSquad = false; if (this.lineKey === LINES.squad) this.tip('', 0); }
+    return false;
+  }
   /** P2d: the meter is filled per gate type, each up to K.FEVER_GATE_CAP of FILL. Is the gate in use (the cannon's
    *  corridor, or the last one over a wall band) at its cap while the meter is not full? Since when? */
   private capWatch(s: Session3['s'], v: SimView): void {
@@ -605,7 +631,15 @@ export class Game {
     let ghost: Ghost = show && show === want ? show.ghost : null;
     // (a fast-forward plays a held thumb)
     if (!this.input.down && !this.ffing) { if (this.upSince < 0) this.upSince = s.t; } else this.upSince = -1;
+    // (R1) a standing squad in a gate the cart is not in gets its line and the arrow over that gate every time, until the
+    // player has answered three squads in a save (the FEVER lines keep their precedence)
+    const pointC = this.squadPointerC(v);
+    const pointer = pointC >= 0 && (!show || !['fever', 'aimFever'].includes(show.key));
+    if (pointer) { text = LINES.squad; ghost = drag(pointC, c); }
     if (performance.now() < this.tapCueUntil && v.fever.ready) { text = CUE_TAP; ghost = { kind: 'tap' }; }
+    // (R1) the FEVER step: a first-timer who has not popped 4 s after the flick line gets the tap on the bar instead
+    else if (show && show.key === 'fever' && !this.lessonDone.fever && v.fever.ready && s.t - this.lessonSince >= FLICK_TO_TAP_S) { text = CUE_TAP_NOW; ghost = { kind: 'tap' }; }
+    else if (pointer) { /* the squad line stays as it is (no nudge, no thumb cue over it) */ }
     else if (this.upSince >= 0 && s.t - this.upSince > THUMB_UP_S) { text = CUE_THUMB; ghost = null; this.lineSince = s.t; }
     else if (show && s.t - this.lineSince >= NUDGE_AFTER_S) {
       // the same undone line for 8 s: say it another way for a moment, then the line again
@@ -616,6 +650,15 @@ export class Game {
     this.ghostMode = ghost;
     // (P2g A3) the arrow belongs to the line on screen (or its nudge), not to the hand: a cue in its place takes it away
     this.arrowC = show && show.target !== undefined && text !== null && (text === show.line || text === nudgeText(show, c)) ? show.target : -1;
+    if (text === LINES.squad) this.arrowC = pointC >= 0 ? pointC : -1; // (R1) the squad line: the arrow over its gate
+    this.arrowSquad = text === LINES.squad;
+  }
+  /** R1: the corridor of a squad standing in a gate the cart is not in, while the save has fewer than three answered
+   *  squads (-1 otherwise) */
+  private squadPointerC(v: SimView): number {
+    if (this.save.answered >= SQUAD_POINTER_UNTIL) return -1;
+    const c = v.cannon.corridor;
+    return v.corridors.findIndex((cv, k) => !!cv.squad && cv.squad.state !== 'announced' && k !== c && cv.plug === 0);
   }
   /** the line (or cue) in the tip band; re-asserted every tick so nothing can leave a lesson without its line */
   private showLine(line: string): void {
@@ -706,6 +749,8 @@ export class Game {
       case 'seized': a.sfx('line_break'); this.banner('warn', 'ゲートを とられた!', 1700); break;
       case 'squadClear':
         if (e.by === 'stream') a.sfx('lane_clear');
+        // (R1) squads answered with the stream, counted in the save (the squad pointer stays until three)
+        if (e.by === 'stream' && this.save.answered < 99) { this.save.answered++; store.writeSave3(this.save); }
         // (P2f A0) the squad the player was told to answer is gone: send them back to feeding the gates, once a run
         if (e.by === 'stream' && !this.sentBack && (this.stageId === 0 ? !!this.shown.squad : this.hornLineRun)) {
           this.sentBack = true;
@@ -807,6 +852,7 @@ export class Game {
   }
 
   private onEnd(ses: Session3): void {
+    this.scene.clearTags();
     this.endAt = performance.now();
     this.lesson = null; this.ghostMode = null; this.arrowC = -1; this.tip('', 0);
     if (ses.stageId === 1 && !this.save.seen.ghostRun) { this.save.seen.ghostRun = true; store.writeSave3(this.save); }
@@ -864,20 +910,24 @@ export class Game {
     card.classList.add('settling');
     this.cardTimers.push(window.setTimeout(() => card.classList.remove('settling'), 300));
     if (r.win) {
-      // (rounded DOWN to one decimal: an unearned star never shows the target number)
-      // (P2e B2: short - whole percent ROUNDED DOWN, so an unearned star never shows the target number)
-      const pct = Math.floor(sc.goldShare * 100 + 1e-9) + '%', need = Math.round(sc.goldStar * 100) + '%';
-      const rows: [boolean, string, string][] = [
+      const rows: [boolean, string, string, boolean?][] = [
         [sc.clear, 'クリア', `しろを おとした (${r.time.toFixed(0)}びょう)`],
         [sc.noSeize, 'ゲートを まもった', sc.seized > 0 ? `とられた ゲート: ${sc.seized}` : 'いちども とられなかった'],
       ];
       // the gold-rush star only on the real stages (its threshold is not calibrated for the practice stage)
       // (P2f B4) an unearned third star says what to do, in kana; the practice shows it greyed and says when it starts
-      if (ses.stageId !== 0) rows.push([sc.goldRush, 'ゴールドラッシュ', sc.goldRush ? `${pct} / めやす ${need}` : `ひかる ゲートを もっと つかおう (${pct} / ${need})`]);
+      // (R1) the third star on ONE line, no raw percentages: what to do and a small three-step meter ("あと すこし!"
+      // within 5 points of the line; "ゴールドラッシュ!" and a full meter once earned)
+      if (ses.stageId !== 0) {
+        const steps = sc.goldRush ? 3 : Math.max(0, Math.min(2, Math.floor((sc.goldShare / Math.max(1e-6, sc.goldStar)) * 3)));
+        const close = !sc.goldRush && (sc.goldStar - sc.goldShare) * 100 <= 5;
+        const meter = `<b class="meter" data-steps="${steps}">${[0, 1, 2].map((k) => `<u class="${k < steps ? 'on' : ''}"></u>`).join('')}</b>`;
+        rows.push([sc.goldRush, sc.goldRush ? 'ゴールドラッシュ!' : close ? 'あと すこし!' : 'ひかる ゲートを もっと つかおう', meter, true]);
+      }
       else rows.push([false, 'ゴールドラッシュ', 'ステージ1 から']);
       // (P2e B2) the stars arrive one by one (with their sound); the way forward is always the first, blue button
       const next = ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button>' : ses.stageId < LAST_STAGE ? '<button class="btn blue big" id="r-next" data-ui>つぎへ</button>' : '';
-      card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}" style="--i:${i}"><i>★</i><span>${t}<small>${why}</small></span></div>`).join('')}</div>
+      card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why, one], i) => `<div class="star${got ? ' got' : ''}${one ? ' one' : ''}" data-star="${i + 1}" style="--i:${i}">${one ? `<b class="ico"><i>★</i>${why}</b><span class="line">${t}</span>` : `<i>★</i><span>${t}<small>${why}</small></span>`}</div>`).join('')}</div>
         <div class="row">${next}<button class="btn" id="r-retry" data-ui>もういちど</button></div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
       rows.forEach(([got], i) => { if (got) this.cardTimers.push(window.setTimeout(() => { if (this.mode === 'result') this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }); }, 250 + i * 280)); });
@@ -956,6 +1006,8 @@ export class Game {
     el.classList.toggle('on', on);
     el.classList.toggle('fk', on && !!mode && mode.kind === 'flick');
     el.classList.toggle('miss', on && missK > 0 && ready);
+    // (R1) the FEVER step points at the bar: the bar itself bounces while the flick is shown
+    $('gauge').classList.toggle('cue', on && !!mode && (mode.kind === 'flick' || mode.kind === 'tap'));
     if (!on || !mode) return;
     this.ghostT += dt;
     const a = this.scene.cannonPx();
@@ -963,10 +1015,15 @@ export class Game {
     const y0 = a.y - 6;
     let x = a.x, y = y0, op = 1;
     if (mode.kind === 'flick') {
-      // a thumb that rests, then flicks down fast (1.2 s loop)
+      // (R1) a thumb that rests on the parapet under the cart, then flicks down fast ONTO the bar (1.2 s loop): the hand
+      // never covers the gunner's face or a gate plate, and the move ends on the bar it is about
       const u = (this.ghostT % 1.2) / 1.2;
       const k = u < 0.45 ? 0 : Math.min(1, (u - 0.45) / 0.15);
-      y = a.y - 130 + k * k * 80; // above the cart, clear of the tip band
+      const gr = $('gauge').getBoundingClientRect(), sr = this.stageEl.getBoundingClientRect();
+      const cartBottom = this.scene.rects().cannon.bottom;
+      const yA = cartBottom + 2, yB = gr.top - sr.top + gr.height * 0.45;
+      x = Math.max(gr.left - sr.left + 26, Math.min(gr.right - sr.left - 26, a.x));
+      y = yA + k * k * Math.max(18, yB - yA);
       op = u < 0.1 ? u / 0.1 : u > 0.75 ? Math.max(0, (1 - u) / 0.25) : 1;
     } else if (mode.kind === 'tap') {
       // tapping the FEVER gauge (0.9 s loop): the fingertip comes down on it and lifts
@@ -999,14 +1056,16 @@ export class Game {
    *  so a glance that catches the hand in mid-travel still reads the target. Its one owner is that LINE (`arrowC`, set
    *  with the line every tick): it goes when the line goes, whether the hand is drawn or not; run every frame. */
   private arrowC = -1;
+  /** R1: the arrow points at a standing squad's gate (from above its plate, clear of the squad's tag) */
+  private arrowSquad = false;
   private targetMark(): void {
     const el = $('target');
-    const g = this.stageId === 0 ? this.arrowC : -1;
+    const g = this.arrowC;
     const on = g >= 0 && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
     if (!on) return;
-    const b = this.scene.corridorTargetPx(g);
-    el.style.transform = `translate(${(b.x - 18).toFixed(0)}px, ${(b.y - 64).toFixed(0)}px)`;
+    const b = this.arrowSquad ? this.scene.gateTopPx(g) : this.scene.corridorTargetPx(g);
+    el.style.transform = `translate(${(b.x - 18).toFixed(0)}px, ${(b.y - (this.arrowSquad ? 52 : 64)).toFixed(0)}px)`;
   }
   private hud(v: SimView | null, dt: number, dn: number): void {
     this.ghost(dt);
@@ -1083,7 +1142,6 @@ export class Game {
         else el.style.width = '0';
       }
       g.classList.toggle('ready', ready && !fever);
-      $('fchip').classList.toggle('on', ready && !fever && this.mode === 'play');
       g.classList.toggle('fever', fever);
       g.classList.toggle('cap', stuck);
       const txt = fever ? 'FEVER!' : ready ? 'FEVER OK!' : stuck ? 'ほかの ゲート!' : 'FEVER';

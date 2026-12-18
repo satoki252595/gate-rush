@@ -7,6 +7,11 @@ export type Ghost = { kind: 'drag'; c: number } | { kind: 'wiggle' } | { kind: '
 /** P2e B4: after this many answered up-flicks in a run, the gauge is pointed at ("ここを タップでも OK") */
 export const MISSES_FOR_TAP_CUE = 2;
 export const CUE_TAP = 'ここを タップでも OK';
+/** R1: the FEVER step falls back to a tap on the bar when a first-timer has not popped this long (s) after the line */
+export const FLICK_TO_TAP_S = 4;
+export const CUE_TAP_NOW = 'ここを タップ!';
+/** R1: a standing squad gets its pointer (line + arrow) until the player has answered this many squads in a save */
+export const SQUAD_POINTER_UNTIL = 3;
 /** `preempt`: a squad or FEVER line may cut the 2.5 s of the line on screen; `target` (P2g A3): the corridor a dig /
  *  big-snow / stall / glow line sends the player to - the gold arrow stands over it while THIS line is up (the ghost may be
  *  off: the cart is already there) */
@@ -76,7 +81,7 @@ export interface LessonInput {
 /** what the player has done (persisted by the game) */
 export type Done = Partial<Record<LessonKey, boolean>>;
 
-const drag = (c: number, cannonC: number): Ghost => (cannonC === c ? null : { kind: 'drag', c });
+export const drag = (c: number, cannonC: number): Ghost => (cannonC === c ? null : { kind: 'drag', c });
 
 /** the lesson to show now (null: nothing to teach right now). Aim first (it gives up 5 s after the first touch); then
  *  the flick once the meter has stood full 3 s while a squad stands (FEVER clears it too); a squad; FEVER at a full

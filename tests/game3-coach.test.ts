@@ -47,6 +47,7 @@ describe('loss tip: one, from what the player did not do, in the brief order', (
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4 })).toBe('wait');
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxCapS: 20 })).toBe('wait');
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxReadyIdleS: 6 })).toBe('fever');
+    expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxSquadStandS: 5 })).toBe('squad'); // (R1) a squad left 5 s first
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, dug: 0 })).toBe('dig');
     expect(lossTipKey({ ...good, hornWaitS: 3.9, horns: 3 })).toBe('chase'); // short in all
     expect(lossTipKey({ ...good, hornWaitS: 6, horns: 1 })).toBe('chase'); // one horn only
