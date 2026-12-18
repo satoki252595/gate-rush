@@ -52,7 +52,9 @@ const REQ = {
   // averages more than 1.5 stars"; stage 2 is the step - the worst single idea <= 50% and centre-only <= 5%
   single: { 2: 0.5, 3: 0.15 },
   centre: { 1: 0.05, 2: 0.05 },
-  singleStars: { 1: 1.5 },
+  // R1 (director): stage 1 single ideas at most 1.8 mean stars, and a player who never defends never gets three
+  singleStars: { 1: 1.8 },
+  noDefendThree: { 1: true },
   plannerTime: { 1: [45, 60], 2: [55, 75], 3: [55, 75] },
   newcomer: { 1: [0.6, 0.8], 2: [0.45, 0.65] },
 };
@@ -178,6 +180,11 @@ for (const st of STAGE_LIST) {
     const keyOf = { 'planner never defends': 'never-defend', 'planner never digs x99': 'never-x99' };
     const ms = singles.map(([n]) => { const rs = X[keyOf[n] || n]; const d = [0, 1, 2, 3].map((k) => rs.filter((r) => (r.win ? r.stars : 0) === k).length); return [n, d.reduce((a, c, k) => a + c * k, 0) / rs.length, d]; }).sort((a, b) => b[1] - a[1]);
     gate(st, 'e', 'single-idea mean stars (worst first; runs with 0/1/2/3 stars)', ms.slice(0, 4).map(([n, m, d]) => `${n} ${m.toFixed(2)} [${d.join('/')}]`).join('; '), ms[0][1] <= REQ.singleStars[st], `each <= ${REQ.singleStars[st]}`);
+  }
+  if (REQ.noDefendThree[st]) {
+    // the players that never answer a squad: the planner that never defends and biggest-open (it skips halted gates)
+    const three = (k) => X[k].filter((r) => r.win && r.stars === 3).length;
+    gate(st, 'e', 'players who never defend: runs with three stars (planner never defends / biggest-open)', `${three('never-defend')} / ${three('biggest-open')}`, three('never-defend') === 0 && three('biggest-open') === 0, 'none');
   }
   const gap = W('h25') - W('ign25');
   gate(st, 'f', 'glow matters: reading plan vs best glow-ignoring plan, 25% slips', `${pc(W('h25'))} vs ${pc(W('ign25'))} (${(100 * gap).toFixed(0)} points)`, gap >= 0.25, '>= 25 points');
