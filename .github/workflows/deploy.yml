@@ -25,6 +25,9 @@ jobs:
       # v2 balance CI (npm run test:bots / test:tension) no longer gates a deploy - v2 is not shipped any more.
       - run: npm run test:unit
       - run: npm run build
+      # (R1.1) every file the build ships must have a known origin and licence: this exits 1 on a file it does not know
+      # (it rewrites LICENSES.md in the runner's checkout only; dist/ is what is deployed)
+      - run: node tools/release/licenses.mjs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
