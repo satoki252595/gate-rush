@@ -7,6 +7,12 @@
 // a wider lens, so the subject sits inside the platform's circular safe zone (a circle of 80 % diameter) and the
 // picture still fills the square. The social card: a later moment of a stage-1 run - the cart feeding an open gate and
 // the blue flood in the courtyard, no squad in a lane - full-bleed on the left, the title on the right.
+// (R1.2) Shot at a 480 px wide page (the game's stage is at most 480 px wide: a wider page has page-coloured strips at
+// its sides) at 3x, edge to edge; every size is scaled straight from that frame and saved as 8-bit RGB PNG - no palette,
+// no dithering, no alpha. The icon's gunner is a little larger and nearer the centre than in R1.1; the maskable shot
+// looks lower, so the whole cart with the gunner and the x99 plate sit inside the 80 % circle. The card is encoded at
+// JPEG 92 without chroma subsampling, and the screenshot panel fades into the sky over its last 90 px (its hard edge
+// with a 10 px shadow read as a seam).
 // Writes: icons/icon-512.png, icons/icon-192.png, icons/icon-maskable-512.png, icons/apple-touch-icon.png (180,
 // opaque), icons/favicon.png (64), social-card.jpg (1200x630) and the raw frames under .scratch/icons/.
 import { chromium } from 'playwright';
@@ -33,8 +39,8 @@ async function page(W, H, dpr) {
 }
 /** the icon shot: stage 1, both snows open, 9 s played without a FEVER pop, then the cart in the x99 corridor firing
  *  for 1.5 s (bodies streaming through its gate); the camera low behind the cart, looking at that gate */
-async function iconShot(name, fov, ty) {
-  const p = await page(512, 512, 2);
+async function iconShot(name, fov, ty, px = -4.3, tx = -4.3) {
+  const p = await page(480, 480, 3);
   await p.evaluate(() => {
     const d = window.__dbg, g = d.game;
     d.startStage(1, 1203, false);
@@ -43,9 +49,9 @@ async function iconShot(name, fov, ty) {
     d.ff(9, 'nopop');
     s.cx = -4.3; s.tx = -4.3; g.ses.prevCx = -4.3; g.input.targetX = -4.3;
   });
-  await p.mouse.move(256, 400); await p.mouse.down();
+  await p.mouse.move(240, 380); await p.mouse.down();
   await sleep(1500);
-  await p.evaluate(([fov, ty]) => { const sc = window.__dbg.game.scene; sc.basePos.set(-4.3, 4.4, 13.5); sc.baseTgt.set(-4.3, ty, -1.2); sc.baseFov = fov; }, [fov, ty]);
+  await p.evaluate(([fov, ty, px, tx]) => { const sc = window.__dbg.game.scene; sc.basePos.set(px, 4.4, 13.5); sc.baseTgt.set(tx, ty, -1.2); sc.baseFov = fov; }, [fov, ty, px, tx]);
   await p.addStyleTag({ content: HIDE });
   await sleep(900);
   const f = join(raw, name + '.png');
@@ -53,8 +59,10 @@ async function iconShot(name, fov, ty) {
   await p.context().close();
   return f;
 }
-const icon = await iconShot('icon-src', 32, 2.05);
-const mask = await iconShot('icon-maskable-src', 47, 1.95);
+const icon = await iconShot('icon-src', 30, 1.2);
+// (the maskable camera stands a little to the right and looks a little left: the cart stays centred and the parapet's
+// blue rail in front of it runs at a slight slant instead of along one pixel row)
+const mask = await iconShot('icon-maskable-src', 47, -1.0, -3.8, -4.9);
 // the social card's frame: stage 1 played by the plan (it pops FEVER) to a winning moment - the blue army past the
 // gates and ahead of the red horde, the cart in an open gate's corridor, no squad standing or announced, no FEVER
 let wide;
@@ -75,14 +83,13 @@ let wide;
   await p.context().close();
 }
 
-const sq = join(raw, 'icon-square.png'), msq = join(raw, 'icon-maskable-square.png');
-magick(icon, '-resize', '1024x1024', sq);
-magick(mask, '-resize', '1024x1024', msq);
-magick(sq, '-resize', '512x512', join(out, 'icons/icon-512.png'));
-magick(sq, '-resize', '192x192', join(out, 'icons/icon-192.png'));
-magick(sq, '-resize', '180x180', '-background', SKY, '-alpha', 'remove', '-alpha', 'off', join(out, 'icons/apple-touch-icon.png'));
-magick(sq, '-resize', '64x64', join(out, 'icons/favicon.png'));
-magick(msq, '-resize', '512x512', join(out, 'icons/icon-maskable-512.png'));
+// every size straight from the 1440 px frame: Lanczos, 8-bit RGB (colour type 2), no palette, no dithering, no alpha
+const png = (src, n, f) => magick(src, '-filter', 'Lanczos', '-resize', `${n}x${n}!`, '-background', SKY, '-alpha', 'remove', '-alpha', 'off', '-depth', '8', '-strip', '-define', 'png:color-type=2', 'PNG24:' + join(out, f));
+png(icon, 512, 'icons/icon-512.png');
+png(icon, 192, 'icons/icon-192.png');
+png(icon, 180, 'icons/apple-touch-icon.png');
+png(icon, 64, 'icons/favicon.png');
+png(mask, 512, 'icons/icon-maskable-512.png');
 // a check picture: the maskable icon with the safe-zone circle drawn on it (not shipped)
 magick(join(out, 'icons/icon-maskable-512.png'), '-fill', 'none', '-stroke', '#FF00FF', '-strokewidth', '3', '-draw', 'circle 256,256 256,51', join(raw, 'icon-maskable-safezone.png'));
 // social card 1200x630: the play frame full-bleed on the left, the title and a line on the right, composed in the
@@ -90,8 +97,7 @@ magick(join(out, 'icons/icon-maskable-512.png'), '-fill', 'none', '-stroke', '#F
 const cardHtml = join(raw, 'card.html');
 const src = fs.readFileSync(wide).toString('base64');
 fs.writeFileSync(cardHtml, `<!doctype html><meta charset="utf-8"><body style="margin:0;width:1200px;height:630px;overflow:hidden;background:linear-gradient(#79B6E6,#CFE6F8);font-family:'Hiragino Maru Gothic ProN','Arial Rounded MT Bold',sans-serif">
-<div style="position:absolute;left:0;top:0;width:640px;height:630px;overflow:hidden"><img src="data:image/png;base64,${src}" style="position:absolute;left:-10px;top:-150px;width:660px"></div>
-<div style="position:absolute;left:640px;top:0;width:10px;height:630px;background:linear-gradient(90deg,rgba(20,35,75,.25),rgba(20,35,75,0))"></div>
+<div style="position:absolute;left:0;top:0;width:660px;height:630px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 86%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 86%,transparent 100%)"><img src="data:image/png;base64,${src}" style="position:absolute;left:-10px;top:-150px;width:660px"></div>
 <div style="position:absolute;left:680px;top:150px;width:500px;color:#fff;-webkit-text-stroke:10px #14234B;paint-order:stroke fill;font-weight:900;font-size:86px;line-height:1.1">ゲート<br>ラッシュ</div>
 <div style="position:absolute;left:684px;top:380px;width:500px;color:#14234B;font-weight:900;font-size:36px;line-height:1.45">ゲートで なかまを ふやして<br>ゆきの おしろを おとそう!</div>
 </body>`);
@@ -99,14 +105,11 @@ fs.writeFileSync(cardHtml, `<!doctype html><meta charset="utf-8"><body style="ma
   const p = await (await b.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })).newPage();
   await p.goto('file://' + fs.realpathSync(cardHtml));
   await sleep(300);
-  await p.screenshot({ path: join(out, 'social-card.jpg'), type: 'jpeg', quality: 86 });
+  await p.screenshot({ path: join(raw, 'social-card.png') });
   await p.context().close();
+  magick(join(raw, 'social-card.png'), '-alpha', 'off', '-strip', '-sampling-factor', '4:4:4', '-quality', '92', join(out, 'social-card.jpg'));
 }
 await b.close();
-// small files: the icons as 256-colour PNGs (no metadata), the card as a JPEG
-for (const f of ['icons/icon-512.png', 'icons/icon-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png']) {
-  magick(join(out, f), '-strip', '-dither', 'FloydSteinberg', '-colors', '256', 'PNG8:' + join(out, f));
-}
 for (const f of ['icons/icon-512.png', 'icons/icon-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'social-card.jpg']) {
-  console.log(f, magick(join(out, f), '-format', '%wx%h %[channels]', 'info:').toString());
+  console.log(f, magick(join(out, f), '-format', '%wx%h %[channels] %[type] depth %z', 'info:').toString());
 }
