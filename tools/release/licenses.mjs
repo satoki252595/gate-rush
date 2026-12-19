@@ -31,7 +31,8 @@ const rows = [];
 const unknown = [];
 for (const f of files) {
   const r = rule(f);
-  if (!r) unknown.push(f); else rows.push(`| \`${f}\` | ${r[0]} | ${r[1]} |`);
+  // (content-hashed names are listed by pattern, so the list stays true for every build)
+  if (!r) unknown.push(f); else rows.push(`| \`${f.replace(/^(assets\/[\w]+)-[\w-]+\.(js|css)$/, '$1-*.$2')}\` | ${r[0]} | ${r[1]} |`);
 }
 const md = `# Licences of the shipped files
 
