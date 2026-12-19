@@ -1,6 +1,6 @@
 // v3 saves: a NEW key (the live v2 save `grs3` is never touched), tolerant parsing, unlocks, best stars / times.
 import { describe, it, expect } from 'vitest';
-import { SAVE_KEY_V3, TELEMETRY_KEY_V3, SAVE_KEY_V2, defaultSave3, parseSave3, unlocked, recordResult, loadSave3, v2Mute } from '../src/game3/storage3';
+import { SAVE_KEY_V3, TELEMETRY_KEY_V3, SAVE_KEY_V2, defaultSave3, parseSave3, unlocked, recordResult, loadSave3, writeSave3, v2Mute, _resetMem } from '../src/game3/storage3';
 import { SAVE_KEY } from '../src/game/storage';
 
 describe('v3 saves', () => {
@@ -55,6 +55,7 @@ describe('v3 saves', () => {
 describe('R1: the release and the saves that exist', () => {
   /** a fake localStorage in node, recording every write */
   function fakeWindow(init: Record<string, string>) {
+    _resetMem(); // (writes of earlier tests without a window stayed in memory)
     const data: Record<string, string> = { ...init };
     const writes: string[] = [];
     const ls = { getItem: (k: string) => (k in data ? data[k] : null), setItem: (k: string, v: string) => { writes.push(k); data[k] = v; }, removeItem: (k: string) => { writes.push('-' + k); delete data[k]; } };
@@ -96,5 +97,45 @@ describe('R1: the release and the saves that exist', () => {
     }
     expect(parseSave3(JSON.stringify({ ...p2g, answered: 7.6 })).answered).toBe(7);
     expect(parseSave3(JSON.stringify({ ...p2g, answered: -1 })).answered).toBe(0);
+  });
+});
+
+describe('R1.1 B5: storage reads go straight to localStorage', () => {
+  it('getItem works, setItem throws (a full or locked store): the saved game is read, a new write is kept in memory', () => {
+    _resetMem();
+    const saved = JSON.stringify({ v: 1, stars: [2, 1, 0, 0, 0], mute: false });
+    let gets = 0, sets = 0;
+    const ls = { getItem: (k: string) => { gets++; return k === SAVE_KEY_V3 ? saved : null; }, setItem: () => { sets++; throw new Error('QuotaExceededError'); }, removeItem: () => { throw new Error('no'); } };
+    (globalThis as unknown as { window: unknown }).window = { localStorage: ls };
+    const d = loadSave3();
+    expect(d.stars).toEqual([2, 1, 0, 0, 0]); // read straight from the store (no probe write first)
+    expect(sets).toBe(0);
+    expect(gets).toBeGreaterThan(0);
+    d.stars[2] = 3;
+    writeSave3(d); // throws inside: kept in memory, no exception
+    expect(sets).toBe(1);
+    expect(loadSave3().stars).toEqual([2, 1, 3, 0, 0]); // this page sees its own write
+    delete (globalThis as { window?: unknown }).window;
+    _resetMem();
+  });
+  it('a store that works: no memory copy, every write goes to the store', () => {
+    _resetMem();
+    const data: Record<string, string> = {};
+    const ls = { getItem: (k: string) => (k in data ? data[k] : null), setItem: (k: string, v: string) => { data[k] = v; }, removeItem: (k: string) => { delete data[k]; } };
+    (globalThis as unknown as { window: unknown }).window = { localStorage: ls };
+    const d = loadSave3();
+    d.stars[0] = 1;
+    writeSave3(d);
+    expect(JSON.parse(data[SAVE_KEY_V3]).stars[0]).toBe(1);
+    expect(Object.keys(data)).toEqual([SAVE_KEY_V3]); // (no probe key written)
+    delete (globalThis as { window?: unknown }).window;
+  });
+  it('no storage at all (reading throws): the defaults, and play goes on', () => {
+    _resetMem();
+    (globalThis as unknown as { window: unknown }).window = { get localStorage() { throw new Error('SecurityError'); } };
+    expect(loadSave3()).toEqual(defaultSave3());
+    expect(() => writeSave3(defaultSave3())).not.toThrow();
+    delete (globalThis as { window?: unknown }).window;
+    _resetMem();
   });
 });

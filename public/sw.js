@@ -174,14 +174,19 @@ function networkFirstHTML(event, req) {
   })();
 }
 
+/** (R1.1 B6) a cache that cannot be read (storage evicted, a broken entry) is a miss: the request goes to the network */
+async function cachedOrNull(req, opts) {
+  try { return (await caches.match(req, opts)) || null; } catch { return null; }
+}
+
 async function cacheFirst(req, cacheName = CACHE) {
-  const hit = await caches.match(req, { cacheName });
+  const hit = await cachedOrNull(req, { cacheName });
   if (hit) return hit;
   return put(req, await fetch(req), cacheName);
 }
 
 async function staleWhileRevalidate(event, req) {
-  const hit = await caches.match(req, { cacheName: CACHE });
+  const hit = await cachedOrNull(req, { cacheName: CACHE });
   const net = fetch(req).then((res) => put(req, res)).catch(() => undefined);
   if (hit) { event.waitUntil(net); return hit; }
   return (await net) || Response.error();
@@ -189,7 +194,7 @@ async function staleWhileRevalidate(event, req) {
 
 /** the audio manifest asks for no-cache (fetch(..., {cache:'no-cache'})): match it without its query/vary */
 async function audioFirst(req) {
-  const hit = await caches.match(req.url, { cacheName: AUDIO_CACHE, ignoreSearch: true, ignoreVary: true });
+  const hit = await cachedOrNull(req.url, { cacheName: AUDIO_CACHE, ignoreSearch: true, ignoreVary: true });
   if (hit) return hit;
   return put(new Request(req.url), await fetch(req), AUDIO_CACHE);
 }

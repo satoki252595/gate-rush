@@ -44,16 +44,16 @@ export function parseSave3(raw: string | null): Save3 {
   return d;
 }
 
+/** (R1.1 B5) reads go straight to localStorage (no test write on every call); only a write that throws (quota, a
+ *  private mode, storage switched off) keeps its value in memory, for the rest of this page's life - and a read of that
+ *  key sees the kept value. A page that cannot read storage at all reads nothing (the defaults). */
 let mem: Record<string, string> = {};
-function store(): Pick<Storage, 'getItem' | 'setItem'> {
-  try {
-    const ls = window.localStorage;
-    const k = '__gr3_probe';
-    ls.setItem(k, '1'); ls.removeItem(k);
-    return ls;
-  } catch {
-    return { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; } };
-  }
+function readKey(k: string): string | null {
+  if (k in mem) return mem[k];
+  try { return window.localStorage.getItem(k); } catch { return null; }
+}
+function writeKey(k: string, v: string): void {
+  try { window.localStorage.setItem(k, v); delete mem[k]; } catch { mem[k] = v; }
 }
 
 /** the live v2 game's save (src/game/storage.ts). R1: never written or deleted by v3; read once, for the mute setting. */
@@ -67,17 +67,16 @@ export function v2Mute(raw: string | null): boolean {
 
 export function loadSave3(): Save3 {
   try {
-    const st = store();
-    const raw = st.getItem(SAVE_KEY_V3);
+    const raw = readKey(SAVE_KEY_V3);
     if (raw) return parseSave3(raw);
     // first run of the new game: only the player's mute choice comes over from the live game (its stars do not)
     const d = defaultSave3();
-    d.mute = v2Mute(st.getItem(SAVE_KEY_V2));
+    d.mute = v2Mute(readKey(SAVE_KEY_V2));
     return d;
   } catch { return defaultSave3(); }
 }
 export function writeSave3(d: Save3): void {
-  try { store().setItem(SAVE_KEY_V3, JSON.stringify(d)); } catch { /* quota / private mode: keep playing */ }
+  try { writeKey(SAVE_KEY_V3, JSON.stringify(d)); } catch { /* (JSON) keep playing */ }
 }
 /** a stage is open when the one before it has been cleared (stage 1 always) */
 export function unlocked(d: Save3, stageId: number): boolean { return stageId <= 1 || d.stars[stageId - 2] > 0; }
@@ -123,15 +122,14 @@ export interface RunTelemetry {
 
 export function pushTelemetry(r: RunTelemetry): void {
   try {
-    const st = store();
     let list: RunTelemetry[] = [];
-    try { const o = JSON.parse(st.getItem(TELEMETRY_KEY_V3) || '[]'); if (Array.isArray(o)) list = o as RunTelemetry[]; } catch { list = []; }
+    try { const o = JSON.parse(readKey(TELEMETRY_KEY_V3) || '[]'); if (Array.isArray(o)) list = o as RunTelemetry[]; } catch { list = []; }
     list.push(r);
     while (list.length > 40) list.shift();
-    st.setItem(TELEMETRY_KEY_V3, JSON.stringify(list));
+    writeKey(TELEMETRY_KEY_V3, JSON.stringify(list));
   } catch { /* ignore */ }
 }
 export function readTelemetry(): RunTelemetry[] {
-  try { const o = JSON.parse(store().getItem(TELEMETRY_KEY_V3) || '[]'); return Array.isArray(o) ? (o as RunTelemetry[]) : []; } catch { return []; }
+  try { const o = JSON.parse(readKey(TELEMETRY_KEY_V3) || '[]'); return Array.isArray(o) ? (o as RunTelemetry[]) : []; } catch { return []; }
 }
 export function _resetMem(): void { mem = {}; }
