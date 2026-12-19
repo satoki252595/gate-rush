@@ -5,6 +5,8 @@
 //      all three gates paying: no two text boxes overlap (pairwise rect test) at every sampled frame
 //   C. the loss card with each of the four tips
 //   D. FEVER ready (gold ring + chip), the lane light, a halted gate, the ghost finger, stage 2 swing + glow
+//   E. (R1.1) a fresh stage-1 run played by the newcomer bot in real time: no text box, tag, arrow or hand on another;
+//      every tag centred on its gate and at most 1.5 gate widths (also checked in every B frame)
 // node tests/play3/v3-shots-b.mjs <outdir> [browser] [sizes]   (URL env, default http://127.0.0.1:5191/?dbg=1)
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
@@ -40,7 +42,24 @@ const TEXTBOXES = () => {
   }
   // (R1) a gate tag (the horn's, the squad's) never leaves the page
   for (const a of out) if ((a.sel.includes('.mouth') || a.sel.includes('.seized')) && (a.x < -0.5 || a.y < -0.5 || a.r > innerWidth + 0.5 || a.b > innerHeight + 0.5)) hits.push([a.text, '(outside the page)', Math.round(a.x), Math.round(a.r)]);
-  return { n: out.length, boxes: out.map((b) => b.text), hits };
+  // (R1.1) a gate tag is centred on its own gate (3 px) and at most 1.5 gate widths wide; no arrow or hand overlaps a tag
+  // (or the other pointer)
+  const sc = window.__dbg && window.__dbg.game.scene;
+  const tagEls = [...document.querySelectorAll('#labels .mouth, #labels .seized')].filter((e) => e.style.visibility !== 'hidden');
+  const tags = tagEls.map((e) => { const r = e.getBoundingClientRect(); return { text: (e.textContent || '').trim().slice(0, 16), x: r.left, y: r.top, r: r.right, b: r.bottom }; });
+  if (sc && sc.gatePx) for (const t of tags) {
+    const cx = (t.x + t.r) / 2, g = [0, 1, 2].map((c) => sc.gatePx(c)).sort((p, q) => Math.abs(p.cx - cx) - Math.abs(q.cx - cx))[0];
+    if (t.r - t.x > 1.5 * g.w + 0.5) hits.push([t.text, '(wider than 1.5 gates)', Math.round(t.r - t.x), Math.round(1.5 * g.w)]);
+    if (Math.abs(cx - g.cx) > 3) hits.push([t.text, '(off its gate)', Math.round(cx), Math.round(g.cx)]);
+  }
+  const vis = (e) => { let op = 1; for (let p = e; p; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.display === 'none' || cs.visibility === 'hidden') return false; op *= +cs.opacity; } return op >= 0.3; };
+  const pointers = [];
+  const tg = document.querySelector('#target.on svg'); if (tg && vis(tg)) { const r = tg.getBoundingClientRect(); pointers.push({ text: '(arrow)', x: r.left, y: r.top, r: r.right, b: r.bottom }); }
+  const gh = document.querySelector('#ghost.on svg:not(.arr)'); if (gh && vis(gh)) { const r = gh.getBoundingClientRect(); pointers.push({ text: '(hand)', x: r.left, y: r.top, r: r.right, b: r.bottom }); }
+  const ov = (a, b) => Math.min(a.r, b.r) - Math.max(a.x, b.x) > 1 && Math.min(a.b, b.b) - Math.max(a.y, b.y) > 1;
+  for (const p of pointers) for (const t of tags) if (ov(p, t)) hits.push([p.text, t.text, 'pointer on a tag', 0]);
+  if (pointers.length === 2 && ov(pointers[0], pointers[1])) hits.push(['(arrow)', '(hand)', 'pointers overlap', 0]);
+  return { n: out.length, boxes: out.map((b) => b.text), hits, pointers: pointers.length, tags: tags.length };
 };
 
 for (const size of sizes) {
@@ -115,6 +134,22 @@ for (const size of sizes) {
   }
   await page.evaluate(() => window.__dbg.autoplay(false));
 
+  // ---- E (R1.1). a fresh save's stage-1 run in real time, played by the newcomer bot (late to squads: the squad pointer's
+  // arrow, the dig hand, horn and squad tags): every text box, tag, arrow and hand, sampled every 0.3 s
+  await fresh();
+  await page.evaluate(() => { window.__dbg.startStage(1, 1101, false); window.__dbg.autoplay(true, 'newcomer'); });
+  rec.play = { frames: 0, withPointer: 0, withTag: 0, both: 0 };
+  for (let i = 0; i < 130; i++) {
+    await sleep(300);
+    const st = await page.evaluate(() => window.__dbg.state());
+    if (st.over || st.mode !== 'play') break;
+    const o = await page.evaluate(TEXTBOXES);
+    rec.play.frames++; if (o.pointers) rec.play.withPointer++; if (o.tags) rec.play.withTag++; if (o.pointers && o.tags) rec.play.both++;
+    rec.overlap.push({ at: `play-${i}`, n: o.n, hits: o.hits });
+    if (o.pointers && o.tags && !rec.playShot) { rec.playShot = true; await shot('E-play-pointer-and-tag'); }
+  }
+  await page.evaluate(() => window.__dbg.autoplay(false));
+
   // ---- D1. FEVER ready (gold ring + chip) and the lane light, real frames
   await page.evaluate(() => { window.__dbg.freeze(true); window.__dbg.startStage(1, 1101, false); });
   await ffUntil(() => { const v = window.__dbg.state().sim; return v.fever.ready && v.cannon.corridor === 2 && v.corridors[2].plug > 0; }, 60, 0.2, 'nopop');
@@ -167,7 +202,7 @@ for (const size of sizes) {
   report.push(rec);
   fs.writeFileSync(`${out}/${br}-shots-b.json`, JSON.stringify(report, null, 1));
   const ov = rec.overlap.filter((o) => o.hits.length);
-  console.log(JSON.stringify({ size, br, firstPop: rec.firstPop, overlapFrames: rec.overlap.length, overlapsFound: ov.length, firstHits: ov.slice(0, 3), three: !!rec.threeShot, readyChip: rec.readyChip, halted: rec.halted, squad: rec.haltedSquad, swingAndGlow: rec.swingAndGlow, tips: rec.tips, ghost: rec.ghost, ghostAt: rec.ghostAt, push: rec.push, errors: errs.length }));
+  console.log(JSON.stringify({ size, br, play: rec.play, firstPop: rec.firstPop, overlapFrames: rec.overlap.length, overlapsFound: ov.length, firstHits: ov.slice(0, 3), three: !!rec.threeShot, readyChip: rec.readyChip, halted: rec.halted, squad: rec.haltedSquad, swingAndGlow: rec.swingAndGlow, tips: rec.tips, ghost: rec.ghost, ghostAt: rec.ghostAt, push: rec.push, errors: errs.length }));
   await ctx.close();
 }
 await browser.close();

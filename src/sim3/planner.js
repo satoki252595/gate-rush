@@ -17,7 +17,7 @@
 // D (decision slice) default 15 ticks; opts.D to trade strength for speed.
 
 import { step, cloneLight, resampleHidden, corridorOf, meterFull, redTotal, CX } from './sim.js';
-import { brainAct, newMem, cloneMem, DEFAULT } from './brain.js';
+import { brainAct, newMem, cloneMem, DEFAULT, squadUp } from './brain.js';
 
 function mulberry(a) {
   return () => {
@@ -34,7 +34,7 @@ export function value(s) {
   return -1e4 + s.t * 20 - (2000 * redTotal(s)) / Math.max(1, s.st.R0 || 3000);
 }
 
-const restrictP = (P, R) => ({ ...P, ban: R.ban || P.ban || null, banPop: !!(R.banPop || P.banPop), noDefend: !!(R.noDefend || P.noDefend), defend: R.noDefend ? 'never' : P.defend, glow: R.glow && !R.glow.includes(P.glow) ? R.glow[0] : P.glow });
+const restrictP = (P, R) => ({ ...P, ban: R.ban || P.ban || null, banPop: !!(R.banPop || P.banPop), noDefend: !!(R.noDefend || P.noDefend), noSquadPop: !!(R.noSquadPop || P.noSquadPop), defend: R.noDefend ? 'never' : P.defend, glow: R.glow && !R.glow.includes(P.glow) ? R.glow[0] : P.glow });
 
 // depth-2 plans at time t0
 export function variants(s, R, base = [], incumbent = null) {
@@ -82,7 +82,7 @@ function macros(s, R) {
     if (s.plug[c] > 0) { if (!(R.ban && R.ban[c])) a.push({ k: 'dig', c }); continue; }
     a.push({ k: 'feed', c });
   }
-  if (meterFull(s) && !R.banPop) {
+  if (meterFull(s) && !R.banPop && !(R.noSquadPop && squadUp(s))) {
     const here = corridorOf(s.cx);
     for (let c = 0; c < 3; c++) if (s.plug[c] > 0 && !(R.ban && R.ban[c])) a.push({ k: 'pop', c });
     a.push({ k: 'pop', c: here >= 0 ? here : 1 });
@@ -92,7 +92,7 @@ function macros(s, R) {
 
 function macroInput(s, m, P, mem) {
   if (m.k === 'plan') return brainAct(s, mem, P);
-  if (m.k === 'pop') return { touch: true, x: CX[m.c], pop: corridorOf(s.cx) === m.c };
+  if (m.k === 'pop') return { touch: true, x: CX[m.c], pop: corridorOf(s.cx) === m.c && !(P.noSquadPop && squadUp(s)) };
   return { touch: true, x: CX[m.c], pop: false };
 }
 

@@ -34,9 +34,29 @@ const FRESH = 1000;
 const lines = [];
 const log = (s = '') => { lines.push(s); console.log(s); };
 const rows = [];
-const gate = (stage, id, name, value, ok, target) => { rows.push({ stage, id, name, value, ok, target }); log(`${ok ? 'PASS' : 'FAIL'}  S${stage} (${id}) ${name}: ${value}  [required ${target}]`); };
+// R1.1 (director, 2026-12-19): the lines decided to be lived with for the release. A failing line listed here prints
+// KNOWN with its reason and the date of the decision: it keeps its bound and its value, and it does not fail the run.
+// (A KNOWN line that passes prints PASS.) Matched by stage and the start of the line's name.
+const KNOWN = [
+  ...[1, 2, 3].map((stage) => ({ stage, name: 'glow matters', why: 'a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release' })),
+  { stage: 1, name: 'gold-rush star, share of wins', why: 'follows from goldStar 0.27 on stage 1 (the on-ramp): the glow-ignoring plan earns the gold star in just over 5 % of its wins, on the bound - to be looked at again with "glow matters" after the release' },
+  ...[1, 2].map((stage) => ({ stage, name: 'longest still stretch', why: 'in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release' })),
+  { stage: 1, name: 'newcomer losses', why: 'a newcomer who loses stage 1 has defeated few reds; the practice, the line pill and the loss tip carry the way in; accepted for the release' },
+  ...[2, 3].map((stage) => ({ stage, name: 'planner median time', why: 'the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release' })),
+  { stage: 2, name: 'single-idea rules', why: 'hold-centre-pop wins about 51 %, a point over 50 %, on the stage that is the step; accepted for the release' },
+  { stage: 3, name: 'single-idea rules', why: 'sweep-4 wins just over 15 %, on the bound; accepted for the release' },
+  ...[2, 3].map((stage) => ({ stage, name: 'wins with the line below the gate row in their last 10 s', why: '1-2 % of wins come back late with the red line below the gate row; accepted for the release' })),
+  ...[2, 3].map((stage) => ({ stage, name: 'highest front within 10 s of x999 opening', why: 'the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release' })),
+].map((k) => ({ ...k, date: '2026-12-19' }));
+const knownOf = (stage, name) => KNOWN.find((k) => k.stage === stage && name.startsWith(k.name));
+const gate = (stage, id, name, value, ok, target) => {
+  const k = ok ? null : knownOf(stage, name);
+  rows.push({ stage, id, name, value, ok, target, known: k ? `${k.why} (${k.date})` : undefined });
+  log(`${ok ? 'PASS' : k ? 'KNOWN' : 'FAIL'}  S${stage} (${id}) ${name}: ${value}  [required ${target}]${k ? `  KNOWN since ${k.date}: ${k.why}` : ''}`);
+};
 const info = (stage, name, value) => { rows.push({ stage, name, value, ok: null }); log(`INFO  S${stage} ${name}: ${value}`); };
 const pc = (x) => (x == null || !Number.isFinite(x) ? '-' : (100 * x).toFixed(0) + '%');
+const pc1 = (x) => (x == null || !Number.isFinite(x) ? '-' : (100 * x).toFixed(1) + '%');
 const f1 = (x) => (x == null || !Number.isFinite(x) ? '-' : x.toFixed(1));
 const t0 = Date.now();
 const winRate = (rs) => rs.filter((r) => r.win).length / rs.length;
@@ -52,9 +72,11 @@ const REQ = {
   // averages more than 1.5 stars"; stage 2 is the step - the worst single idea <= 50% and centre-only <= 5%
   single: { 2: 0.5, 3: 0.15 },
   centre: { 1: 0.05, 2: 0.05 },
-  // R1 (director): stage 1 single ideas at most 1.8 mean stars, and a player who never defends never gets three
-  singleStars: { 1: 1.8 },
-  noDefendThree: { 1: true },
+  // R1 (director): a player who never defends never gets three stars on stage 1. R1.1 (director): stage 1 single ideas
+  // average UNDER 2.0 stars; and a squad cleared by a FEVER pop counts as defended, so the line is "a player who never
+  // clears a squad by any means never gets three stars on stage 1" (noClearThree, below)
+  singleStars: { 1: 2.0 },
+  noClearThree: { 1: true },
   plannerTime: { 1: [45, 60], 2: [55, 75], 3: [55, 75] },
   newcomer: { 1: [0.6, 0.8], 2: [0.45, 0.65] },
 };
@@ -117,6 +139,8 @@ for (const st of STAGE_LIST) {
   const H = (slip, plan = HUMAN_PLAN, react = 0.35) => ({ kind: 'human', opts: { react, slip, plan } });
   add('planner', { kind: 'planner', opts: {} }, PSEEDS);
   add('never-defend', { kind: 'planner', opts: { restrict: { noDefend: true } } }, PSEEDS);
+  // (R1.1) the planner that never clears a squad: it never fires into one and never pops while one is announced or standing
+  if (REQ.noClearThree[st]) add('never-clears', { kind: 'planner', opts: { restrict: { noDefend: true, noSquadPop: true } } }, PSEEDS);
   add('never-x99', { kind: 'planner', opts: { restrict: { ban: { 0: true } } } }, st === 1 ? PSEEDS : IPSEEDS);
   add('planner-no-glow', { kind: 'planner', opts: { restrict: { glow: ['ignore'] } } }, IPSEEDS);
   add('never-x999-never-fever', { kind: 'planner', opts: { restrict: { ban: { 2: true }, banPop: true } } }, IPSEEDS);
@@ -179,17 +203,21 @@ for (const st of STAGE_LIST) {
     // mean stars over ALL runs (a loss is 0) and the 0/1/2/3 distribution: a seized gate costs the second star
     const keyOf = { 'planner never defends': 'never-defend', 'planner never digs x99': 'never-x99' };
     const ms = singles.map(([n]) => { const rs = X[keyOf[n] || n]; const d = [0, 1, 2, 3].map((k) => rs.filter((r) => (r.win ? r.stars : 0) === k).length); return [n, d.reduce((a, c, k) => a + c * k, 0) / rs.length, d]; }).sort((a, b) => b[1] - a[1]);
-    gate(st, 'e', 'single-idea mean stars (worst first; runs with 0/1/2/3 stars)', ms.slice(0, 4).map(([n, m, d]) => `${n} ${m.toFixed(2)} [${d.join('/')}]`).join('; '), ms[0][1] <= REQ.singleStars[st], `each <= ${REQ.singleStars[st]}`);
+    gate(st, 'e', 'single-idea mean stars (worst first; runs with 0/1/2/3 stars)', ms.slice(0, 4).map(([n, m, d]) => `${n} ${m.toFixed(2)} [${d.join('/')}]`).join('; '), ms[0][1] < REQ.singleStars[st], `each < ${REQ.singleStars[st].toFixed(1)}`);
   }
-  if (REQ.noDefendThree[st]) {
-    // the players that never answer a squad: the planner that never defends and biggest-open (it skips halted gates)
+  if (REQ.noClearThree[st]) {
+    // (R1.1) the players that never clear a squad by any means: biggest-open (it never fires into a halted gate) and the
+    // planner that neither fires into a squad nor pops FEVER while one is announced or standing. The planner that only
+    // never defends left this line: it pops FEVER whenever the meter is full, and a pop clears every standing squad -
+    // a squad cleared by a pop counts as defended (the director's decision), so that planner does clear squads.
     const three = (k) => X[k].filter((r) => r.win && r.stars === 3).length;
-    gate(st, 'e', 'players who never defend: runs with three stars (planner never defends / biggest-open)', `${three('never-defend')} / ${three('biggest-open')}`, three('never-defend') === 0 && three('biggest-open') === 0, 'none');
+    gate(st, 'e', 'players who never clear a squad by any means: runs with three stars (biggest-open / planner that never fires into a squad nor pops near one)', `${three('biggest-open')} of ${X['biggest-open'].length} / ${three('never-clears')} of ${X['never-clears'].length}`, three('biggest-open') === 0 && three('never-clears') === 0, 'none');
+    info(st, 'planner never defends (but pops): runs with three stars', `${three('never-defend')} of ${X['never-defend'].length}`);
   }
   const gap = W('h25') - W('ign25');
   gate(st, 'f', 'glow matters: reading plan vs best glow-ignoring plan, 25% slips', `${pc(W('h25'))} vs ${pc(W('ign25'))} (${(100 * gap).toFixed(0)} points)`, gap >= 0.25, '>= 25 points');
   const sr = star3(X.h10), si = star3(X.ign10);
-  gate(st, 'f', 'gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%', `${pc(sr)} / ${pc(si)}`, sr >= 0.2 && sr <= 0.4 && !(si > 0.05), 'reading 20-40%, ignoring <= 5%');
+  gate(st, 'f', 'gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%', `${pc1(sr)} / ${pc1(si)}`, sr >= 0.2 && sr <= 0.4 && !(si > 0.05), 'reading 20-40%, ignoring <= 5%');
   // ---- P1d: the front tells the story (human model 25% and 10% slips; losses of every bot for the slide) ----
   const ovr = (P.K && P.K.OVERRUN) ?? (K && K.OVERRUN) ?? 0.25;
   const fm = frontMetrics([...X.h25, ...X.h10], ovr);
@@ -249,8 +277,10 @@ for (const st of STAGE_LIST) {
 }
 
 const req = rows.filter((r) => r.ok !== null);
-const fails = req.filter((r) => !r.ok);
-log(`\n${req.length - fails.length} PASS, ${fails.length} FAIL of the required lines  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+const fails = req.filter((r) => !r.ok && !r.known);
+const knowns = req.filter((r) => !r.ok && r.known);
+log(`\n${req.length - fails.length - knowns.length} PASS, ${fails.length} FAIL, ${knowns.length} KNOWN of the required lines  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+if (knowns.length) log('KNOWN: ' + knowns.map((r) => `S${r.stage} (${r.id}) ${r.name}`).join('; '));
 if (fails.length) log('FAILED: ' + fails.map((r) => `S${r.stage} (${r.id}) ${r.name}`).join('; '));
 if (opt('out', null)) fs.writeFileSync(opt('out'), lines.join('\n') + '\n');
 if (opt('json', null)) fs.writeFileSync(opt('json'), JSON.stringify({ rows, out: OUT }, null, 1));

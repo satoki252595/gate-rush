@@ -25,6 +25,8 @@
 //   glowMinF   ignore the glow while the red line f is below this
 //   ban        { [c]: true } corridors the brain never shoots while plugged (never-dig rows); banPop: no FEVER
 //   noDefend   never fire into a corridor while a squad stands there (never-defend row)
+//   noSquadPop (R1.1) never pop FEVER while a squad is announced or standing (with noDefend: a player that never clears
+//              a squad by any means)
 
 import { CX, corridorOf, meterFull, isOpen } from './sim.js';
 
@@ -42,7 +44,7 @@ export const DEFAULT = {
   digOrder: [0, 2], digAt: { 0: 6, 2: 20 }, digMinF: 0, digA: null, digGuard: 2,
   x999: 'stream', defend: 'always', defDelay: 0, defMinF: 0,
   feeder: 'topup', low: { 0: 5, 1: 6, 2: 4 }, dwell: { 0: 1.8, 1: 2.4, 2: 1.4 },
-  pop: 'full', popAim: 'plug', popMinA: 0, ban: null, banPop: false, noDefend: false,
+  pop: 'full', popAim: 'plug', popMinA: 0, ban: null, banPop: false, noDefend: false, noSquadPop: false,
   glow: 'ignore', glowLead: 1.1, glowMinF: 0,
 };
 
@@ -77,9 +79,12 @@ export function glowGo(s, P) {
   return s.q[c] + inFlight(s, c) < capOf(s, c) ? c : -1;
 }
 
+/** (R1.1) a squad announced by a horn or standing in a corridor */
+export const squadUp = (s) => s.annC >= 0 || s.sq[0] > 0 || s.sq[1] > 0 || s.sq[2] > 0;
+
 export function brainAct(s, mem, P) {
   // 1. FEVER
-  if (!P.banPop && P.pop !== 'never' && meterFull(s) && s.A >= (P.popMinA || 0) * s.sc) {
+  if (!P.banPop && !(P.noSquadPop && squadUp(s)) && P.pop !== 'never' && meterFull(s) && s.A >= (P.popMinA || 0) * s.sc) {
     let go = P.pop === 'full';
     if (P.pop === 'squad') go = [0, 1, 2].some((c) => s.sq[c] > 0 && nOf(s, c) >= 99) || popTarget(s, P) >= 0;
     if (go) {

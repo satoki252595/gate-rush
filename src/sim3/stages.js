@@ -45,7 +45,8 @@ export const STAGES = {
     // after 5 s (K.SEIZE 150, was 9 s), so a player who never answers loses the second star.
     sortie: { first: [14, 17], every: [17, 22], squad1: [12, 18], squad: [23, 39], warn: 3 },    // P2f: every 10-14; P2e: first 11-14; P1c: first 15-18, squad 20-36
     // (R1: goldStar 0.31 -> 0.27 - the rarer sorties make runs longer and the gold share lower: the reading human at 10%
-    // slips gets the third star in about 28% of its wins again, starcal.js 300 seeds; the glow-ignoring plan 0%)
+    // slips gets the third star in about 24% of its wins (the sim CI, 300 seeds; starcal.js had shown 28%); the glow-ignoring
+    // plan in just over 5% (KNOWN in ci.js, R1.1))
     glow: GLOW, goldStar: 0.27, K: { FEVER_FILL: 6200, SEIZE: 150 },
   },
   2: {
