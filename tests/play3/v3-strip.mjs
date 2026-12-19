@@ -74,7 +74,7 @@ for (const size of sizes) {
         const u = (g.ghostT % 1.4) / 1.4;
         if (u > 0.62 && u < 0.78) { const tg = sc.corridorTargetPx(l.ghost.c); const m = new DOMMatrix(getComputedStyle(gh).transform); rest = { tip: { x: m.e + 19, y: m.f + 5 }, target: tg }; }
       }
-      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text, key: l.lesson, lineText: l.line, arrow, handOn: !!ghost, pillOn: tip.classList.contains('on'), sqOff: (() => { const v = g.ses.view(), c = v.cannon.corridor; return v.corridors.findIndex((cv, k) => !!cv.squad && cv.squad.state !== 'announced' && k !== c && cv.plug === 0); })(), answered: g.save.answered };
+      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text, key: l.lesson, lineText: l.line, arrow, handOn: !!ghost, pillOn: tip.classList.contains('on'), pillOverHand: (+getComputedStyle(tip).zIndex || 0) > (+getComputedStyle(gh).zIndex || 0), sqOff: (() => { const v = g.ses.view(), c = v.cannon.corridor; return v.corridors.findIndex((cv, k) => !!cv.squad && cv.squad.state !== 'announced' && k !== c && cv.plug === 0); })(), answered: g.save.answered };
     });
     if (f.over) break;
     n++;
@@ -86,7 +86,8 @@ for (const size of sizes) {
       seen.pill++;
       if (hit(cart, f.pill.box) || hit(ring, f.pill.box)) note('R1', { cart, ring, pill: f.pill.box });
       if (f.pill.box.t < f.parapetTop - 1 || f.pill.box.b > f.H || f.pill.box.l < 0 || f.pill.box.r > f.W) note('strip', { pill: f.pill.box, parapetTop: f.parapetTop });
-      if (f.ghost && hit(f.ghost, f.pill.text)) note('R3', { ghost: f.ghost, text: f.pill.text });
+      // (R1) a hand drawn BEHIND the pill cannot cover its text
+      if (f.ghost && !f.pillOverHand && hit(f.ghost, f.pill.text)) note('R3', { ghost: f.ghost, text: f.pill.text });
       if (f.chip && hit(f.chip, f.pill.text)) note('R2', { chip: f.chip, text: f.pill.text });
     }
     if (f.chip) { seen.chip++; if (f.ghost && hit(f.chip, f.ghost)) note('R2', { chip: f.chip, ghost: f.ghost }); }

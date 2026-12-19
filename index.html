@@ -84,7 +84,8 @@
   #hint svg{width:28px;height:28px}
   /* first-time tips live in the bottom band, above the FEVER gauge (never over the castle, never under a banner) */
   #tip{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.94);color:#14234B;border:2.5px solid #14234B;
-    font-size:17px;font-weight:900;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s}
+    font-size:17px;font-weight:900;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s;
+    z-index:5 /* (R1) above the hand: the FEVER step's hand flicks from the parapet down to the bar BEHIND the line */}
   /* (R1) a line is solid from its first frame (no fade-in: a half-faded line read as grey); it still fades out */
   #tip.on{opacity:1;transition:none}
   /* P2d: the small "できた!" chip of a lesson just done, above the line (the next line can already start below it) */
