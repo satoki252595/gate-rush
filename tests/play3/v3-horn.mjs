@@ -1,7 +1,7 @@
 // Gate Rush v3 P2g A1 (decision B): the horn only warns, the squad line comes at the stand. A first stage-1 run from an
 // empty save (the practice marked done), a held thumb, real time, sampled every 0.1 s:
 //   - while a horn is up (before its squad stands): no line pill "てきを うちかえそう", no drag ghost toward the announced
-//     corridor; the mouth tag says "てきが くる!" at the run's first horn and "てきが でたら うとう" at the later ones
+//     corridor; the mouth tag says "てきが くる!" at the run's first horn and "でたら うとう!" at the later ones
 //   - when the first squad stands: "てきを うちかえそう" in the pill and the ghost (unless the cart is already there)
 //   - the loss tip "てきが でたら うとう!" for a run lost after long waits at announced gates (the debug horn-goer plays one)
 // node tests/play3/v3-horn.mjs <outdir> [browser]   (URL env, default http://127.0.0.1:5191/?dbg=1)
@@ -66,7 +66,7 @@ const s1 = rec.stands[0];
 rec.ok = {
   hornsSeen: rec.horns.length >= 2,
   firstSaysComing: !!first && first.mouth === 'てきが くる!',
-  laterSayWhen: later.length > 0 && later.every((h) => h.mouth === 'てきが でたら うとう'),
+  laterSayWhen: later.length > 0 && later.every((h) => h.mouth === 'でたら うとう!'),
   nothingDuringHorn: rec.viol.length === 0,
   lineAtStand: !!s1 && s1.pill === 'てきを うちかえそう' && (s1.ghost || s1.cannonC === s1.c),
   waitTipOnCard: !!tip && tip.key === 'wait' && !!tip.card && tip.card.text === 'てきが でたら うとう!' && tip.card.fs >= 16 && tip.card.lines === 1,

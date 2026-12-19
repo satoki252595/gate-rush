@@ -22,8 +22,30 @@ export interface CoachStats {
 
 export type TipKey = 'dig' | 'fever' | 'wait' | 'stall' | 'squad' | 'glow' | 'big' | 'chase';
 
-/** P2g A1: a run that went to the gate a horn named and waited there - at least this long in all, at two horns or more */
-export const WAIT_TOTAL_S = 4, WAIT_HORNS = 2;
+/** P2g A1: a run that went to the gate a horn named and waited there - at least this long in all, at this many counted
+ *  horns or more. (R1.1 B2) Counting starts at the run's SECOND horn (the first one's tag says only "てきが くる!"), and
+ *  a real stage's horn warns 3 s ahead: a run with two horns that waited at the second must reach the tip, so one
+ *  counted horn and 2 s (it used to need 4 s at two counted horns - a third horn) */
+export const WAIT_TOTAL_S = 2, WAIT_HORNS = 1;
+
+/** (P2g A1 / R1) per tick: the time the cannon waits in the corridor a horn named, having MOVED there after the horn,
+ *  before the squad stands - from the run's second horn on; `horns` = the counted horns it moved to and waited at */
+export class HornWait {
+  waitS = 0;
+  horns = 0;
+  private heard = 0;
+  private fromC = -2;
+  private moved = false;
+  tick(annC: number, cannonC: number, dt: number): void {
+    if (annC >= 0) {
+      if (this.fromC === -2) { this.fromC = cannonC; this.heard++; }
+      if (this.heard >= 2 && cannonC === annC && this.fromC !== annC) {
+        this.waitS += dt;
+        if (!this.moved) { this.moved = true; this.horns++; }
+      }
+    } else { this.fromC = -2; this.moved = false; }
+  }
+}
 
 /** ONE tip for a loss, from what the player did not do, in this order. A loss always has a next step (P2d): someone
  *  who did the four taught things gets a fifth - break the big snow with FEVER if it never opened, else chase the glow. */

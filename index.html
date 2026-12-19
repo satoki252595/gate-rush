@@ -125,14 +125,17 @@
   .pop.g1{color:#BFF0FF;font-size:22px} .pop.g0{color:#FFE58A;font-size:24px} .pop.g2{color:#F1EBFF;font-size:26px}
   .pop.big{color:#F1EBFF;font-size:34px;-webkit-text-stroke-width:7px}
   .pop.gold{color:#FFE066;font-size:30px;-webkit-text-stroke:7px #8A4B00;text-shadow:0 0 12px rgba(255,216,74,.9)}
-  .mouth,.seized{position:absolute;left:0;top:0;pointer-events:none;text-align:center;will-change:transform;max-width:calc(100% - 8px)}
-  .mouth span{display:block;padding:5px 12px;border-radius:12px;background:#991B1B linear-gradient(#B91C1C,#7F1010);border:2.5px solid #14234B;color:#fff;font-size:18px;font-weight:900;white-space:normal;word-break:keep-all;
+  /* (R1.1) a gate tag stays over its own gate: at most 1.5 gate widths (the width is set per frame by the scene), two
+     short lines when the gate is narrow, the timer bar inside the tag's lower edge */
+  .mouth,.seized{position:absolute;left:0;top:0;pointer-events:none;text-align:center;will-change:transform}
+  .mouth span,.seized span{display:block;border-radius:10px;font-size:16px;line-height:1.15;font-weight:900;white-space:normal;word-break:keep-all;font-feature-settings:"palt"}
+  .mouth span{position:relative;padding:2px 6px 8px;background:#991B1B linear-gradient(#B91C1C,#7F1010);border:2.5px solid #14234B;color:#fff;
     animation:hornb .4s ease-in-out infinite alternate}
-  .mouth i{display:block;height:7px;margin:3px 6px 0;border-radius:4px;background:rgba(20,35,75,.6);overflow:hidden}
+  .mouth i{position:absolute;left:6px;right:6px;bottom:3px;height:4px;border-radius:2px;background:rgba(20,35,75,.75);overflow:hidden}
   .mouth i b{display:block;height:100%;background:#FFD84A;transform-origin:left center}
-  @keyframes hornb{to{transform:scale(1.07)}}
+  @keyframes hornb{to{transform:scale(1.04)}}
   .seized.stop span{background:#7F1010;border-color:#FFB4A8;color:#fff}
-  .seized span{display:block;padding:4px 12px;border-radius:12px;background:#3A0A0E;border:2.5px solid #FF6A5A;color:#FFD0C8;font-size:17px;font-weight:900;white-space:normal;word-break:keep-all}
+  .seized span{padding:2px 6px;background:#3A0A0E;border:2.5px solid #FF6A5A;color:#FFD0C8}
   /* the one banner slot: under the HUD (and the FEVER chip), over the castle roofs - never over the gates or the red edge */
   #bslot{position:absolute;left:0;right:0;top:70px;height:0;pointer-events:none;z-index:2}
   .banner{position:absolute;left:0;right:0;top:0;text-align:center;pointer-events:none;font-weight:900;white-space:nowrap}
@@ -158,8 +161,10 @@
   #ghost.on{display:block}
   #ghost svg{width:44px;height:44px}
   /* P2d: the flick ghost carries a down arrow; after a missed flick it shakes and the arrow pulses down */
-  #ghost svg.arr{position:absolute;left:10px;top:42px;width:24px;height:34px;display:none}
+  /* (R1.1) the arrow about twice as big, shown while the hand rests (not while it flicks: it would leave the page) */
+  #ghost svg.arr{position:absolute;left:-2px;top:40px;width:44px;height:62px;display:none}
   #ghost.fk svg.arr{display:block}
+  #ghost.fk.go svg.arr{opacity:0}
   #ghost.miss svg.arr{animation:arrp .22s ease-in-out infinite alternate}
   @keyframes arrp{to{transform:translateY(9px)}}
   #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(255,250,225,.9)}
@@ -247,7 +252,8 @@
   .st.lock .n{background:#8A94AE}
   .res-title{font-size:38px;font-weight:900;color:#fff;-webkit-text-stroke:8px #14234B;paint-order:stroke fill}
   .res-title.lose{color:#FFD0C8;-webkit-text-stroke-color:#5A0A0E}
-  .stars{display:flex;flex-direction:column;gap:6px;width:100%}
+  /* (R1.1 A1) three rows of one height (the tallest one's), each: the star, a title line, a second line */
+  .stars{display:grid;grid-auto-rows:1fr;gap:6px;width:100%}
   .star{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:900;padding:6px 10px;border-radius:12px;background:#F1F5FD;opacity:.55}
   .star.got{opacity:1;background:#FFF6D6}
   /* P2e B2: the rows arrive one by one (250 ms + 280 ms each, with the star sound); a won star pops */
@@ -257,22 +263,20 @@
   @keyframes starPop{0%{transform:scale(0) rotate(-40deg)}100%{transform:scale(1) rotate(0)}}
   .star i{font-style:normal;font-size:28px;color:#C9D2E6;line-height:1}
   .star.got i{color:#F5B400;-webkit-text-stroke:1.5px #8A4B00}
-  .star small{display:block;font-size:16px;font-weight:700;color:#4A5A86}
-  /* (R1) the third star: what to do on ONE line; a three-step meter under the star, no percentages */
-  .star.one{padding:6px;gap:6px}
-  .star.one .ico{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none}
-  .star.one .line{white-space:nowrap;font-size:16px;letter-spacing:-0.04em}
+  .star small{display:block;font-size:16px;font-weight:700;color:#4A5A86;font-feature-settings:"palt"}
+  .star>i{flex:none}
+  .star>span{flex:1;min-width:0}
+  .star .ttl{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:900}
   /* (R1) short pages (320x460): the win card fits the page - slimmer gaps, rows and buttons (text stays >= 16 px) */
   #app.short .card{padding:10px 10px 12px;gap:6px}
   #app.short .res-title{font-size:32px}
   #app.short .stars{gap:4px}
   #app.short .star{padding:4px 8px}
-  #app.short .star.one{padding:4px}
-  @media (max-width: 345px){ #scr-result{padding:8px} }
+  @media (max-width: 345px){ #scr-result{padding:8px} #scr-result .card{width:100%} #app .stars .star{padding-left:6px;padding-right:6px;gap:6px} }
   #app.short .card .btn{min-height:46px;padding:6px 18px}
   #app.short .card .btn.big{font-size:22px}
-  .star .meter{display:flex;gap:3px}
-  .star .meter u{display:block;width:8px;height:8px;border-radius:50%;background:#C9D3EA;border:1.5px solid #14234B;text-decoration:none}
+  .star .meter{display:flex;gap:4px;flex:none}
+  .star .meter u{display:block;width:10px;height:10px;border-radius:50%;background:#C9D3EA;border:1.5px solid #14234B;text-decoration:none}
   .star .meter u.on{background:#F5B400}
   .prog{width:100%;display:flex;flex-direction:column;gap:4px;align-items:stretch}
   .prog-l{font-size:17px;font-weight:900;color:#4A5A86;text-align:center}

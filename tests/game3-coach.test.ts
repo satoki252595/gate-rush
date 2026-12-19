@@ -1,6 +1,6 @@
 // Result cards (P2b 4 and 5): the one loss tip in its order, the defeated share, the gold share never rounding up.
 import { describe, it, expect } from 'vitest';
-import { lossTipKey, tipText, defeatedShare, pctDown, type CoachStats } from '../src/game3/coach';
+import { lossTipKey, tipText, defeatedShare, pctDown, HornWait, type CoachStats } from '../src/game3/coach';
 
 const good: CoachStats = { dug: 120, maxReadyIdleS: 1, maxSquadStandS: 2, goldShare: 0.3 };
 
@@ -49,10 +49,42 @@ describe('loss tip: one, from what the player did not do, in the brief order', (
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxReadyIdleS: 6 })).toBe('fever');
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, maxSquadStandS: 5 })).toBe('squad'); // (R1) a squad left 5 s first
     expect(lossTipKey({ ...good, hornWaitS: 10, horns: 4, dug: 0 })).toBe('dig');
-    expect(lossTipKey({ ...good, hornWaitS: 3.9, horns: 3 })).toBe('chase'); // short in all
-    expect(lossTipKey({ ...good, hornWaitS: 6, horns: 1 })).toBe('chase'); // one horn only
+    expect(lossTipKey({ ...good, hornWaitS: 1.9, horns: 3 })).toBe('chase'); // short in all
+    expect(lossTipKey({ ...good, hornWaitS: 6, horns: 0 })).toBe('chase'); // (no counted horn)
     expect(lossTipKey({ ...good, hornWaitS: 0, horns: 0, maxCapS: 20 })).toBe('stall'); // never moved: a stall
     expect(tipText('wait', 4)).toBe('てきが でたら うとう!');
+  });
+  // (R1.1 B2) the counting starts at the run's second horn, so a run with exactly two horns that waited at the second
+  // reaches the tip (a real stage's horn warns 3 s ahead)
+  const DT = 1 / 30;
+  const run = (horns: { at: number; c: number }[], cannon: (t: number) => number, endS = 40) => {
+    const w = new HornWait();
+    for (let t = 0; t < endS; t += DT) { const h = horns.find((x) => t >= x.at && t < x.at + 3); w.tick(h ? h.c : -1, cannon(t), DT); }
+    return w;
+  };
+  it('R1.1 B2: two horns, the player waited at the second -> the wait tip', () => {
+    const horns = [{ at: 10, c: 2 }, { at: 25, c: 0 }];
+    // in the centre; at the second horn the cart goes to the named gate (0) and waits there until the squad stands
+    const w = run(horns, (t) => (t >= 25.4 && t < 28.5 ? 0 : 1)); // (it reacts 0.4 s after the horn)
+    expect(w.horns).toBe(1);
+    expect(w.waitS).toBeGreaterThan(2.5);
+    const good: CoachStats = { dug: 50, maxReadyIdleS: 0, maxSquadStandS: 0, goldShare: 0.3, bigOpen: true, maxCapS: 0 };
+    expect(lossTipKey({ ...good, hornWaitS: w.waitS, horns: w.horns })).toBe('wait');
+  });
+  it('R1.1 B2: two horns, waiting at the FIRST only (its tag says only "てきが くる!") -> no wait tip', () => {
+    const w = run([{ at: 10, c: 2 }, { at: 25, c: 0 }], (t) => (t >= 10 && t < 13.5 ? 2 : 1));
+    expect(w.horns).toBe(0);
+    expect(w.waitS).toBe(0);
+  });
+  it('R1.1 B2: a cart already in the named gate that never moves is not a wait', () => {
+    const w = run([{ at: 10, c: 2 }, { at: 25, c: 0 }], () => 0);
+    expect(w.horns).toBe(0);
+  });
+  it('R1.1 B2: a short visit (under 2 s in all) is not a wait', () => {
+    const w = run([{ at: 10, c: 2 }, { at: 25, c: 0 }], (t) => (t >= 26.5 && t < 28 ? 0 : 1));
+    expect(w.horns).toBe(1);
+    const good: CoachStats = { dug: 50, maxReadyIdleS: 0, maxSquadStandS: 0, goldShare: 0.3, bigOpen: true, maxCapS: 0 };
+    expect(lossTipKey({ ...good, hornWaitS: w.waitS, horns: w.horns })).toBe('chase');
   });
 });
 

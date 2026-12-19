@@ -12,6 +12,10 @@ export const FLICK_TO_TAP_S = 4;
 export const CUE_TAP_NOW = 'ここを タップ!';
 /** R1: a standing squad gets its pointer (line + arrow) until the player has answered this many squads in a save */
 export const SQUAD_POINTER_UNTIL = 3;
+/** the horn's tag over its gate (P2g A1): a run's first horn only warns; the later ones say when to shoot. (R1.1) short
+ *  words: two lines of at most four kana fit 1.5 gate widths on a 320 px page */
+export const HORN_TAG_FIRST = 'てきが くる!';
+export const HORN_TAG_LATER = 'でたら うとう!';
 /** `preempt`: a squad or FEVER line may cut the 2.5 s of the line on screen; `target` (P2g A3): the corridor a dig /
  *  big-snow / stall / glow line sends the player to - the gold arrow stands over it while THIS line is up (the ghost may be
  *  off: the cart is already there) */

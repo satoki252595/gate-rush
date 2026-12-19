@@ -3,7 +3,8 @@
 //   R1 the cart and its ring are never under the line pill (#tip)
 //   R2 the "できた!" chip (the green banner) never overlaps the pill's text or the ghost hand
 //   R3 the ghost hand never sits on the pill's text
-//   R4 a drag ghost at rest points at its target: the fingertip within 14 px of the front of the target corridor's snow
+//   R4 a drag ghost at rest points at its target: (R1.1) the fingertip within 14 px of the spot the cart should take
+//      there (the hand moves along the cart's row; the gold arrow over the gate names the gate)
 // plus the pill below the parapet top (the crew stands above it) and inside the page; and (P2g A3)
 //   R5 the gold target arrow has ONE owner, the line in the pill: it is on exactly while a dig / big-snow / stall / glow line
 //      (or its nudge) is in the pill, hand drawn or not - never without its line, never a line without it.
@@ -72,9 +73,9 @@ for (const size of sizes) {
       let rest = null;
       if (ghost && l.ghost && l.ghost.kind === 'drag') {
         const u = (g.ghostT % 1.4) / 1.4;
-        if (u > 0.62 && u < 0.78) { const tg = sc.corridorTargetPx(l.ghost.c); const m = new DOMMatrix(getComputedStyle(gh).transform); rest = { tip: { x: m.e + 19, y: m.f + 5 }, target: tg }; }
+        if (u > 0.62 && u < 0.78) { const tg = sc.dragRestPx(l.ghost.c); const m = new DOMMatrix(getComputedStyle(gh).transform); rest = { tip: { x: m.e + 19, y: m.f + 5 }, target: tg }; }
       }
-      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text, key: l.lesson, lineText: l.line, arrow, handOn: !!ghost, pillOn: tip.classList.contains('on'), pillOverHand: (+getComputedStyle(tip).zIndex || 0) > (+getComputedStyle(gh).zIndex || 0), sqOff: (() => { const v = g.ses.view(), c = v.cannon.corridor; return v.corridors.findIndex((cv, k) => !!cv.squad && cv.squad.state !== 'announced' && k !== c && cv.plug === 0); })(), answered: g.save.answered };
+      return { over: false, t: st.sim.t, pill, chip, ghost, cart: rc.cannon, ring: rc.ring, parapetTop: innerHeight - (innerHeight < 520 ? 76 : 90) + 2, H: innerHeight, W: innerWidth, rest, line: l.text, key: l.lesson, lineText: l.line, arrow, handOn: !!ghost, pillOn: tip.classList.contains('on'), pillOverHand: (+getComputedStyle(tip).zIndex || 0) > (+getComputedStyle(gh).zIndex || 0), sqOff: (() => { const v = g.ses.view(), c = v.cannon.corridor; return v.corridors.findIndex((cv, k) => !!cv.squad && cv.squad.state !== 'announced' && k !== c && cv.plug === 0); })(), answered: g.save.answered, annC: g.ses.s.annC, target: g.lesson && g.lesson.target !== undefined ? g.lesson.target : -1 };
     });
     if (f.over) break;
     n++;
@@ -97,7 +98,9 @@ for (const size of sizes) {
     const nudge = /^ゆびを (ひだり|みぎ)へ$|^そのまま うちつづけよう$/;
     // (the line's state, not its fade: the pill fades in over a few frames while its line is already up)
     // (R1) the squad line owns the arrow while its squad stands in a gate the cart is not in (until three answered)
-    const due = !!f.pillOn && ((f.line === 'てきを うちかえそう' && f.sqOff >= 0 && f.answered < 3) || owner.includes(f.line) || (nudge.test(f.line || '') && ['dig', 'aimFever', 'stall', 'glow'].includes(f.key)));
+    // (R1.1) one pointer at a time: while a horn's tag is up on the gate the line points at, no arrow there
+    const aimAt = f.line === 'てきを うちかえそう' ? f.sqOff : f.target;
+    const due = !!f.pillOn && !(f.annC >= 0 && aimAt === f.annC) && ((f.line === 'てきを うちかえそう' && f.sqOff >= 0 && f.answered < 3) || owner.includes(f.line) || (nudge.test(f.line || '') && ['dig', 'aimFever', 'stall', 'glow'].includes(f.key)));
     if (f.arrow) { seen.arrow++; if (!f.handOn) seen.arrowNoHand++; if (f.key === 'stall') seen.arrowStall++; if (f.key === 'aimFever') seen.arrowBig++; }
     if (!!f.arrow !== due) note('R5', { arrow: !!f.arrow, due, line: f.line, key: f.key, phase });
     if (f.rest) { seen.dragRest++; const d = Math.hypot(f.rest.tip.x - f.rest.target.x, f.rest.tip.y - f.rest.target.y); if (d > 14) note('R4', { d: +d.toFixed(1), ...f.rest }); }

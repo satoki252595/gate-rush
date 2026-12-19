@@ -113,6 +113,8 @@ export class Scene3 {
   /** P2d: corridors whose golden gate is NOT drawn (the practice: a glow on the only open gate teaches nothing and pins
    *  a glow-chaser there); the sim still pays its gold */
   glowHide: boolean[] = [false, false, false];
+  /** R1.1: the FEVER aim ring drawn faint (the practice's FEVER step, until the first pop) */
+  reticleCalm = false;
   /** what a gold body is worth (the sim's glow.mult), for the in-flight chip */
   goldMult = 3;
   /** courtyard floor z hidden behind the boards (solved per layout) */
@@ -380,7 +382,7 @@ export class Scene3 {
   }
   private typeOfCorridorX(c: number): number { return CORR_X[c]; }
 
-  /** P2g A1: what the horn's tag says (the game sets it: "てきが くる!" at a run's first horn, "てきが でたら うとう" later) */
+  /** P2g A1: what the horn's tag says (the game sets it: "てきが くる!" at a run's first horn, "でたら うとう!" later; lessons.ts) */
   mouthText = 'てきが くる!';
   /** horn: a banner over the mouth the sortie will hit, with a bar that runs out when it strikes */
   private mouthBanner(c: number, inS: number): void {
@@ -389,8 +391,9 @@ export class Scene3 {
     el.className = 'mouth';
     const sp = document.createElement('span');
     sp.textContent = this.mouthText;
+    // (R1.1) the timer bar runs along the inside of the tag's lower edge (no extra height under the text)
+    sp.insertAdjacentHTML('beforeend', '<i><b></b></i>');
     el.appendChild(sp);
-    el.insertAdjacentHTML('beforeend', '<i><b></b></i>');
     this.labels.appendChild(el);
     this.mouthEl[c] = el;
     const bar = el.querySelector('b') as HTMLElement;
@@ -401,20 +404,110 @@ export class Scene3 {
   clearTags(): void {
     for (const el of [...this.mouthEl, ...this.seizedEl]) el?.remove();
     this.mouthEl.fill(null); this.seizedEl.fill(null);
+    this.tagBox.clear(); this.tagRects = [];
   }
-  /** a label centred on the corridor floor `dz` u in front of the arch (the mouth, where a squad will stand); `arch`
-   *  (R1, the horn's tag): centred on the arch itself, half way up its posts, under the plate. Measured every frame and
-   *  kept inside the page (it wraps at a space if the page is narrower than the tag). */
-  private placeLabel(el: HTMLElement, c: number, dz: number, arch = false, minTop = 0): void {
-    const p = this.projectPx(arch ? new THREE.Vector3(CORR_X[c], 0.3 + POST_H * 0.5, L.GATE_Z) : new THREE.Vector3(CORR_X[c], 0.2, L.GATE_Z + dz));
+  /** R1.1: gate c's outline on the page (the outer edges of its posts and arch, as rects().gates) */
+  gatePx(c: number): { l: number; r: number; cx: number; w: number } {
+    const gx = CORR_X[c];
+    const r = this.rect([new THREE.Vector3(gx - 1.9, 0, L.GATE_Z), new THREE.Vector3(gx + 1.9, 0, L.GATE_Z), new THREE.Vector3(gx - 1.9, POST_H + 1.9, L.GATE_Z), new THREE.Vector3(gx + 1.9, POST_H + 1.9, L.GATE_Z)], this.camera);
+    return { l: r.x, r: r.right, cx: (r.x + r.right) / 2, w: r.right - r.x };
+  }
+  /** where each tag would sit on its own (set by placeLabel, stacked by stackTags) */
+  private tagBox = new Map<HTMLElement, { c: number; x0: number; top: number; w: number; h: number; horn: boolean }>();
+  /** a tag of gate c: centred on the gate (R1.1: at most 1.5 gate widths wide, and narrow enough that the page edge
+   *  never pushes it off its gate - it wraps at a space, and its box hugs its longest line). Its own height: `arch` (the
+   *  horn's tag) half way up the posts, else the corridor floor `dz` u in front of the arch (the mouth); never over the
+   *  gate's plate. Measured every frame; stackTags() then moves a tag down below another it would touch. */
+  /** R1.1: the drawn cart's box on the page (as rects().cannon, without the copy of the camera) */
+  cartBoxPx(): { l: number; r: number; t: number; b: number } {
+    let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+    const x = this.w ? this.w.cart.x : 0;
+    for (const dx of [-CART_HW, CART_HW]) for (const y of [0, CART_H]) for (const dz of [-CART_HD, CART_HD]) {
+      const p = this.projectPx(new THREE.Vector3(x + dx, y, CANNON_Z + dz));
+      l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
+    }
+    return { l, r, t, b };
+  }
+  /** R1.1: where a drag hand rests to send the cart to corridor c: the spot the cart would take there, at half the
+   *  cart's height (the hand moves along the cart's row, never over a gate tag) */
+  dragRestPx(c: number): { x: number; y: number } {
+    const cb = this.cartBoxPx();
+    return { x: this.corridorPx(c).x, y: (cb.t + cb.b) / 2 };
+  }
+  /** R1.1: the cart's left / right edge on the page when it stands in corridor c (its box, as rects().cannon) */
+  private cartSpanPx(c: number): { l: number; r: number } {
+    let l = 1e9, r = -1e9;
+    for (const dx of [-CART_HW, CART_HW]) for (const y of [0, CART_H]) for (const dz of [-CART_HD, CART_HD]) {
+      const p = this.projectPx(new THREE.Vector3(CORR_X[c] + dx, y, CANNON_Z + dz));
+      l = Math.min(l, p.x); r = Math.max(r, p.x);
+    }
+    return { l, r };
+  }
+  private placeLabel(el: HTMLElement, c: number, dz: number, arch = false): void {
+    const g = this.gatePx(c);
+    // (the horn's tag bounces to 104 %: its cap leaves room for that) - and a tag stays clear of the cart's sides when
+    // the cart stands in a neighbouring corridor (it may be stacked down to the cart's height there)
+    let cap = Math.min((1.5 * g.w) / 1.04, 2 * (g.cx - 4), 2 * (this.pageW - 4 - g.cx));
+    for (const n of [c - 1, c + 1]) if (n >= 0 && n < 3) { const s = this.cartSpanPx(n); cap = Math.min(cap, 2 * ((n < c ? g.cx - s.r : s.l - g.cx) - 4) / 1.04); }
+    cap = Math.max(40, Math.floor(cap));
+    const sp = el.firstElementChild as HTMLElement | null;
+    // (re-fitted when its text changes or its room changes by 3 px or more - not on every shake of the camera)
+    const last = +(el.dataset.cap || 0);
+    if (Math.abs(cap - last) < 3 && el.dataset.text0 === (sp?.firstChild?.textContent ?? '')) cap = last;
+    const fitKey = `${cap}|${sp ? sp.firstChild?.textContent ?? '' : ''}`;
+    if (sp && el.dataset.fit !== fitKey) {
+      el.dataset.fit = fitKey; el.dataset.cap = String(cap); el.dataset.text0 = sp.firstChild?.textContent ?? '';
+      el.style.width = ''; el.style.maxWidth = cap + 'px';
+      // the widest line of the wrapped text (an absolute box that wraps keeps its full max-width otherwise)
+      const txt = sp.firstChild;
+      if (txt && txt.nodeType === 3) {
+        const rg = document.createRange(); rg.selectNodeContents(txt);
+        let line = 0; for (const r of rg.getClientRects()) line = Math.max(line, r.width);
+        const cs = getComputedStyle(sp);
+        const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+        if (line > 0) el.style.width = Math.min(cap, Math.ceil(line + extra + 2)) + 'px';
+      }
+    }
     const wd = el.offsetWidth, ht = el.offsetHeight;
-    if (!wd || !ht) { el.style.visibility = 'hidden'; return; } // not laid out yet: placed next frame
+    if (!wd || !ht) { el.style.visibility = 'hidden'; this.tagBox.delete(el); return; } // not laid out yet: placed next frame
     el.style.visibility = '';
-    const x0 = Math.max(4, Math.min(this.pageW - wd - 4, p.x - wd / 2));
+    const p = this.projectPx(arch ? new THREE.Vector3(CORR_X[c], 0.3 + POST_H * 0.5, L.GATE_Z) : new THREE.Vector3(CORR_X[c], 0.2, L.GATE_Z + dz));
+    const x0 = Math.max(4, Math.min(this.pageW - wd - 4, g.cx - wd / 2));
     // never over the gate's board: the tag starts below the board's lower edge (on small pages the mouth is short)
     const boardBottom = this.projectPx(this.boardPt(CORR_X[c], 0, -BOARD_H / 2)).y;
-    const top = Math.min(this.pageH - ht - 4, Math.max(56, p.y - ht / 2, boardBottom + 4, minTop));
+    const top = Math.min(this.pageH - ht - 4, Math.max(56, p.y - ht / 2, boardBottom + 4));
+    this.tagBox.set(el, { c, x0, top, w: wd, h: ht, horn: arch });
     el.style.transform = `translate(${x0.toFixed(0)}px, ${top.toFixed(0)}px)`;
+  }
+  /** R1.1: two tags that would touch (neighbouring gates) are stacked: the tag over the cart's own corridor keeps the
+   *  place nearest its gate (so it never comes down over the cart), then the horn's; the other goes below it - over a
+   *  corridor the cart is not in, and narrow enough to stay clear of the cart's sides */
+  /** R1.1: the gate tags on the page this frame (CSS px; the horn's bounce included) - a hand never goes over one */
+  tagRects: { l: number; r: number; t: number; b: number }[] = [];
+  private stackTags(): void {
+    const cartC = this.cannonCorridor();
+    const items: { el: HTMLElement; b: { c: number; x0: number; top: number; w: number; h: number; horn: boolean } }[] = [];
+    for (const el of [...this.mouthEl, ...this.seizedEl]) { const b = el && el.style.visibility !== 'hidden' ? this.tagBox.get(el) : undefined; if (el && b) items.push({ el, b }); }
+    const grow = (b: { x0: number; top: number; w: number; h: number; horn: boolean }, top: number) => { const d = b.horn ? 0.02 : 0; return { l: b.x0 - b.w * d, r: b.x0 + b.w * (1 + d), t: top - b.h * d, b: top + b.h * (1 + d) }; };
+    if (items.length < 2) { this.tagRects = items.map(({ b }) => grow(b, b.top)); return; }
+    this.tagRects = [];
+    const rank = (b: { c: number; horn: boolean }) => (b.c === cartC ? 0 : 2) + (b.horn ? 0 : 1);
+    items.sort((p, q) => rank(p.b) - rank(q.b));
+    const placed: { x0: number; top: number; w: number; h: number }[] = [];
+    const GAP = 3;
+    for (const { el, b } of items) {
+      let top = b.top;
+      for (let again = true, n = 0; again && n < 6; n++) {
+        again = false;
+        for (const o of placed) {
+          if (b.x0 < o.x0 + o.w + GAP && o.x0 < b.x0 + b.w + GAP && top < o.top + o.h + GAP && o.top < top + b.h + GAP) { top = o.top + o.h + GAP; again = true; }
+        }
+      }
+      top = Math.min(this.pageH - b.h - 4, top);
+      placed.push({ x0: b.x0, top, w: b.w, h: b.h });
+      this.tagRects.push(grow(b, top));
+      if (top !== b.top) el.style.transform = `translate(${b.x0.toFixed(0)}px, ${top.toFixed(0)}px)`;
+    }
   }
   private seizedTag(c: number, on: boolean, text = 'とられた!'): void {
     if (on) {
@@ -427,7 +520,7 @@ export class Scene3 {
       }
       if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = `<span>${text}</span>`; el.classList.toggle('stop', text !== 'とられた!'); }
       this.placeLabel(el, c, 2.5);
-    } else if (this.seizedEl[c]) { this.seizedEl[c]!.remove(); this.seizedEl[c] = null; }
+    } else if (this.seizedEl[c]) { this.tagBox.delete(this.seizedEl[c]!); this.seizedEl[c]!.remove(); this.seizedEl[c] = null; }
   }
 
   // ------------------------------------------------------------------ events -> effects
@@ -618,7 +711,8 @@ export class Scene3 {
     this.time.value += dtR;
     const now = this.clock;
     for (let i = this.impacts.length - 1; i >= 0; i--) if (this.impacts[i].t <= now) { this.impact(this.impacts[i].power); this.impacts.splice(i, 1); }
-    if (!ses) { this.drawIdle(dtR); return; }
+    // (R1.1 B1) no session, no gate tags (whatever screen it left through: the stage list, a retry, the title)
+    if (!ses) { if (this.mouthEl.some(Boolean) || this.seizedEl.some(Boolean)) this.clearTags(); this.drawIdle(dtR); return; }
     const s = ses.s, v = ses.view();
     const K = s.K;
     const glow = s.p.glow;
@@ -752,7 +846,8 @@ export class Scene3 {
     // ---- FEVER aim: the plug the pop will blast (corridor under the cannon), while the meter is full
     const aimC = v.cannon.corridor;
     const aimOn = ready && aimC >= 0 && aimC !== 1 && v.corridors[aimC].plug > 0;
-    (w.reticle.material as THREE.ShaderMaterial).uniforms.uOn.value = aimOn ? 1 : 0;
+    // (R1.1) the practice's FEVER step keeps the ring faint until the first pop: the bar is the thing to look at
+    (w.reticle.material as THREE.ShaderMaterial).uniforms.uOn.value = aimOn ? (this.reticleCalm ? 0.22 : 1) : 0;
     if (aimOn) { const fz = w.plugs.face(aimC === 0 ? 0 : 1) ?? L.PLUG_Z0; w.reticle.position.set(CORR_X[aimC], 1.35, fz - 1.1); }
     // ---- gates: types slide (stage 2 swing), live halo, halted / seized, the golden glow
     if (this.swingT < 1) {
@@ -797,8 +892,10 @@ export class Scene3 {
       // the golden gate tints the ARCH white-gold (never the board): solid while it burns, flickering before
       const gq = gp[c];
       const goldA = gq.burn ? 0.6 * gq.burnK : gq.tele ? 0.5 * gq.flicker * (0.3 + 0.7 * gq.teleK) : 0;
-      // (R1) the gate a horn names: its arch pulses red while the horn is up ("which gate" is never a question)
-      if (ann && !stopped && !s.over) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.18, 0.14, 0.42 + 0.22 * Math.sin(this.rigT * 9));
+      // (R1) the gate a horn names: its arch pulses red while the horn is up ("which gate" is never a question);
+      // (R1.1) on a gate that glows gold, red and gold take turns (about 0.7 s each): the gold is never dropped
+      if (ann && !stopped && !s.over && goldA > 0.04 && Math.sin(this.rigT * 4.5) < 0) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.93, 0.6, Math.max(goldA, 0.45));
+      else if (ann && !stopped && !s.over) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.18, 0.14, 0.42 + 0.22 * Math.sin(this.rigT * 9));
       else if (goldA > tintA && !stopped) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(1, 0.93, 0.6, goldA);
       else if (stopped) (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(seized ? 0.55 : 0.7, 0.12, 0.14, tintA);
       else (w.gates.archMats[g].uniforms.uMatTint.value as THREE.Vector4).set(pu > dim || flash ? 1 : 0.6, pu > dim || flash ? 1 : 0.65, pu > dim || flash ? 1 : 0.8, tintA);
@@ -825,16 +922,14 @@ export class Scene3 {
       }
       // horn banner / seized tag follow the arch
       // (R1) every tag goes when the stage is over (a horn still up at the end used to stay over the result card)
-      if (this.mouthEl[c] && (!ann || s.over)) { this.mouthEl[c]!.remove(); this.mouthEl[c] = null; }
+      if (this.mouthEl[c] && (!ann || s.over)) { this.tagBox.delete(this.mouthEl[c]!); this.mouthEl[c]!.remove(); this.mouthEl[c] = null; }
       if (this.mouthEl[c]) this.placeLabel(this.mouthEl[c]!, c, 0, true);
       // the mouth tag: "とまった!" while a squad stands, "とられた!" once seized
       const tag = s.over ? null : seized ? 'とられた!' : stopped ? 'とまった! うって!' : null;
       if (tag) this.seizedTag(c, true, tag); else if (this.seizedEl[c]) this.seizedTag(c, false);
     }
-    // (R1) the squads' tags go below any horn tag (the horn's sits on its arch): two red tags never sit on each other
-    let hornBottom = 0;
-    for (const el of this.mouthEl) if (el && el.style.visibility !== 'hidden') { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(el.style.transform); if (m) hornBottom = Math.max(hornBottom, +m[2] + el.offsetHeight); }
-    for (let c = 0; c < 3; c++) if (this.seizedEl[c]) this.placeLabel(this.seizedEl[c]!, c, 2.5, false, hornBottom ? hornBottom + 4 : 0);
+    // (R1.1) two red tags never sit on each other, and the lower one never comes down over the cart
+    this.stackTags();
     this.flushPops(now);
     // ---- castle: cracks as the horde falls, windows glow when hit, flags whip, the door bursts at the win
     const shareAll = v.red.start > 0 ? v.red.total / v.red.start : 1;

@@ -8,11 +8,11 @@ import { Scene3 } from './render/scene';
 import { lostCanvases, repaintLost, newHealRound, blankCanvases, canvasCount, canvasList, setBlankBirth } from './render/canvases';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
-import { MISSES_FOR_TAP_CUE, CUE_TAP, CUE_TAP_NOW, FLICK_TO_TAP_S, SQUAD_POINTER_UNTIL, drag } from './lessons';
+import { MISSES_FOR_TAP_CUE, CUE_TAP, CUE_TAP_NOW, FLICK_TO_TAP_S, SQUAD_POINTER_UNTIL, HORN_TAG_FIRST, HORN_TAG_LATER, drag } from './lessons';
 import { pickLesson, doneNow, doneChip, nudgeText, gaugeParts, maxPlacement, LINE_MIN_S, CAP_STUCK_S, NUDGE_AFTER_S, NUDGE_S, THUMB_UP_S, CUE_THUMB, CHIP_S, LINES, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
 import { fmt } from './view';
 import * as store from './storage3';
-import { lossTipKey, tipText, defeatedShare, pctDown, type TipKey } from './coach';
+import { lossTipKey, tipText, defeatedShare, pctDown, HornWait, type TipKey } from './coach';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 /** the scripted player's plan: the sim's human plan on the route the rules worker recommends since P1d (dig x99 at
@@ -145,13 +145,10 @@ export class Game {
   private cardTimers: number[] = [];
   /** P2f A0: this run showed a squad line; the back-to-the-gates chip has been shown */
   private hornLineRun = false;
-  /** P2g A1: horns heard this run (the first says "てきが くる!", the later ones "てきが でたら うとう") */
+  /** P2g A1: horns heard this run (the first says "てきが くる!", the later ones HORN_TAG_LATER, "でたら うとう!") */
   private hornsRun = 0;
-  /** P2g A1: the cannon's corridor when the current horn sounded (-2: no horn up), and whether it moved to the named gate */
-  private annFromC = -2;
-  private annMoved = false;
-  /** R1: horns this run, counted in the tick (fast-forward too) */
-  private hornsTicked = 0;
+  /** P2g A1 / R1.1 B2: the waits at the gates horns named (coach.ts), counted in the tick (fast-forward too) */
+  private hornWait = new HornWait();
   private sentBack = false;
   /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
   private ffing = false;
@@ -231,6 +228,7 @@ export class Game {
   }
   showSelect(): void {
     this.endRunTelemetry('quit');
+    this.scene.clearTags(); // (R1.1 B1: also when it is reached through the pause card)
     this.mode = 'select'; this.ses = null; this.holding = false;
     this.input.enabled = false; this.input.release();
     $('hint').classList.remove('on');
@@ -385,6 +383,7 @@ export class Game {
   /** an attempt. `params` (debug / tests only, never from the UI) overrides stage data, e.g. while the sim is retuned */
   begin(stageId: number, seed?: number, hold = true, params?: Record<string, unknown>): void {
     this.endRunTelemetry('quit');
+    this.scene.clearTags(); // (R1.1 B1: a retry from the pause card starts with no tag)
     this.stageId = stageId;
     const pp = stageId === 0 && !params && !(STAGES as Record<number, unknown>)[0] ? this.practiceParams ?? undefined : params;
     this.ses = new Session3(stageId, seed ?? freshSeed(stageId), pp ? { params: pp } : {});
@@ -431,7 +430,7 @@ export class Game {
     // the player without the dig line)
     const freshLessons = stageId === 0 && this.save.practice <= 0;
     if (!freshLessons) for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
-    this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.annFromC = -2; this.annMoved = false; this.hornsTicked = 0; this.scene.mouthText = 'てきが くる!';
+    this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.hornWait = new HornWait(); this.oneShot = null; this.scene.mouthText = HORN_TAG_FIRST; this.scene.reticleCalm = false;
     this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
     this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
     this.lineSince = 0; this.upSince = -1; this.chipUntil = -1; $('tipok').classList.remove('on');
@@ -511,21 +510,16 @@ export class Game {
     if (this.capSince >= 0) this.tele.maxCapS = Math.max(this.tele.maxCapS, s.t - this.capSince);
     // (P2g A1) the time the cannon waits in an announced corridor it MOVED to after the horn, before the squad stands (the
     // loss tip 'wait'; a cannon that was there already and never moves is a stall, not a wait)
-    if (s.annC >= 0) {
-      if (this.annFromC === -2) { this.annFromC = v.cannon.corridor; this.hornsTicked++; }
-      // (R1) from the run's SECOND horn: the first horn's tag says only "てきが くる!", not yet when to go
-      if (this.hornsTicked >= 2 && v.cannon.corridor === s.annC && this.annFromC !== s.annC) {
-        this.tele.hornWaitS += DT;
-        if (!this.annMoved) { this.annMoved = true; this.tele.hornMoves++; }
-      }
-    } else { this.annFromC = -2; this.annMoved = false; }
+    // (R1) from the run's SECOND horn: the first horn's tag says only "てきが くる!", not yet when to go
+    this.hornWait.tick(s.annC, v.cannon.corridor, DT);
+    this.tele.hornWaitS = this.hornWait.waitS; this.tele.hornMoves = this.hornWait.horns;
     if (this.stageId === 0) this.teach(s, v);
     else if (this.realPointer(v)) { /* the squad line holds the band */ }
     else if (!this.capTipRun && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S) {
       // real stages: the same stall line as a first-times tip, at most once a run and twice a save
       this.capTipRun = true;
       const k = !this.save.seen.swTip1 ? 'swTip1' : !this.save.seen.swTip2 ? 'swTip2' : '';
-      if (k) { this.save.seen[k] = true; store.writeSave3(this.save); this.tip(LINES.stall, 2.8); }
+      if (k) this.showOnce(k, LINES.stall, 2.8);
     }
     this.prevMg = s.mg.slice();
   }
@@ -535,9 +529,24 @@ export class Game {
   private pointerLine = false;
   private realPointer(v: SimView): boolean {
     const pc = this.squadPointerC(v);
-    if (pc >= 0) { this.showLine(LINES.squad); this.arrowC = pc; this.arrowSquad = true; this.pointerLine = true; return true; }
-    if (this.pointerLine) { this.pointerLine = false; this.arrowC = -1; this.arrowSquad = false; if (this.lineKey === LINES.squad) this.tip('', 0); }
+    if (pc >= 0) {
+      // (R1.1 B4) a first-time tip it cuts short (less than 1.5 s on screen) was not read: not counted as seen
+      if (this.oneShot && performance.now() - this.oneShot.at < 1500) { this.save.seen[this.oneShot.key] = false; store.writeSave3(this.save); }
+      this.oneShot = null;
+      this.showLine(LINES.squad); this.arrowC = pc; this.pointerLine = true; return true;
+    }
+    if (this.pointerLine) { this.pointerLine = false; this.arrowC = -1; if (this.lineKey === LINES.squad) this.tip('', 0); }
     return false;
+  }
+  /** R1.1 B4: a first-time tip of the real stages (its save key): shown and counted as seen only when the squad
+   *  pointer does not hold the line band (else it comes at its next chance); see realPointer for one it cuts short */
+  private oneShot: { key: string; at: number } | null = null;
+  private showOnce(key: string, text: string, secs: number): boolean {
+    if (this.stageId !== 0 && this.ses && this.squadPointerC(this.ses.view()) >= 0) return false;
+    this.save.seen[key] = true; store.writeSave3(this.save);
+    this.tip(text, secs);
+    this.oneShot = { key, at: performance.now() };
+    return true;
   }
   /** P2d: the meter is filled per gate type, each up to K.FEVER_GATE_CAP of FILL. Is the gate in use (the cannon's
    *  corridor, or the last one over a wall band) at its cap while the meter is not full? Since when? */
@@ -647,11 +656,18 @@ export class Game {
       if (s.t - this.lineSince >= NUDGE_AFTER_S + NUDGE_S) this.lineSince = s.t;
     }
     if (text) this.showLine(text); else if (this.lineKey) { this.tip('', 0); }
-    this.ghostMode = ghost;
     // (P2g A3) the arrow belongs to the line on screen (or its nudge), not to the hand: a cue in its place takes it away
     this.arrowC = show && show.target !== undefined && text !== null && (text === show.line || text === nudgeText(show, c)) ? show.target : -1;
     if (text === LINES.squad) this.arrowC = pointC >= 0 ? pointC : -1; // (R1) the squad line: the arrow over its gate
-    this.arrowSquad = text === LINES.squad;
+    // (R1.1) one pointer at a time: while a horn's tag is up on the gate the line points at, the tag and the red arch
+    // are its pointer - no arrow and no hand of the lesson there
+    if (s.annC >= 0) {
+      if (this.arrowC === s.annC) this.arrowC = -1;
+      if (ghost && ghost.kind === 'drag' && ghost.c === s.annC) ghost = null;
+    }
+    this.ghostMode = ghost;
+    // (R1.1) the FEVER step: the aim ring stays faint until the first pop (the bar and the hand are the pointer)
+    this.scene.reticleCalm = !!show && (show.key === 'fever' || show.key === 'aimFever') && !this.lessonDone.fever;
   }
   /** R1: the corridor of a squad standing in a gate the cart is not in, while the save has fewer than three answered
    *  squads (-1 otherwise) */
@@ -732,10 +748,10 @@ export class Game {
       case 'horn':
         a.sfx('surge_horn');
         this.tele.horns.push({ c: e.c, t: e.t, answerS: null });
-        // (P2g A1) the horn only warns: "てきが くる!" over the mouth at a run's first horn, "てきが でたら うとう" at the
+        // (P2g A1) the horn only warns: "てきが くる!" over the mouth at a run's first horn, "でたら うとう!" at the
         // later ones (scene.mouthText) - no line and no ghost: waiting at the announced gate is the mistake
         this.hornsRun++;
-        this.scene.mouthText = 'てきが でたら うとう';
+        this.scene.mouthText = HORN_TAG_LATER;
         break;
       case 'squadStand':
         a.sfx('tempo_go');
@@ -760,7 +776,7 @@ export class Game {
         break;
       case 'glowFlicker':
         // (P2g A4) only a glow that is drawn: on the only open gate it is hidden, so the tip waits for the first drawn glow
-        if (!this.save.seen.glow && this.stageId !== 0 && !this.scene.glowHide[e.c] && [0, 1, 2].filter((k) => ses.s.plug[k] === 0 && !ses.s.seized[k]).length > 1) { this.save.seen.glow = true; store.writeSave3(this.save); this.tip(`ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
+        if (!this.save.seen.glow && this.stageId !== 0 && !this.scene.glowHide[e.c] && [0, 1, 2].filter((k) => ses.s.plug[k] === 0 && !ses.s.seized[k]).length > 1) { this.showOnce('glow', `ひかる ゲートに うつと ×${ses.s.p.glow ? ses.s.p.glow.mult : 3}!`, 2.4); }
         break;
       case 'glowBurn': if (!this.scene.glowHide[e.c]) a.sfx('glow_burn', { frac: e.forS }); break;
       case 'feverReady':
@@ -910,24 +926,25 @@ export class Game {
     card.classList.add('settling');
     this.cardTimers.push(window.setTimeout(() => card.classList.remove('settling'), 300));
     if (r.win) {
-      const rows: [boolean, string, string, boolean?][] = [
+      const rows: [boolean, string, string, number?][] = [
         [sc.clear, 'クリア', `しろを おとした (${r.time.toFixed(0)}びょう)`],
         [sc.noSeize, 'ゲートを まもった', sc.seized > 0 ? `とられた ゲート: ${sc.seized}` : 'いちども とられなかった'],
       ];
       // the gold-rush star only on the real stages (its threshold is not calibrated for the practice stage)
       // (P2f B4) an unearned third star says what to do, in kana; the practice shows it greyed and says when it starts
-      // (R1) the third star on ONE line, no raw percentages: what to do and a small three-step meter ("あと すこし!"
-      // within 5 points of the line; "ゴールドラッシュ!" and a full meter once earned)
+      // (R1.1 A1) the third star is a row like the other two - its star in the same place, a title line and a second line
+      // (what to do, "あと すこし!" within 5 points of the line, a glad line once earned), no raw percentages; three pips
+      // at the right end of its title line show how far the gold went
       if (ses.stageId !== 0) {
         const steps = sc.goldRush ? 3 : Math.max(0, Math.min(2, Math.floor((sc.goldShare / Math.max(1e-6, sc.goldStar)) * 3)));
         const close = !sc.goldRush && (sc.goldStar - sc.goldShare) * 100 <= 5;
-        const meter = `<b class="meter" data-steps="${steps}">${[0, 1, 2].map((k) => `<u class="${k < steps ? 'on' : ''}"></u>`).join('')}</b>`;
-        rows.push([sc.goldRush, sc.goldRush ? 'ゴールドラッシュ!' : close ? 'あと すこし!' : 'ひかる ゲートを もっと つかおう', meter, true]);
+        rows.push([sc.goldRush, 'ゴールドラッシュ', sc.goldRush ? 'きんいろで いっぱい ふやした!' : close ? 'あと すこし!' : 'ひかる ゲートを もっと つかおう', steps]);
       }
       else rows.push([false, 'ゴールドラッシュ', 'ステージ1 から']);
       // (P2e B2) the stars arrive one by one (with their sound); the way forward is always the first, blue button
       const next = ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button>' : ses.stageId < LAST_STAGE ? '<button class="btn blue big" id="r-next" data-ui>つぎへ</button>' : '';
-      card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why, one], i) => `<div class="star${got ? ' got' : ''}${one ? ' one' : ''}" data-star="${i + 1}" style="--i:${i}">${one ? `<b class="ico"><i>★</i>${why}</b><span class="line">${t}</span>` : `<i>★</i><span>${t}<small>${why}</small></span>`}</div>`).join('')}</div>
+      const pips = (n: number) => `<b class="meter" data-steps="${n}">${[0, 1, 2].map((k) => `<u class="${k < n ? 'on' : ''}"></u>`).join('')}</b>`;
+      card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why, steps], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}" style="--i:${i}"><i>★</i><span><b class="ttl">${t}${steps !== undefined ? pips(steps) : ''}</b><small>${why}</small></span></div>`).join('')}</div>
         <div class="row">${next}<button class="btn" id="r-retry" data-ui>もういちど</button></div>
         <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
       rows.forEach(([got], i) => { if (got) this.cardTimers.push(window.setTimeout(() => { if (this.mode === 'result') this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }); }, 250 + i * 280)); });
@@ -1010,42 +1027,77 @@ export class Game {
     $('gauge').classList.toggle('cue', on && !!mode && (mode.kind === 'flick' || mode.kind === 'tap'));
     if (!on || !mode) return;
     this.ghostT += dt;
-    const a = this.scene.cannonPx();
-    // (P2e A4) the fingertip starts on the cart - the lesson strip is below the crew and the hand stays out of it
-    const y0 = a.y - 6;
-    let x = a.x, y = y0, op = 1;
+    // (R1.1) the hand rests BESIDE the cart (never on the gunner's face) at half the cart's height, on the side the move
+    // goes to (or the roomier one); the fingertip is at (19, 5) of the hand's 44 px box, so the box starts 1 px clear of
+    // the cart on its right, or ends 1 px clear on its left
+    const cb = this.scene.cartBoxPx();
+    const W = this.scene.pageW, Hp = this.scene.pageH;
+    const besideX = (side: number) => (side < 0 ? cb.l - 26 : cb.r + 20);
+    const midY = (cb.t + cb.b) / 2;
+    // (R1.1) a hand never goes over a gate tag: a move whose whole path (the hand's box from start to end) would cross
+    // one is not drawn - the tag is the pointer there (the line and the arrow stay)
+    const tags = this.scene.tagRects;
+    const clearPath = (xa: number, ya: number, xb: number, yb: number) => {
+      const l = Math.min(xa, xb) - 19, r = Math.max(xa, xb) + 25, t = Math.min(ya, yb) - 5, b = Math.max(ya, yb) + 39;
+      return tags.every((g) => !(l < g.r && g.l < r && t < g.b && g.t < b));
+    };
+    // the bar's words (FEVER OK!): the hand on the bar stays clear of them, at the bar's end on its side
+    const gr = $('gauge').getBoundingClientRect(), sr = this.stageEl.getBoundingClientRect();
+    const barEndX = (side: number) => {
+      const rg = document.createRange(); rg.selectNodeContents($('gtxt')); const wr = rg.getBoundingClientRect();
+      return side > 0 ? Math.min(gr.right - sr.left - 26, Math.max(gr.right - sr.left - 34, wr.right - sr.left + 23)) : Math.max(gr.left - sr.left + 20, Math.min(gr.left - sr.left + 28, wr.left - sr.left - 29));
+    };
+    let x = besideX(1), y = midY, op = 1, going = false, drawn = true;
     if (mode.kind === 'flick') {
-      // (R1) a thumb that rests on the parapet under the cart, then flicks down fast ONTO the bar (1.2 s loop): the hand
-      // never covers the gunner's face or a gate plate, and the move ends on the bar it is about
+      // (R1) a thumb that rests beside the cart, then flicks down fast ONTO the bar (1.2 s loop); (R1.1) drawn from the
+      // line's first frame (no fade-in), the big arrow under it while it rests, and the whole hand stays on the page.
+      // It rests high beside the cart (its arrow under it stays above the line pill), on the cart's outer side when there
+      // is room (or the other side, if a tag is in the way), goes straight down past the cart and ends on that end of
+      // the bar, clear of the bar's words
       const u = (this.ghostT % 1.2) / 1.2;
       const k = u < 0.45 ? 0 : Math.min(1, (u - 0.45) / 0.15);
-      const gr = $('gauge').getBoundingClientRect(), sr = this.stageEl.getBoundingClientRect();
-      const cartBottom = this.scene.rects().cannon.bottom;
-      const yA = cartBottom + 2, yB = gr.top - sr.top + gr.height * 0.45;
-      x = Math.max(gr.left - sr.left + 26, Math.min(gr.right - sr.left - 26, a.x));
-      y = yA + k * k * Math.max(18, yB - yA);
-      op = u < 0.1 ? u / 0.1 : u > 0.75 ? Math.max(0, (1 - u) / 0.25) : 1;
+      const ye = Math.min(gr.top - sr.top + gr.height * 0.45, Hp - 41), yr = cb.t + 0.3 * (cb.b - cb.t);
+      const sides = [(cb.l + cb.r) / 2 >= W / 2 ? 1 : -1];
+      if ((sides[0] > 0 ? W - cb.r : cb.l) < 48) sides[0] = -sides[0];
+      sides.push(-sides[0]);
+      const side = sides.find((sd) => clearPath(Math.max(23, Math.min(W - 27, besideX(sd))), yr, barEndX(sd), ye));
+      if (side === undefined) drawn = false;
+      else {
+        const xr = Math.max(23, Math.min(W - 27, besideX(side))), xe = barEndX(side);
+        y = yr + k * k * Math.max(18, ye - yr);
+        const below = Math.max(0, Math.min(1, (y - 5 - cb.b) / Math.max(1, ye - 5 - cb.b)));
+        x = xr + (xe - xr) * below; // (sideways only once the hand is below the cart)
+        going = k > 0;
+        op = u > 0.75 ? Math.max(0, (1 - u) / 0.25) : 1;
+      }
     } else if (mode.kind === 'tap') {
-      // tapping the FEVER gauge (0.9 s loop): the fingertip comes down on it and lifts
-      const gr = $('gauge').getBoundingClientRect(), sr = this.stageEl.getBoundingClientRect();
+      // tapping the FEVER gauge (0.9 s loop): the fingertip comes down on it and lifts; (R1.1) at the bar's right end,
+      // clear of its words, and the whole hand on the page
       const u = (this.ghostT % 0.9) / 0.9;
-      x = gr.left - sr.left + gr.width * 0.5;
-      y = gr.top - sr.top + gr.height * 0.5 - 14 * Math.abs(Math.cos(u * Math.PI));
+      x = barEndX(1);
+      y = Math.min(gr.top - sr.top + gr.height * 0.5, Hp - 41) - 14 * Math.abs(Math.cos(u * Math.PI));
       op = 1;
     } else if (mode.kind === 'wiggle') {
-      // drag right, back, left, back (2 s loop): "put the finger down and move it"
-      const u = (this.ghostT % 2) / 2;
-      x = a.x + Math.sin(u * Math.PI * 2) * Math.min(90, this.scene.pageW * 0.22);
+      // "put the finger down and move it" (2 s loop): out from beside the cart, on its roomier side, and back
+      const side = cb.l > W - cb.r ? -1 : 1;
+      const u = (this.ghostT % 2) / 2, reach = side * Math.min(70, W * 0.18);
+      x = besideX(side) + reach * (0.5 - 0.5 * Math.cos(u * Math.PI * 2));
+      drawn = clearPath(besideX(side), midY, besideX(side) + reach, midY);
       op = 0.95;
     } else {
-      // drag: from the cart up to the thing to touch (the front of the target corridor's snow), then rest on it
+      // drag: (R1.1) along the cart's row, from beside the cart to the spot the cart should take, then rest there - the
+      // gold arrow over that gate says which gate; the hand never goes up to the gates (their tags are there)
       const u = (this.ghostT % 1.4) / 1.4;
-      const b = this.scene.corridorTargetPx(mode.c);
+      const b = this.scene.dragRestPx(mode.c);
+      const x0 = besideX(b.x < (cb.l + cb.r) / 2 ? -1 : 1);
       const k = Math.min(1, u / 0.6), e = k * k * (3 - 2 * k);
-      x = a.x + (b.x - a.x) * e;
-      y = y0 + (b.y - y0) * e;
+      x = x0 + (b.x - x0) * e;
+      y = b.y;
+      drawn = clearPath(x0, b.y, b.x, b.y);
       op = u < 0.1 ? u / 0.1 : u > 0.8 ? (1 - u) / 0.2 : 1;
     }
+    el.classList.toggle('go', going);
+    if (!drawn) { el.style.opacity = '0'; return; }
     if (missK > 0) { x += Math.sin(performance.now() / 28) * 7 * missK; op = 1; }
     el.style.opacity = op.toFixed(2);
     // (the fingertip of the hand is at about (19, 5) of its 44 px box)
@@ -1056,16 +1108,16 @@ export class Game {
    *  so a glance that catches the hand in mid-travel still reads the target. Its one owner is that LINE (`arrowC`, set
    *  with the line every tick): it goes when the line goes, whether the hand is drawn or not; run every frame. */
   private arrowC = -1;
-  /** R1: the arrow points at a standing squad's gate (from above its plate, clear of the squad's tag) */
-  private arrowSquad = false;
   private targetMark(): void {
     const el = $('target');
     const g = this.arrowC;
     const on = g >= 0 && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
     if (!on) return;
-    const b = this.arrowSquad ? this.scene.gateTopPx(g) : this.scene.corridorTargetPx(g);
-    el.style.transform = `translate(${(b.x - 18).toFixed(0)}px, ${(b.y - (this.arrowSquad ? 52 : 64)).toFixed(0)}px)`;
+    // (R1.1 A3) every arrow stands above its gate's arch and points down at the plate (as the squad pointer's did):
+    // never down in the mouth, where the gate's tags are
+    const b = this.scene.gateTopPx(g);
+    el.style.transform = `translate(${(b.x - 18).toFixed(0)}px, ${(b.y - 52).toFixed(0)}px)`;
   }
   private hud(v: SimView | null, dt: number, dn: number): void {
     this.ghost(dt);
