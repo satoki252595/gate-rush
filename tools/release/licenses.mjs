@@ -24,7 +24,7 @@ function rule(f) {
   if (/^icons\/[\w-]+\.png$/.test(f) || f === 'social-card.jpg') return ['icon / social card, rendered in-engine from the game (tools/release/shoot-icons.mjs)', OURS];
   if (f === 'audio/manifest.json') return ['audio loop points and credits data', OURS];
   const a = audio[f];
-  if (a) return [`"${a.title}" by ${a.author} (${a.url})${a.use ? ' - ' + a.use : ''}`, `${a.licence} (${a.licenceUrl}); changes: cut / looped / normalised / AAC (see CREDITS.md)`];
+  if (a) return [`"${a.title}" by ${a.author} (${a.url})${a.use ? ' - ' + a.use : ''}`, `${a.licence} (${a.licenceUrl}); changes: ${f.startsWith('audio/sfx/') ? 'cut, mixed to mono, faded, peak-normalised, AAC' : 'an excerpt made into a loop, loudness-normalised, AAC'} (see CREDITS.md)`];
   return null;
 }
 const rows = [];
