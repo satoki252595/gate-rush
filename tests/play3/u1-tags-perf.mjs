@@ -6,6 +6,10 @@
 //          forth 6 times): how often the order of the two tags flips (U1: hysteresis - it changes once at most)
 //   frames 6 s of real-time autoplay on stage 1 and on stage 3 (the snowfall), the median / p95 frame CPU (ms) and the
 //          frame interval - headless Chromium on this Mac, a comparison of builds, not a phone figure
+//   shake  (U1.1 A2) tags up (a later horn's tag and a squad's tag, the cart in each corridor; 320x460 and 375x549), the
+//          stage frozen, the camera shaken as by a hit / the win (a new shake every 0.45 s for 4 s): how often a tag is
+//          RE-FITTED (its data-fit attribute rewritten; each re-fit is a forced layout and up to five font passes),
+//          counted with a MutationObserver - works on any build. Target: 0 per second
 //   node tests/play3/u1-tags-perf.mjs --dist <build> --out <file.json> [--port 5334]
 import { chromium, webkit } from 'playwright';
 import fs from 'node:fs';
@@ -87,7 +91,38 @@ const TAGS = () => {
   }
   await page.context().close();
 }
+rec.shake = { cases: [] };
+for (const [W, H] of [[320, 460], [375, 549]]) {
+  const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).newPage();
+  await page.goto(url); await page.evaluate(() => localStorage.clear()); await page.goto(url);
+  await page.waitForFunction(() => window.__dbg && window.__dbg.ready);
+  const X = [-4.3, 0, 4.3];
+  for (const k of [0, 1, 2]) for (const [h, q] of [[k, (k + 1) % 3], [(k + 1) % 3, k], [k, -1]]) {
+    await page.evaluate(SETUP, [h, q, X[k], 'でたら うとう!', false]);
+    await page.evaluate(() => window.__dbg.freeze(false)); await sleep(90); await page.evaluate(() => { window.__dbg.freeze(true); window.__dbg.game.ses.v = null; });
+    // (the stage's start dolly is finished first - it legitimately re-fits the tags while the gates grow - then the first
+    // fit is done before counting)
+    await page.evaluate(() => window.__dbg.game.scene.settleRig());
+    await sleep(400);
+    const r = await page.evaluate(async () => {
+      const sc = window.__dbg.game.scene;
+      let n = 0;
+      const mo = new MutationObserver((ms) => { for (const m of ms) if (m.attributeName === 'data-fit') n++; });
+      mo.observe(document.getElementById('labels'), { attributes: true, subtree: true, attributeFilter: ['data-fit'] });
+      const tags = document.querySelectorAll('#labels .mouth, #labels .seized').length;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 4000) { sc.shake(0.16, 0.6); await new Promise((r) => setTimeout(r, 450)); }
+      await new Promise((r) => setTimeout(r, 50));
+      mo.disconnect();
+      return { tags, refits: n, perS: +(n / ((performance.now() - t0) / 1000)).toFixed(2) };
+    });
+    rec.shake.cases.push({ size: `${W}x${H}`, horn: h, squad: q, cart: k, ...r });
+  }
+  await page.context().close();
+}
+const tot = rec.shake.cases.reduce((a, c) => a + c.refits, 0), secs = rec.shake.cases.length * 4;
+rec.shake.total = { refits: tot, perSecond: +(tot / secs).toFixed(2), worstCasePerSecond: Math.max(...rec.shake.cases.map((c) => c.perS)), seconds: secs };
 fs.writeFileSync(OUT, JSON.stringify(rec, null, 1));
-console.log(JSON.stringify({ tags: rec.tags && { worst: rec.tags.worstGateWidths, off: rec.tags.worstOffCentrePx, fs: rec.tags.smallestFontPx, ok: rec.tags.ok }, order: rec.order, frames: rec.frames }));
+console.log(JSON.stringify({ tags: rec.tags && { worst: rec.tags.worstGateWidths, off: rec.tags.worstOffCentrePx, fs: rec.tags.smallestFontPx, ok: rec.tags.ok }, order: rec.order, frames: rec.frames, shake: rec.shake.total }));
 await browser.close();
 server.close();

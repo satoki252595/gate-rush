@@ -11,17 +11,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="ゲートラッシュ" />
 <meta name="format-detection" content="telephone=no" />
-<meta name="description" content="ゲートラッシュ - ゆびを おいたまま よこに うごかして たいほうを ねらい、ゲートで なかまを ふやして ゆきの おしろを おとそう! したに はじいて FEVER。 スマホで あそべる ゲーム。" />
+<meta name="description" content="ゲートラッシュ - 指を置いたまま左右に動かして大砲をねらい、ゲートで仲間をふやして雪の城を落とそう。下にはじくとフィーバー! スマホで遊べる、かわいい雪の城攻めゲーム。" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://satoki252595.github.io/gate-rush/" />
 <meta property="og:title" content="ゲートラッシュ" />
-<meta property="og:description" content="ゲートで なかまを ふやして、ゆきの おしろを おとそう!" />
+<meta property="og:description" content="指を置いたまま左右に動かして大砲をねらい、ゲートで仲間をふやして雪の城を落とそう。下にはじくとフィーバー!" />
 <meta property="og:image" content="https://satoki252595.github.io/gate-rush/social-card.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="ゲートラッシュ" />
-<meta name="twitter:description" content="ゲートで なかまを ふやして、ゆきの おしろを おとそう!" />
+<meta name="twitter:description" content="指を置いたまま左右に動かして大砲をねらい、ゲートで仲間をふやして雪の城を落とそう。下にはじくとフィーバー!" />
 <meta name="twitter:image" content="https://satoki252595.github.io/gate-rush/social-card.jpg" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png" />
@@ -243,6 +243,10 @@
   #app.short #scr-title #b-start{bottom:max(10px,calc(env(safe-area-inset-bottom) + 6px));min-height:50px}
   #scr-title .credit{top:max(10px,env(safe-area-inset-top));right:10px;bottom:auto;left:auto;transform:none;padding:5px 12px;border-radius:14px;background:rgba(255,255,255,.92);
     border:2.5px solid #14234B;color:#14234B;-webkit-text-stroke:0;text-decoration:none;box-shadow:0 2px 0 rgba(20,35,75,.3)}
+  /* (U1.1 B3) an invisible margin around the pill: a tap area about 9 px taller and wider than what shows (the inset counts
+     from inside the 2.5 px border), above the logo's box */
+  #scr-title .credit{z-index:2}
+  #scr-title .credit::after{content:"";position:absolute;left:-7px;right:-7px;top:-7px;bottom:-7px}
   h2{font-size:26px;font-weight:900}
   .stages{display:flex;flex-direction:column;gap:10px;width:min(92%,360px)}
   .st{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;border:3px solid #14234B;background:#fff;box-shadow:0 4px 0 #14234B;font:inherit;color:#14234B;text-align:left}
@@ -322,12 +326,15 @@
   .star.got{opacity:1;background:#FFF6D6}
   /* P2e B2: the rows arrive one by one (with the star sound); a won star pops. (U1 A6) slower steps (320 ms + 380 ms
      each): a won star flies in big and lands with a ring of light */
-  .star{animation:starIn .32s ease-out both;animation-delay:calc(320ms + var(--i,0) * 380ms)}
+  /* (U1.1 B2) the three rows are on the card from its first frame in their dim "not yet" look (never an empty panel);
+     at its moment an earned row lights up as its star flies in; a star not earned stays dim */
+  .star.got{animation:rowLight .3s ease-out both;animation-delay:calc(320ms + var(--i,0) * 380ms)}
+  @keyframes rowLight{from{opacity:.55;background:#F1F5FD}to{opacity:1;background:#FFF6D6}}
   .star.got i{position:relative;animation:starPop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(320ms + var(--i,0) * 380ms)}
   .star.got i::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #FFD84A;opacity:0;
     animation:starRing .5s ease-out both;animation-delay:calc(460ms + var(--i,0) * 380ms)}
   @keyframes starIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
-  @keyframes starPop{0%{transform:scale(2.6) rotate(-120deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+  @keyframes starPop{0%{transform:none;opacity:1;color:#C9D2E6;-webkit-text-stroke-color:transparent}1%{transform:scale(2.6) rotate(-120deg);opacity:0;color:#F5B400;-webkit-text-stroke-color:#8A4B00}60%{opacity:1}100%{transform:scale(1) rotate(0);opacity:1;color:#F5B400;-webkit-text-stroke-color:#8A4B00}}
   @keyframes starRing{0%{transform:scale(.6);opacity:.95}100%{transform:scale(2.1);opacity:0}}
   #rcard.skip .star,#rcard.skip .star i,#rcard.skip .star i::after,#rcard.skip .ending,#rcard.skip .res-title{animation-delay:0s !important;animation-duration:.01s !important}
   .star i{font-style:normal;font-size:28px;color:#C9D2E6;line-height:1}

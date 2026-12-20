@@ -106,6 +106,8 @@ export class Scene3 {
   /** chime requests for the director (telegraph flicker edges): corridor + progress 0..1 */
   readonly teleChimes: number[] = [];
   private readonly chipM = new THREE.Matrix4();
+  /** U1.1 B5: the renderer's pixel ratio, shared by stage 3's snow flakes (their size is in drawing-buffer pixels) */
+  private readonly snowScale = { value: Math.min(window.devicePixelRatio || 1, 2) };
   /** U1 A5: the gold chip of each corridor's stream: x, y, z (eased) and its fade 0..1 */
   private chipPos = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
   private readonly crewModel = buildSoldier('blue');
@@ -207,7 +209,7 @@ export class Scene3 {
     const flags = buildTakenFlags();
     root.add(...flags);
     // (U1 A4) the ice night: snow falls over the castle and the field (one draw call, moved by the shader)
-    if (th.snowfall) root.add(snowfall(this.time));
+    if (th.snowfall) root.add(snowfall(this.time, this.snowScale));
     root.add(parts.mesh, trails.mesh, ribbon.mesh, fort, crew.group, giant.group, chips, reticle);
     return { e, pitch, theme: this.stageId, root, castle, gates, plugs, cart, red, blue, parts, trails, ribbon, fort, crew, chips, giant, reticle, lanternGlow, lanes, flags };
   }
@@ -261,6 +263,7 @@ export class Scene3 {
       rebuilt = true;
     }
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.snowScale.value = this.gl.getPixelRatio(); // (U1.1 B5: stage 3's snow flakes)
     this.gl.setSize(W, H, false);
     this.canvas.style.width = W + 'px';
     this.canvas.style.height = H + 'px';
@@ -321,6 +324,12 @@ export class Scene3 {
     sx = THREE.MathUtils.clamp(sx, -SHAKE_MAX, SHAKE_MAX);
     sy = THREE.MathUtils.clamp(sy, -SHAKE_MAX * 0.75, SHAKE_MAX * 0.75);
     this.shakeNow = [sx, sy];
+    // (U1.1 A2) the same pose without the shake: the gate tags are FITTED from it (their size and form), only placed with
+    // the shaken one - a hit, win or castle shake no longer re-fits them
+    const calm = this.calmCam;
+    calm.position.copy(pos);
+    calm.up.set(0, 1, 0);
+    calm.lookAt(tgt);
     pos.x += sx; tgt.x += sx; pos.y += sy; tgt.y += sy;
     cam.position.copy(pos);
     cam.up.set(0, 1, 0);
@@ -329,7 +338,12 @@ export class Scene3 {
     cam.aspect = this.pageW / this.pageH;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld(true);
+    calm.fov = cam.fov; calm.aspect = cam.aspect;
+    calm.updateProjectionMatrix();
+    calm.updateMatrixWorld(true);
   }
+  /** U1.1 A2: the camera's pose without the shake (dolly and FOV punch included) */
+  private readonly calmCam = new THREE.PerspectiveCamera(34, 0.68, 1, 220);
 
   private tmpV = new THREE.Vector3();
   projectPx(v: THREE.Vector3, cam: THREE.Camera = this.camera): { x: number; y: number } {
@@ -531,9 +545,9 @@ export class Scene3 {
     this.tagBox.clear(); this.tagRects = [];
   }
   /** R1.1: gate c's outline on the page (the outer edges of its posts and arch, as rects().gates) */
-  gatePx(c: number): { l: number; r: number; cx: number; w: number } {
+  gatePx(c: number, cam: THREE.Camera = this.camera): { l: number; r: number; cx: number; w: number } {
     const gx = CORR_X[c];
-    const r = this.rect([new THREE.Vector3(gx - 1.9, 0, L.GATE_Z), new THREE.Vector3(gx + 1.9, 0, L.GATE_Z), new THREE.Vector3(gx - 1.9, POST_H + 1.9, L.GATE_Z), new THREE.Vector3(gx + 1.9, POST_H + 1.9, L.GATE_Z)], this.camera);
+    const r = this.rect([new THREE.Vector3(gx - 1.9, 0, L.GATE_Z), new THREE.Vector3(gx + 1.9, 0, L.GATE_Z), new THREE.Vector3(gx - 1.9, POST_H + 1.9, L.GATE_Z), new THREE.Vector3(gx + 1.9, POST_H + 1.9, L.GATE_Z)], cam);
     return { l: r.x, r: r.right, cx: (r.x + r.right) / 2, w: r.right - r.x };
   }
   /** where each tag would sit on its own (set by placeLabel, stacked by stackTags) */
@@ -553,9 +567,9 @@ export class Scene3 {
     return { l, r, t, b };
   }
   /** U1: the top of the cart (its barrel) on the page, the cart in the middle corridor (perspective moves it < 1 px) */
-  private cartTopPx(): number {
+  private cartTopPx(cam: THREE.Camera = this.camera): number {
     let t = 1e9;
-    for (const dx of [-CART_HW, CART_HW]) for (const dz of [-CART_HD, CART_HD]) t = Math.min(t, this.projectPx(new THREE.Vector3(CORR_X[1] + dx, CART_H, CANNON_Z + dz)).y);
+    for (const dx of [-CART_HW, CART_HW]) for (const dz of [-CART_HD, CART_HD]) t = Math.min(t, this.projectPx(new THREE.Vector3(CORR_X[1] + dx, CART_H, CANNON_Z + dz), cam).y);
     return t;
   }
   /** R1.1: where a drag hand rests to send the cart to corridor c: the spot the cart would take there, at half the
@@ -565,20 +579,23 @@ export class Scene3 {
     return { x: this.corridorPx(c).x, y: (cb.t + cb.b) / 2 };
   }
   /** R1.1: the cart's left / right edge on the page when it stands in corridor c (its box, as rects().cannon) */
-  private cartSpanPx(c: number): { l: number; r: number } {
+  private cartSpanPx(c: number, cam: THREE.Camera = this.camera): { l: number; r: number } {
     let l = 1e9, r = -1e9;
     for (const dx of [-CART_HW, CART_HW]) for (const y of [0, CART_H]) for (const dz of [-CART_HD, CART_HD]) {
-      const p = this.projectPx(new THREE.Vector3(CORR_X[c] + dx, y, CANNON_Z + dz));
+      const p = this.projectPx(new THREE.Vector3(CORR_X[c] + dx, y, CANNON_Z + dz), cam);
       l = Math.min(l, p.x); r = Math.max(r, p.x);
     }
     return { l, r };
   }
   private placeLabel(el: HTMLElement, c: number, dz: number, arch = false): void {
     const g = this.gatePx(c);
+    // (U1.1 A2) the fit (the cap, the room above the cart, the slim form) is measured with the shake-free camera; the tag
+    // is placed with the shaken one, so it follows the picture
+    const calm = this.calmCam, gc = this.gatePx(c, calm);
     // (the horn's tag bounces to 104 %: its cap leaves room for that) - and a tag stays clear of the cart's sides when
     // the cart stands in a neighbouring corridor (it may be stacked down to the cart's height there)
-    let cap = Math.min((1.5 * g.w) / 1.04, 2 * (g.cx - 4), 2 * (this.pageW - 4 - g.cx));
-    for (const n of [c - 1, c + 1]) if (n >= 0 && n < 3) { const s = this.cartSpanPx(n); cap = Math.min(cap, 2 * ((n < c ? g.cx - s.r : s.l - g.cx) - 4) / 1.04); }
+    let cap = Math.min((1.5 * gc.w) / 1.04, 2 * (gc.cx - 4), 2 * (this.pageW - 4 - gc.cx));
+    for (const n of [c - 1, c + 1]) if (n >= 0 && n < 3) { const s = this.cartSpanPx(n, calm); cap = Math.min(cap, 2 * ((n < c ? gc.cx - s.r : s.l - gc.cx) - 4) / 1.04); }
     // (U1 B3: the floor is lower than any real gate's 1.5 widths, so it can never push a tag past its cap)
     cap = Math.max(28, Math.floor(cap));
     const sp = el.firstElementChild as HTMLElement | null;
@@ -588,10 +605,14 @@ export class Scene3 {
     // (U1) a page whose gates sit close above the cart (320 x 460): the tag's slimmer form (tighter lines and padding) so
     // it fits between the plate and the cart's barrel
     const boardBottom = this.projectPx(this.boardPt(CORR_X[c], 0, -BOARD_H / 2)).y;
-    const cartTop = this.cartTopPx();
-    const fitKey = `${cap}|${sp ? sp.firstChild?.textContent ?? '' : ''}|${Math.round(cartTop - boardBottom)}`;
+    // (U1.1 A2) the room between the plate and the cart (shake-free, see above), held like the cap: a tag is re-fitted
+    // only once it has moved 3 px or more from the value the tag was last fitted to (a FOV punch, the start dolly)
+    const roomNow = this.cartTopPx(calm) - this.projectPx(this.boardPt(CORR_X[c], 0, -BOARD_H / 2), calm).y;
+    const lastRoom = el.dataset.room !== undefined ? +el.dataset.room : NaN;
+    const room = Number.isFinite(lastRoom) && Math.abs(roomNow - lastRoom) < 3 ? lastRoom : Math.round(roomNow);
+    const fitKey = `${cap}|${sp ? sp.firstChild?.textContent ?? '' : ''}|${room}`;
     if (sp && el.dataset.fit !== fitKey) {
-      el.dataset.fit = fitKey; el.dataset.cap = String(cap); el.dataset.text0 = sp.firstChild?.textContent ?? '';
+      el.dataset.fit = fitKey; el.dataset.cap = String(cap); el.dataset.text0 = sp.firstChild?.textContent ?? ''; el.dataset.room = String(room);
       el.style.width = ''; el.style.maxWidth = cap + 'px';
       el.classList.remove('tight'); sp.style.fontSize = '';
       // the widest line of the wrapped text (an absolute box that wraps keeps its full max-width otherwise)
@@ -605,7 +626,7 @@ export class Scene3 {
         return line > 0 ? line + extra : 0;
       };
       let need = fit();
-      if (arch && el.offsetHeight > cartTop - 4 - (boardBottom + 2)) { el.classList.add('tight'); need = fit(); }
+      if (arch && el.offsetHeight > room - 6) { el.classList.add('tight'); need = fit(); }
       // (U1 B3) a word that cannot wrap narrower than the cap (a short, wide window): the slim form, then smaller type
       // until the tag keeps its 1.5 gate widths (only on such a window: the text overflows the cap; phones keep 16 px)
       if (need > cap + 0.5) { el.classList.add('tight'); need = fit(); }
@@ -1330,7 +1351,7 @@ void main(){
 
 /** U1 A4: falling snow (stage 3's ice night): 170 soft flakes in a box over the courtyard and the field, falling and
  *  drifting in the vertex shader (no per-frame work on the CPU); small and sparse so the field stays readable */
-function snowfall(time: THREE.IUniform): THREE.Points {
+function snowfall(time: THREE.IUniform, scale: THREE.IUniform): THREE.Points {
   const N = 220, pos = new Float32Array(N * 3), ph = new Float32Array(N);
   let sd = 9;
   const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
@@ -1340,18 +1361,22 @@ function snowfall(time: THREE.IUniform): THREE.Points {
   g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false,
-    uniforms: { uTime: time, uScale: { value: 1 } },
+    uniforms: { uTime: time, uScale: scale },
     vertexShader: /* glsl */ `
-      uniform float uTime; attribute float aPh; varying float vA;
+      uniform float uTime; uniform float uScale; attribute float aPh; varying float vA;
       void main(){
         vec3 p = position;
         float sp = 0.55 + 0.5 * aPh;
         p.y = mod(p.y - uTime * sp, 9.0);
+        // (U1.1 B5) a flake fades in at the top and out at the floor (no pop at the wrap)
+        float fade = smoothstep(0.0, 0.9, p.y) * (1.0 - smoothstep(8.1, 9.0, p.y));
         p.x += sin(uTime * (0.5 + aPh) + aPh * 6.28) * 0.35;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (3.0 + 3.4 * aPh) * (34.0 / -mv.z) * 3.0;
-        vA = 0.6 + 0.35 * aPh;
+        // (U1.1 B5) drawing-buffer pixels follow the renderer's pixel ratio (uScale, capped at 2 like the renderer): a 1x
+        // screen gets the same size on screen as a 2x / 3x phone (where 1.5 * 2 = the U1 factor 3)
+        gl_PointSize = (3.0 + 3.4 * aPh) * (34.0 / -mv.z) * 1.5 * uScale;
+        vA = (0.6 + 0.35 * aPh) * fade;
       }`,
     fragmentShader: /* glsl */ `
       varying float vA;

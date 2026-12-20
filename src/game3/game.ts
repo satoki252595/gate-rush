@@ -217,7 +217,13 @@ export class Game {
 
   // ------------------------------------------------------------------ screens
   private screen(id: string | null): void {
-    if (id !== 'result') { for (const t of this.cardTimers) clearTimeout(t); this.cardTimers = []; }
+    if (id !== 'result') {
+      for (const t of this.cardTimers) clearTimeout(t);
+      this.cardTimers = [];
+      // (U1.1 A1) the win's confetti goes with its card: its 3.4 s clean-up timer was one of the card timers cleared just
+      // above, so a card left early kept the box switched on - and the next loss card showed a victory shower
+      const cf = $('confetti'); cf.classList.remove('on'); cf.textContent = '';
+    }
     for (const s of ['title', 'select', 'pause', 'hidden', 'result', 'credits']) $('scr-' + s).classList.toggle('on', id === s);
     this.scr = id;
     // (R1) a new build may take this page over now (title, select) or soon after (a result card); never in a stage
@@ -993,6 +999,7 @@ export class Game {
     this.cardTimers = [];
     card.classList.add('settling');
     card.classList.remove('seq', 'skip');
+    { const cf = $('confetti'); cf.classList.remove('on'); cf.textContent = ''; } // (U1.1 A1) only a win's own confetti
     this.cardTimers.push(window.setTimeout(() => card.classList.remove('settling'), 300));
     if (r.win) {
       const rows: [boolean, string, string, number?][] = [
@@ -1013,7 +1020,8 @@ export class Game {
       // (P2e B2) the stars arrive one by one (with their sound); the way forward is always the first, blue button
       // (U1 A5) it says where it goes: "つぎは ステージ2"; (U1 A6) after the last stage an ending note takes its place
       const next = ses.stageId < LAST_STAGE ? `<button class="btn blue big" id="r-next" data-ui>つぎは ステージ${ses.stageId + 1}</button>` : '';
-      const ending = ses.stageId === LAST_STAGE ? '<div class="ending"><b>ぜんぶの とりでを おとした!</b><small>つぎの とりでは じゅんびちゅう!</small></div>' : '';
+      // (U1.1 B1) the same word as the card's first row ("しろを おとした") and the title ("しろを おとせ!")
+      const ending = ses.stageId === LAST_STAGE ? '<div class="ending"><b>ぜんぶの しろを おとした!</b><small>つぎの しろは じゅんびちゅう!</small></div>' : '';
       const pips = (n: number) => `<b class="meter" data-steps="${n}">${[0, 1, 2].map((k) => `<u class="${k < n ? 'on' : ''}"></u>`).join('')}</b>`;
       // (U1 A6) the win feels like a win: the title pops, the gunner cheers beside it, confetti falls over the card, each
       // star lands in turn with its sound (STAR_MS apart) - and one tap lands them all (finishCard)
