@@ -14,7 +14,7 @@ import * as L from './layout';
 import { PLUG_Z0 } from './layout';
 import { solve, evaluate, CANNON_Z, CANNON_TRAVEL, CORR_X, CART_HW, CART_H, CART_HD, RING_R, BOARD_W, BOARD_H, BOARD_Y, BOARD_TILT, INNER_HALF, SHAKE_MAX, DIV_X, CORR_NEAR, POST_H, bottomBand, FLAG_TOP_C, FLAG_TOP_S, SIDE_TOWER_X, CASTLE_TOP, type Solution } from './layout';
 import { buildFloor, buildSkyCard, buildScenery, buildWalls, buildCastle, buildFort, setTheme, THEME, LANTERNS, WALL_H_CORR, type Castle } from './art';
-import { buildGates, boardTextures, Plugs, GATE_COL, type Gates } from './gates';
+import { buildGates, buildTakenFlags, boardTextures, Plugs, GATE_COL, type Gates } from './gates';
 import { Cart } from './cart';
 import { RedHorde, BlueArmy, BLUE_SCALE, STREAM_SCALE, RED_SCALE, type Extra, type SquadView } from './crowds';
 import { Ribbon, streamTrails } from './fx';
@@ -23,6 +23,8 @@ import type { Session3, Ev } from '../session';
 import { HZ, STAGES, type SimView } from '../sim3-bridge.js';
 
 THREE.ColorManagement.enabled = false;
+/** U1 A4: stage 2's swap is announced this long before it happens (session.ts emits swingWarn then) */
+export const SWING_WARN_S = 3;
 
 interface Env { amp: number; dur: number; t: number }
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -41,6 +43,8 @@ interface World {
   chips: THREE.InstancedMesh; giant: Crowd; reticle: THREE.Mesh; lanternGlow: THREE.InstancedMesh | null;
   /** P2b 8: a soft light on the floor of the corridor the cannon fires into (per corridor, faded in/out) */
   lanes: THREE.ShaderMaterial[];
+  /** U1 A2: the enemy's flag on a taken gate's arch (per corridor) */
+  flags: THREE.Group[];
 }
 
 interface Loose { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; kind: 'plink' | 'bounce'; hit: boolean; gold: boolean }
@@ -90,6 +94,8 @@ export class Scene3 {
   private swingT = 1;
   private swingFlash = 0;
   private sqAt = [-99, -99, -99];
+  /** U1 A2: the taken gate's flag: 0 down .. 1 planted (real time), per corridor */
+  private flagK = [0, 0, 0];
   private hornAt = [-99, -99, -99];
   private emitAt = [-99, -99, -99];
   private giantT = -1;
@@ -100,6 +106,8 @@ export class Scene3 {
   /** chime requests for the director (telegraph flicker edges): corridor + progress 0..1 */
   readonly teleChimes: number[] = [];
   private readonly chipM = new THREE.Matrix4();
+  /** U1 A5: the gold chip of each corridor's stream: x, y, z (eased) and its fade 0..1 */
+  private chipPos = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
   private readonly crewModel = buildSoldier('blue');
   private readonly giantModel = buildSoldier('blue');
   // DOM labels
@@ -159,7 +167,9 @@ export class Scene3 {
     const fort = buildFort();
     const crew = new Crowd(this.crewModel, 8, { outlineColor: PAL.navy, outlineWidth: 0.07, bob: { freq: 9, amp: 0.18, tilt: 0.14 }, shadow: false, tint: '#FFC93C' });
     const giant = new Crowd(this.giantModel, 1, { outlineColor: '#8A4B00', outlineWidth: 0.05, bob: { freq: 4, amp: 0.1, tilt: 0.05 }, shadow: { alpha: 0.35 }, tint: '#FFC93C' });
-    const chips = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.52), new THREE.MeshBasicMaterial({ map: chipTexture(this.goldMult), transparent: true, depthWrite: false, depthTest: false }), 64);
+    // (U1 A5) ONE chip per gold stream (at most three), big enough to read (the text about 17 px at 375 px): the old one
+    // per gold body was a cloud of 9 px "x4"s
+    const chips = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.5, 1.45), new THREE.MeshBasicMaterial({ map: chipTexture(this.goldMult), transparent: true, depthWrite: false, depthTest: false }), 3);
     chips.count = 0; chips.frustumCulled = false; chips.renderOrder = 20;
     const reticle = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({
       vertexShader: RET_VS, fragmentShader: RET_FS, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: this.time, uOn: { value: 0 } },
@@ -194,8 +204,12 @@ export class Scene3 {
       root.add(mesh);
       lanes.push(m);
     }
+    const flags = buildTakenFlags();
+    root.add(...flags);
+    // (U1 A4) the ice night: snow falls over the castle and the field (one draw call, moved by the shader)
+    if (th.snowfall) root.add(snowfall(this.time));
     root.add(parts.mesh, trails.mesh, ribbon.mesh, fort, crew.group, giant.group, chips, reticle);
-    return { e, pitch, theme: this.stageId, root, castle, gates, plugs, cart, red, blue, parts, trails, ribbon, fort, crew, chips, giant, reticle, lanternGlow, lanes };
+    return { e, pitch, theme: this.stageId, root, castle, gates, plugs, cart, red, blue, parts, trails, ribbon, fort, crew, chips, giant, reticle, lanternGlow, lanes, flags };
   }
 
   /** (re)build the world for a stage attempt: fresh plugs, door, flags; effects cleared */
@@ -213,11 +227,13 @@ export class Scene3 {
     this.impacts.length = 0; this.loose.length = 0; this.giantT = -1; this.overT = -1; this.winT = -1;
     this.shakes = []; this.punch.t = this.punch.dur; this.dollyE.t = this.dollyE.dur;
     this.typeX = [CORR_X[0], CORR_X[1], CORR_X[2]]; this.typeFrom = this.typeX.slice(); this.typeTo = this.typeX.slice(); this.swingT = 1; this.swingFlash = 0;
-    this.sqAt.fill(-99); this.hornAt.fill(-99); this.emitAt.fill(-99); this.popAcc.fill(0); this.popNext.fill(0);
+    this.sqAt.fill(-99); this.flagK.fill(0); this.hornAt.fill(-99); this.emitAt.fill(-99); this.popAcc.fill(0); this.popNext.fill(0);
     this.flickWas.fill(false);
+    for (const cp of this.chipPos) cp[3] = 0;
+    this.feverAcc = 0; this.feverNext = 0; this.feverGold = false;
     this.dangerK = 0; this.zHist.length = 0;
     for (const el of Array.from(this.labels.children)) el.remove();
-    this.mouthEl.fill(null); this.seizedEl.fill(null); this.popEl.fill(null);
+    this.mouthEl.fill(null); this.seizedEl.fill(null); this.popEl.fill(null); this.feverEl = null; this.swapEl = null;
     this.w.blue.reset();
   }
 
@@ -333,15 +349,24 @@ export class Scene3 {
   // ------------------------------------------------------------------ DOM labels
   /** a gate pop with the real number (emissions of one gate inside 0.25 s are summed into one label) */
   private pop(c: number, n: number, gold: boolean, big: boolean): void {
+    // (U1 A5) while FEVER runs every gate pays at once: one sum over the middle gate instead of three piled pops
+    if (this.feverNow) { this.feverAcc += n; this.feverGold = this.feverGold || gold; return; }
     this.popAcc[c] += n;
     this.popGold[c] = this.popGold[c] || gold;
     if (big) this.popNext[c] = 0;
   }
+  /** U1 A5: FEVER's summed pop (bodies since the last one), when the next may show, whether gold was in it */
+  private feverAcc = 0;
+  private feverNext = 0;
+  private feverGold = false;
+  /** U1 A5: the gate the game's gold arrow stands over (-1 none): its pop rises above the arrow, never under it */
+  arrowC = -1;
   /** gate pops (P2b): each gate's pop rises above its own arch INSIDE its own column (half way to the neighbours),
    *  shrunk to fit at its peak scale; a new pop of a gate replaces the one still showing, so pops never stack */
   private flushPops(now: number): void {
     const ys = POST_H + 2.0;
     const gxs = CORR_X.map((gx) => this.projectPx(new THREE.Vector3(gx, ys, L.GATE_Z)).x);
+    if (this.feverAcc > 0 && now >= this.feverNext) this.feverPop(now, gxs);
     for (let c = 0; c < 3; c++) {
       if (this.popAcc[c] <= 0 || now < this.popNext[c]) continue;
       const n = this.popAcc[c], gold = this.popGold[c];
@@ -368,7 +393,11 @@ export class Scene3 {
       }
       const crown = this.projectPx(new THREE.Vector3(CORR_X[c], ys + 0.2, L.GATE_Z));
       const x0 = Math.max(colL + (wd * (peak - 1)) / 2, Math.min(colR - wd - (wd * (peak - 1)) / 2, gxs[c] - wd / 2));
-      const y0 = Math.max(150, crown.y - el.offsetHeight);
+      // (U1 A5) clear of the arch (6 px over its crown), and over the gold arrow when the arrow stands on this gate
+      let y0 = Math.max(150, crown.y - el.offsetHeight - 6);
+      if (this.arrowC === c) y0 = Math.max(56, Math.min(y0, this.gateTopPx(c).y - 52 - el.offsetHeight - 4));
+      // (U1 A4) stage 2's swap arc over the left and centre arches: their pops rise above it
+      if (this.swapTop !== null && c < 2) y0 = Math.max(56, Math.min(y0, this.swapTop - el.offsetHeight - 2));
       const dur = big ? 900 : 560;
       el.style.transformOrigin = '50% 100%';
       const anim = el.animate([
@@ -379,6 +408,85 @@ export class Scene3 {
       ], { duration: dur, easing: 'ease-out' });
       anim.onfinish = () => { el.remove(); if (this.popEl[c] === el) this.popEl[c] = null; };
     }
+  }
+  /** U1 A5: FEVER's one summed pop, over the middle gate and higher than the gates' own pops (clear of every arch) */
+  private feverPop(now: number, gxs: number[]): void {
+    const n = this.feverAcc, gold = this.feverGold;
+    this.feverAcc = 0; this.feverGold = false;
+    this.feverNext = now + 0.5;
+    if (this.quiet) return;
+    this.feverEl?.remove();
+    const el = document.createElement('div');
+    el.className = 'pop fsum' + (gold ? ' gold' : '');
+    el.dataset.gate = 'fever';
+    el.textContent = '+' + fmt(n);
+    this.labels.appendChild(el);
+    this.feverEl = el;
+    const wd = el.offsetWidth || 80, ht = el.offsetHeight || 40;
+    let top = 1e9;
+    for (const gx of CORR_X) top = Math.min(top, this.projectPx(new THREE.Vector3(gx, POST_H + 2.4, L.GATE_Z)).y);
+    const x0 = Math.max(4, Math.min(this.pageW - wd - 4, gxs[1] - wd / 2));
+    const y0 = Math.max(130, top - ht - 14);
+    el.style.transformOrigin = '50% 100%';
+    const anim = el.animate([
+      { transform: `translate(${x0}px, ${y0 + 8}px) scale(0.6)`, opacity: 0 },
+      { transform: `translate(${x0}px, ${y0}px) scale(1.12)`, opacity: 1, offset: 0.15 },
+      { transform: `translate(${x0}px, ${y0 - 8}px) scale(1)`, opacity: 1, offset: 0.75 },
+      { transform: `translate(${x0}px, ${y0 - 14}px) scale(1)`, opacity: 0 },
+    ], { duration: 620, easing: 'ease-out' });
+    anim.onfinish = () => { el.remove(); if (this.feverEl === el) this.feverEl = null; };
+  }
+  private feverEl: HTMLElement | null = null;
+  /** U1 A4: stage 2's swap cue - an arc with an arrowhead at each end over the two arches that will trade places. It
+   *  appears with the warning (SWING_WARN_S before the swap) and fills from both ends toward its top as the swap comes
+   *  (full = now); at the swap it flashes and fades while the plates slide. */
+  private swapEl: HTMLElement | null = null;
+  private swapGo = -1;
+  private swapGeo = '';
+  private swapLen = 100;
+  /** the swap arc's top on the page while it is up (null: not up) */
+  private swapTop: number | null = null;
+  private swapArc(s: Session3['s'], now: number): void {
+    const left = s.p.swing && !s.over ? (s.swingNext - s.tick) / HZ : 99;
+    const coming = left <= SWING_WARN_S;
+    const going = this.swapGo >= 0 && now - this.swapGo < 0.9;
+    if (!coming && !going) { this.swapTop = null; if (this.swapEl) { this.swapEl.remove(); this.swapEl = null; this.swapGeo = ''; } return; }
+    let el = this.swapEl;
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'swap';
+      el.innerHTML = '<svg><path class="o"/><path class="t"/><path class="f"/><path class="h o"/><path class="h t"/></svg>';
+      this.labels.appendChild(el);
+      this.swapEl = el;
+      this.swapGeo = '';
+    }
+    // the ends just over the two crowns (corridors 0 and 1: stage 2 swings the left and centre arches)
+    const a0 = this.projectPx(new THREE.Vector3(CORR_X[0], POST_H + 2.35, L.GATE_Z)), a1 = this.projectPx(new THREE.Vector3(CORR_X[1], POST_H + 2.35, L.GATE_Z));
+    const pad = 12, hgt = Math.max(26, Math.min(40, (a1.x - a0.x) * 0.32));
+    const wpx = a1.x - a0.x + 2 * pad, x0 = a0.x - pad, y0 = Math.min(a0.y, a1.y) - hgt - 6;
+    this.swapTop = y0 - 4;
+    const geo = `${Math.round(wpx)}|${Math.round(hgt)}`;
+    if (geo !== this.swapGeo) {
+      this.swapGeo = geo;
+      const svg = el.firstElementChild as SVGSVGElement;
+      const W = Math.round(wpx), H = Math.round(hgt + 8);
+      svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const L0 = pad, R0 = W - pad, B = H - 4, T = 6;
+      const arc = `M${L0} ${B} C ${L0} ${T}, ${R0} ${T}, ${R0} ${B}`;
+      const heads = `M${L0 - 7} ${B - 9} L${L0} ${B} L${L0 + 7} ${B - 9} M${R0 - 7} ${B - 9} L${R0} ${B} L${R0 + 7} ${B - 9}`;
+      const ps = svg.querySelectorAll('path');
+      ps[0].setAttribute('d', arc); ps[1].setAttribute('d', arc); ps[2].setAttribute('d', arc); ps[3].setAttribute('d', heads); ps[4].setAttribute('d', heads);
+      let len = wpx * 1.3;
+      try { len = (ps[2] as SVGPathElement).getTotalLength() || len; } catch { /* not laid out */ }
+      this.swapLen = len;
+    }
+    // filled from both ends toward the top as the swap comes (a dash from each end: the path is symmetric)
+    const k = going ? 1 : Math.max(0, Math.min(1, 1 - left / SWING_WARN_S));
+    const f = el.querySelector('path.f') as SVGPathElement;
+    f.style.strokeDasharray = `${(this.swapLen * k / 2 + 0.01).toFixed(1)} ${(this.swapLen * (1 - k) + 0.01).toFixed(1)}`;
+    el.classList.toggle('go', going);
+    el.style.opacity = going ? Math.max(0, 1 - (now - this.swapGo) / 0.9).toFixed(2) : '1';
+    el.style.transform = `translate(${x0.toFixed(0)}px, ${y0.toFixed(0)}px)`;
   }
   private typeOfCorridorX(c: number): number { return CORR_X[c]; }
 
@@ -402,6 +510,7 @@ export class Scene3 {
   }
   /** remove every gate tag (the horn's and the squad's) */
   clearTags(): void {
+    this.swapEl?.remove(); this.swapEl = null; this.swapGeo = ''; this.swapTop = null;
     for (const el of [...this.mouthEl, ...this.seizedEl]) el?.remove();
     this.mouthEl.fill(null); this.seizedEl.fill(null);
     this.tagBox.clear(); this.tagRects = [];
@@ -427,6 +536,12 @@ export class Scene3 {
       l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
     }
     return { l, r, t, b };
+  }
+  /** U1: the top of the cart (its barrel) on the page, the cart in the middle corridor (perspective moves it < 1 px) */
+  private cartTopPx(): number {
+    let t = 1e9;
+    for (const dx of [-CART_HW, CART_HW]) for (const dz of [-CART_HD, CART_HD]) t = Math.min(t, this.projectPx(new THREE.Vector3(CORR_X[1] + dx, CART_H, CANNON_Z + dz)).y);
+    return t;
   }
   /** R1.1: where a drag hand rests to send the cart to corridor c: the spot the cart would take there, at half the
    *  cart's height (the hand moves along the cart's row, never over a gate tag) */
@@ -454,19 +569,32 @@ export class Scene3 {
     // (re-fitted when its text changes or its room changes by 3 px or more - not on every shake of the camera)
     const last = +(el.dataset.cap || 0);
     if (Math.abs(cap - last) < 3 && el.dataset.text0 === (sp?.firstChild?.textContent ?? '')) cap = last;
-    const fitKey = `${cap}|${sp ? sp.firstChild?.textContent ?? '' : ''}`;
+    // (U1) a page whose gates sit close above the cart (320 x 460): the tag's slimmer form (tighter lines and padding) so
+    // it fits between the plate and the cart's barrel
+    const boardBottom = this.projectPx(this.boardPt(CORR_X[c], 0, -BOARD_H / 2)).y;
+    const cartTop = this.cartTopPx();
+    const fitKey = `${cap}|${sp ? sp.firstChild?.textContent ?? '' : ''}|${Math.round(cartTop - boardBottom)}`;
     if (sp && el.dataset.fit !== fitKey) {
       el.dataset.fit = fitKey; el.dataset.cap = String(cap); el.dataset.text0 = sp.firstChild?.textContent ?? '';
       el.style.width = ''; el.style.maxWidth = cap + 'px';
+      el.classList.remove('tight'); sp.style.fontSize = '';
       // the widest line of the wrapped text (an absolute box that wraps keeps its full max-width otherwise)
       const txt = sp.firstChild;
-      if (txt && txt.nodeType === 3) {
+      const fit = () => {
+        if (!txt || txt.nodeType !== 3) return 0;
         const rg = document.createRange(); rg.selectNodeContents(txt);
         let line = 0; for (const r of rg.getClientRects()) line = Math.max(line, r.width);
         const cs = getComputedStyle(sp);
         const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
-        if (line > 0) el.style.width = Math.min(cap, Math.ceil(line + extra + 2)) + 'px';
-      }
+        return line > 0 ? Math.ceil(line + extra + 2) : 0;
+      };
+      let need = fit();
+      if (arch && el.offsetHeight > cartTop - 4 - (boardBottom + 2)) { el.classList.add('tight'); need = fit(); }
+      // (U1 B3) a word that cannot wrap narrower than the cap (a short, wide window such as 480 x 390): the slim form,
+      // then smaller type until the tag keeps its 1.5 gate widths (only ever on such windows; phones keep 16 px)
+      if (need > cap) { el.classList.add('tight'); need = fit(); }
+      for (let fs = 15; need > cap && fs >= 11; fs--) { sp.style.fontSize = fs + 'px'; need = fit(); }
+      if (need > 0) el.style.width = Math.min(cap, need) + 'px';
     }
     const wd = el.offsetWidth, ht = el.offsetHeight;
     if (!wd || !ht) { el.style.visibility = 'hidden'; this.tagBox.delete(el); return; } // not laid out yet: placed next frame
@@ -474,8 +602,13 @@ export class Scene3 {
     const p = this.projectPx(arch ? new THREE.Vector3(CORR_X[c], 0.3 + POST_H * 0.5, L.GATE_Z) : new THREE.Vector3(CORR_X[c], 0.2, L.GATE_Z + dz));
     const x0 = Math.max(4, Math.min(this.pageW - wd - 4, g.cx - wd / 2));
     // never over the gate's board: the tag starts below the board's lower edge (on small pages the mouth is short)
-    const boardBottom = this.projectPx(this.boardPt(CORR_X[c], 0, -BOARD_H / 2)).y;
-    const top = Math.min(this.pageH - ht - 4, Math.max(56, p.y - ht / 2, boardBottom + 4));
+    let top = Math.min(this.pageH - ht - 4, Math.max(56, p.y - ht / 2, boardBottom + 4));
+    // (U1 A5) the horn's tag never comes down onto the cart (its barrel) when the cart is under it: it rises to the plate's
+    // lower edge, 4 px clear of the cart's top
+    if (arch) {
+      const cb = this.cartBoxPx();
+      if (cb.l < x0 + wd && x0 < cb.r && top + ht > cb.t - 4) top = Math.max(boardBottom + 2, Math.min(top, cb.t - 4 - ht));
+    }
     this.tagBox.set(el, { c, x0, top, w: wd, h: ht, horn: arch });
     el.style.transform = `translate(${x0.toFixed(0)}px, ${top.toFixed(0)}px)`;
   }
@@ -484,8 +617,16 @@ export class Scene3 {
    *  corridor the cart is not in, and narrow enough to stay clear of the cart's sides */
   /** R1.1: the gate tags on the page this frame (CSS px; the horn's bounce included) - a hand never goes over one */
   tagRects: { l: number; r: number; t: number; b: number }[] = [];
+  /** U1 B3: the corridor the stacking order is ranked by - the cart's, with hysteresis: it changes when the cart is within
+   *  1 u of another corridor's centre and lets go only beyond 2 u (the boundary is at 2.15), so the two tags do not swap
+   *  places back and forth while the cart crosses or hovers at a corridor's edge */
+  private stackC = -1;
   private stackTags(): void {
-    const cartC = this.cannonCorridor();
+    const x = this.w ? this.w.cart.x : 0;
+    const near = CORR_X.findIndex((cx) => Math.abs(x - cx) < 1.0);
+    if (near >= 0) this.stackC = near;
+    else if (this.stackC >= 0 && Math.abs(x - CORR_X[this.stackC]) > 2.0) this.stackC = -1;
+    const cartC = this.stackC;
     const items: { el: HTMLElement; b: { c: number; x0: number; top: number; w: number; h: number; horn: boolean } }[] = [];
     for (const el of [...this.mouthEl, ...this.seizedEl]) { const b = el && el.style.visibility !== 'hidden' ? this.tagBox.get(el) : undefined; if (el && b) items.push({ el, b }); }
     const grow = (b: { x0: number; top: number; w: number; h: number; horn: boolean }, top: number) => { const d = b.horn ? 0.02 : 0; return { l: b.x0 - b.w * d, r: b.x0 + b.w * (1 + d), t: top - b.h * d, b: top + b.h * (1 + d) }; };
@@ -611,8 +752,9 @@ export class Scene3 {
       case 'stomp':
         this.giantT = 0;
         break;
-      case 'swingWarn': this.swingFlash = 2; break;
+      case 'swingWarn': this.swingFlash = SWING_WARN_S; this.swapGo = -1; break;
       case 'swing':
+        this.swapGo = now;
         this.typeFrom = this.typeX.slice();
         for (let c = 0; c < 3; c++) this.typeTo[ses.s.type[c]] = CORR_X[c];
         this.swingT = 0;
@@ -626,6 +768,8 @@ export class Scene3 {
         this.hitstop = Math.max(this.hitstop, 0.22);
         this.shake(0.12, 0.8); this.flagFall = 0.0001; this.towerRock = 1; this.glowK = 1;
         this.confetti();
+        // (U1 A6) and a burst of confetti over the gunner (the player's own corner of the picture)
+        if (!this.quiet) { const cols = ['#FFD84A', '#38BDF8', '#FFFFFF', '#FB7185', '#34D399']; for (let i = 0; i < 70; i++) w.parts.spawn({ x: w.cart.x + (R() - 0.5) * 1.2, y: 2.2 + R(), z: CANNON_Z + (R() - 0.5) * 0.8, vx: (R() - 0.5) * 7, vy: 5 + R() * 4, vz: (R() - 0.5) * 4, g: 6, drag: 1.4, life: 1.8 + R() * 0.8, size: 0.2, color: cols[i % cols.length], kind: PK.Confetti, rot: R() * 6, spin: (R() - 0.5) * 10, sway: 1 }); }
         break;
       case 'loss':
         this.shake(0.14, 0.7);
@@ -731,6 +875,7 @@ export class Scene3 {
     const z0 = CANNON_Z + m.z;
     const len = glow ? glow.len : 3, tele = glow ? glow.tele : 3;
     let nChip = 0;
+    const gsum = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
     w.trails.begin();
     const camQ = this.camera.quaternion;
     for (let i = 0; i < s.flT.length; i++) {
@@ -741,8 +886,24 @@ export class Scene3 {
       const gold = !!glow && !this.glowHide[c] && goldOnArrival(left / HZ, v.corridors[c].glow, len) && u > 0.25;
       extras.push({ x: p.x, y: p.y + m.y * Math.max(0, 1 - u * 4), z: p.z, s: STREAM_SCALE, tint: gold ? 0.9 : 0, rate: 2.2 });
       w.trails.add(p.x, 0.08, p.z, Math.min(2.4, u * 8 + 0.4), 0.6);
-      if (gold && nChip < 64) {
-        this.chipM.compose(new THREE.Vector3(p.x + 0.32, p.y + 1.25, p.z), camQ, new THREE.Vector3(1, 1, 1));
+      if (gold) gsum[c][3]++;
+    }
+    // (U1 A5) the stream's chip rides with its gold bodies (their middle, eased so it glides instead of hopping), above them
+    for (let c = 0; c < 3; c++) {
+      const gs = gsum[c], cp = this.chipPos[c];
+      if (gs[3] > 0) {
+        // (over the middle of the stream into that corridor: between the cart and the gate, clear of the plate and the
+        // mouth's tags)
+        const mid = streamPos(0.5, cx + m.x, CORR_X[c], z0, this.targetZ(c, v));
+        const tx = mid.x, ty = mid.y + 1.2, tz = mid.z;
+        if (cp[3] <= 0) { cp[0] = tx; cp[1] = ty; cp[2] = tz; }
+        const k = Math.min(1, (dt || dtR) * 8);
+        cp[0] += (tx - cp[0]) * k; cp[1] += (ty - cp[1]) * k; cp[2] += (tz - cp[2]) * k;
+        cp[3] = Math.min(1, cp[3] + dtR * 6);
+      } else cp[3] = Math.max(0, cp[3] - dtR * 4);
+      if (cp[3] > 0.05) {
+        const sc = 0.6 + 0.4 * cp[3];
+        this.chipM.compose(new THREE.Vector3(cp[0], cp[1], cp[2]), camQ, new THREE.Vector3(sc, sc, sc));
         w.chips.setMatrixAt(nChip++, this.chipM);
       }
     }
@@ -850,14 +1011,15 @@ export class Scene3 {
     (w.reticle.material as THREE.ShaderMaterial).uniforms.uOn.value = aimOn ? (this.reticleCalm ? 0.22 : 1) : 0;
     if (aimOn) { const fz = w.plugs.face(aimC === 0 ? 0 : 1) ?? L.PLUG_Z0; w.reticle.position.set(CORR_X[aimC], 1.35, fz - 1.1); }
     // ---- gates: types slide (stage 2 swing), live halo, halted / seized, the golden glow
+    // (U1 A4) the swap takes 0.8 s (was 0.5) and lifts the arches higher: the player sees the two plates trade places
     if (this.swingT < 1) {
-      this.swingT = Math.min(1, this.swingT + dtR / 0.5);
+      this.swingT = Math.min(1, this.swingT + dtR / 0.8);
       const e = ease(this.swingT);
       for (let g = 0; g < 3; g++) this.typeX[g] = lerp(this.typeFrom[g], this.typeTo[g], e);
     }
     this.swingFlash = Math.max(0, this.swingFlash - dtR);
     for (let g = 0; g < 3; g++) {
-      const lift = this.swingT < 1 && this.typeFrom[g] !== this.typeTo[g] ? Math.sin(this.swingT * Math.PI) * 0.8 : 0;
+      const lift = this.swingT < 1 && this.typeFrom[g] !== this.typeTo[g] ? Math.sin(this.swingT * Math.PI) * 1.2 : 0;
       for (const o2 of w.gates.movers[g]) { o2.position.x = this.typeX[g]; }
       // the stage 2 swing warning nudges the two swinging BOARDS toward each other (the glow lives on arch + halo)
       if (this.swingFlash > 0 && g !== 2 && ses) {
@@ -907,6 +1069,18 @@ export class Scene3 {
       b.scale.setScalar(1 + pu * 0.08 + flash * 0.1 + burnPulse);
       (b.material as THREE.MeshBasicMaterial).color.setScalar(1 + pu * 0.35 + flash * 0.7);
       w.gates.bars[c].uniforms.uOn.value = seized ? 1 : stopped ? 0.75 : 0;
+      // (U1 A2) a taken gate looks taken: the enemy's flag is planted on its arch (a pop, then it flies) and its plate goes
+      // dull - it pays nothing until the squad is beaten
+      this.flagK[c] = seized && !(s.over && s.win) ? Math.min(1, this.flagK[c] + dtR / 0.35) : Math.max(0, this.flagK[c] - dtR / 0.25);
+      const fl = w.flags[c];
+      fl.visible = this.flagK[c] > 0.01;
+      if (fl.visible) {
+        const u = this.flagK[c];
+        const pop = seized ? (u < 1 ? Math.sin(u * Math.PI * 0.5) * (1 + 0.25 * Math.sin(u * Math.PI)) : 1) : u;
+        fl.scale.set(pop, pop, pop);
+        (fl.userData.cloth as THREE.Object3D).rotation.y = Math.sin(this.rigT * 5 + c) * 0.18;
+      }
+      if (seized) (b.material as THREE.MeshBasicMaterial).color.setRGB(0.6, 0.52, 0.56);
       // golden gate (RULES-v2 5): white-gold halo + sparkles falling on the arch; the flicker speeds up toward the burn
       const p = gp[c];
       w.gates.gold[c].uniforms.uK.value = p.burnK;
@@ -930,6 +1104,7 @@ export class Scene3 {
     }
     // (R1.1) two red tags never sit on each other, and the lower one never comes down over the cart
     this.stackTags();
+    this.swapArc(s, now);
     this.flushPops(now);
     // ---- castle: cracks as the horde falls, windows glow when hit, flags whip, the door bursts at the win
     const shareAll = v.red.start > 0 ? v.red.total / v.red.start : 1;
@@ -981,7 +1156,9 @@ export class Scene3 {
     const crewX = [-5.6, -3.7, -1.9, 1.9, 3.7, 5.6];
     const dn = o.danger;
     // (P2g B3) in FEVER the crew keeps its own blue (a gold tint on blue read as grey under the FEVER light) and cheers faster
-    crewX.forEach((x, i) => w.crew.set(i, x + (dn > 0.5 ? Math.sin(this.rigT * 20 + i) * 0.05 : 0), 0, fz, 0.78, i * 1.3, 0, v.fever.active ? 0 : dn > 0.5 ? -0.5 * dn : 0, 1, v.fever.active ? 2.4 : o.firing ? 1.4 : dn > 0.3 ? 2.6 : 0.6));
+    // (U1 A6) the win: the crew jumps on the parapet with the gunner
+    const won = s.over && s.win;
+    crewX.forEach((x, i) => w.crew.set(i, x + (dn > 0.5 ? Math.sin(this.rigT * 20 + i) * 0.05 : 0), won ? Math.abs(Math.sin(this.rigT * 7 + i * 0.9)) * 0.45 : 0, fz, 0.78, i * 1.3, 0, v.fever.active ? 0 : dn > 0.5 ? -0.5 * dn : 0, 1, won ? 2.8 : v.fever.active ? 2.4 : o.firing ? 1.4 : dn > 0.3 ? 2.6 : 0.6));
     w.crew.commit(crewX.length);
     // ---- the ribbon under the stream and streaks behind the fan
     for (const fb of w.blue.flying) if (fb.v > 0.9) w.trails.add(fb.x, 0.06, fb.z, 1.1, 0.34);
@@ -1132,6 +1309,46 @@ void main(){
   gl_FragColor = vec4(1.0, 0.72, 0.36, a);
 }`;
 
+/** U1 A4: falling snow (stage 3's ice night): 170 soft flakes in a box over the courtyard and the field, falling and
+ *  drifting in the vertex shader (no per-frame work on the CPU); small and sparse so the field stays readable */
+function snowfall(time: THREE.IUniform): THREE.Points {
+  const N = 220, pos = new Float32Array(N * 3), ph = new Float32Array(N);
+  let sd = 9;
+  const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  for (let i = 0; i < N; i++) { pos[i * 3] = -9 + rr() * 18; pos[i * 3 + 1] = rr() * 9; pos[i * 3 + 2] = L.CASTLE_Z - 1 + rr() * (15 - L.CASTLE_Z); ph[i] = rr(); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false,
+    uniforms: { uTime: time, uScale: { value: 1 } },
+    vertexShader: /* glsl */ `
+      uniform float uTime; attribute float aPh; varying float vA;
+      void main(){
+        vec3 p = position;
+        float sp = 0.55 + 0.5 * aPh;
+        p.y = mod(p.y - uTime * sp, 9.0);
+        p.x += sin(uTime * (0.5 + aPh) + aPh * 6.28) * 0.35;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = (3.0 + 3.4 * aPh) * (34.0 / -mv.z) * 3.0;
+        vA = 0.6 + 0.35 * aPh;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vA;
+      void main(){
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = (1.0 - smoothstep(0.45, 1.0, d)) * vA;
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+      }`,
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false;
+  pts.renderOrder = 18;
+  return pts;
+}
+
 const chipTexs = new Map<number, THREE.Texture>();
 /** the small xN chip a gold body carries in flight (N = what a gold body is worth in this build of the rules) */
 function chipTexture(mult = 3): THREE.Texture {
@@ -1139,21 +1356,22 @@ function chipTexture(mult = 3): THREE.Texture {
   if (hit) return hit;
   const label = '×' + mult;
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 74;
+  // (U1: twice the pixels - the chip is drawn about 45 px wide now, 90 device px on a 2x screen)
+  c.width = 256; c.height = 148;
   const paint = () => {
     const x = c.getContext('2d');
     if (x) {
       x.fillStyle = '#14234B';
-      x.beginPath(); x.roundRect(4, 6, 120, 62, 26); x.fill();
+      x.beginPath(); x.roundRect(8, 12, 240, 124, 52); x.fill();
       x.fillStyle = '#FFD84A';
-      x.beginPath(); x.roundRect(10, 12, 108, 50, 20); x.fill();
-      x.font = `900 46px ${FONT}`;
+      x.beginPath(); x.roundRect(20, 24, 216, 100, 40); x.fill();
+      x.font = `900 92px ${FONT}`;
       x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.lineWidth = 8; x.strokeStyle = '#8A4B00'; x.strokeText(label, 64, 39);
-      x.fillStyle = '#FFFFFF'; x.fillText(label, 64, 39);
+      x.lineWidth = 16; x.strokeStyle = '#8A4B00'; x.lineJoin = 'round'; x.strokeText(label, 128, 78);
+      x.fillStyle = '#FFFFFF'; x.fillText(label, 128, 78);
     }
   };
-  const t = keep(paintedTexture('chip' + mult, c, paint, [64, 20])); // (the probe: inside the gold plate)
+  const t = keep(paintedTexture('chip' + mult, c, paint, [128, 40])); // (the probe: inside the gold plate)
   chipTexs.set(mult, t);
   return t;
 }

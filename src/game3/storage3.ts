@@ -20,15 +20,27 @@ export interface Save3 {
   practice: number;
   /** R1: squads the player has answered with the stream (in any stage, capped): the squad pointer stays until three */
   answered: number;
+  /** U1: FEVER pops in total (any stage, the practice too; capped at 99): the real stages show the FEVER step (the hand,
+   *  the big arrow on the bar, the line) at a full meter until FEVER_STEP_UNTIL. A save written before U1 (build
+   *  2037494cd37b) has no such field: it is derived (popsOf) - never reset, never lower than what the player did. */
+  pops: number;
 }
 
 export function defaultSave3(): Save3 {
-  return { v: 1, stars: new Array(STAGES).fill(0), bestTime: new Array(STAGES).fill(null), mute: false, seen: {}, practice: 0, answered: 0 };
+  return { v: 1, stars: new Array(STAGES).fill(0), bestTime: new Array(STAGES).fill(null), mute: false, seen: {}, practice: 0, answered: 0, pops: 0 };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-export function parseSave3(raw: string | null): Save3 {
+/** U1: the FEVER pops of a save written before U1 (no `pops` field), from what it does hold: a player who fired FEVER
+ *  while the practice's FEVER line was up (seen.l_fever) or on a real stage (seen.fever) has popped at least once, and
+ *  `telemetryPops` (the pops of the runs kept under TELEMETRY_KEY_V3, the last 40) counts the rest */
+export function popsOf(seen: Record<string, boolean>, telemetryPops = 0): number {
+  return Math.min(99, Math.max(seen.fever || seen.l_fever ? 1 : 0, Math.floor(telemetryPops) || 0));
+}
+
+/** `telemetryPops`: only for a save without a `pops` field (written before U1), see popsOf */
+export function parseSave3(raw: string | null, telemetryPops = 0): Save3 {
   const d = defaultSave3();
   if (!raw) return d;
   try {
@@ -40,6 +52,7 @@ export function parseSave3(raw: string | null): Save3 {
     d.practice = typeof o.practice === 'number' && o.practice >= 0 && o.practice <= 3 ? Math.floor(o.practice) : 0;
     d.answered = typeof o.answered === 'number' && o.answered >= 0 ? Math.min(99, Math.floor(o.answered)) : 0;
     if (isObj(o.seen)) for (const [k, v] of Object.entries(o.seen)) if (v === true && k.length < 40) d.seen[k] = true;
+    d.pops = typeof o.pops === 'number' && o.pops >= 0 ? Math.min(99, Math.floor(o.pops)) : popsOf(d.seen, telemetryPops);
   } catch { /* corrupt save: defaults */ }
   return d;
 }
@@ -68,7 +81,7 @@ export function v2Mute(raw: string | null): boolean {
 export function loadSave3(): Save3 {
   try {
     const raw = readKey(SAVE_KEY_V3);
-    if (raw) return parseSave3(raw);
+    if (raw) return parseSave3(raw, telemetryPops());
     // first run of the new game: only the player's mute choice comes over from the live game (its stars do not)
     const d = defaultSave3();
     d.mute = v2Mute(readKey(SAVE_KEY_V2));
@@ -128,6 +141,12 @@ export function pushTelemetry(r: RunTelemetry): void {
     while (list.length > 40) list.shift();
     writeKey(TELEMETRY_KEY_V3, JSON.stringify(list));
   } catch { /* ignore */ }
+}
+/** U1: FEVER pops recorded in the kept runs (for a save written before U1, see popsOf) */
+export function telemetryPops(): number {
+  let n = 0;
+  for (const r of readTelemetry()) if (r && Array.isArray(r.pops)) n += r.pops.length;
+  return n;
 }
 export function readTelemetry(): RunTelemetry[] {
   try { const o = JSON.parse(readKey(TELEMETRY_KEY_V3) || '[]'); return Array.isArray(o) ? (o as RunTelemetry[]) : []; } catch { return []; }

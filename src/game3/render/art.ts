@@ -29,13 +29,16 @@ export const COL = {
 type ColT = { -readonly [k in keyof typeof COL]: string };
 const COL0: ColT = { ...COL };
 
-/** per-stage scenery (P2 brief 8): same layout, different light. 1 noon snow, 2 sunset with lanterns, 3 blue ice */
+/** per-stage scenery (P2 brief 8): same layout, different light. 1 noon snow, 2 sunset with lanterns, 3 (U1) the ice
+ *  night - a deep blue sky with an aurora and stars over the castle, moonlit snow falling on the field */
 export interface Theme {
   id: number;
   skyStops: [string, string, string, string]; hills: [string, string, string]; clouds: string;
   floor: [string, string, string]; court: string; cobble: [number, number, number]; corr: string; flag: [number, number, number]; path: string;
   fog: string; fogMax: number; light: string; clear: string; page: string;
   lanterns: boolean; ice: boolean;
+  /** U1 A4: the sky card carries an aurora and stars; snow falls over the field (scene.ts) */
+  aurora?: boolean; snowfall?: boolean;
 }
 const THEMES: Record<number, Theme> = {
   1: {
@@ -48,10 +51,12 @@ const THEMES: Record<number, Theme> = {
     floor: ['#EED9DA', '#F4E4E0', '#F8ECE6'], court: '#D2C2CF', cobble: [222, 208, 214], corr: '#CDBFCB', flag: [228, 216, 222], path: '#F6DFC9',
     fog: '#F3C9B0', fogMax: 0.18, light: '#FFD9A8', clear: '#C98AA0', page: '#B5708C', lanterns: true, ice: false,
   },
+  // (U1 A4) stage 3 had only bluer trees: now the ice night - the same castle and field under a deep blue sky with an
+  // aurora and stars, cool moonlight, snow falling. The field keeps its pale ice so the red, the blue and the plates read.
   3: {
-    id: 3, skyStops: ['#2F6DB8', '#6FB2E8', '#A6DDF7', '#D4F1FF'], hills: ['#8FC3E8', '#6EA6D8', '#DDF3FF'], clouds: 'rgba(225,245,255,0.8)',
-    floor: ['#D3E9F8', '#E2F2FC', '#EEF8FE'], court: '#B5CCE4', cobble: [196, 220, 240], corr: '#B3CBE3', flag: [205, 226, 244], path: '#C4EEFF',
-    fog: '#C9E9FA', fogMax: 0.16, light: '#E8F6FF', clear: '#6FB2E8', page: '#5C9FD8', lanterns: false, ice: true,
+    id: 3, skyStops: ['#0B1433', '#1B3468', '#3A6FA8', '#A5D8F0'], hills: ['#58789F', '#3F5F8C', '#CBE3F4'], clouds: 'rgba(190,215,255,0.22)',
+    floor: ['#A9C2E2', '#B7CCE8', '#C5D8EF'], court: '#9AB3D3', cobble: [172, 196, 224], corr: '#9FB7D4', flag: [186, 207, 232], path: '#B0DEF6',
+    fog: '#7FA6CF', fogMax: 0.2, light: '#BCD2FF', clear: '#1B3468', page: '#152B5A', lanterns: false, ice: true, aurora: true, snowfall: true,
   },
 };
 export let THEME: Theme = THEMES[1];
@@ -61,7 +66,7 @@ export function setTheme(id: number): Theme {
   const c = COL as ColT;
   Object.assign(c, COL0);
   if (THEME.id === 2) Object.assign(c, { sky: '#E9867A', snow: '#FBF1EE', snowSh: '#D3B2C0', wallA: '#8A7FA8', wallB: '#796E99', wallC: '#998EB5', wallSh: '#4A3F6A', stoneA: '#B3A6C4', stoneB: '#9E90B5', stoneC: '#C2B6D2', stoneSh: '#5E5080', pine: '#2D6A55', pineSh: '#173D33', pine2: '#357A62' });
-  if (THEME.id === 3) Object.assign(c, { sky: '#6FB2E8', snow: '#EEF9FF', snowSh: '#A3CBEA', snowHi: '#FFFFFF', wallA: '#6F9BC9', wallB: '#5E89BA', wallC: '#80ABD6', wallSh: '#2F5584', stoneA: '#9CC2E4', stoneB: '#86AFD7', stoneC: '#B2D3EE', stoneSh: '#45699A', pine: '#1F6E78', pineSh: '#0E3F48', pine2: '#2A8590' });
+  if (THEME.id === 3) Object.assign(c, { sky: '#1B3468', snow: '#E6F2FF', snowSh: '#8FB0D8', snowHi: '#FFFFFF', wallA: '#5F84B8', wallB: '#5074A8', wallC: '#7096C6', wallSh: '#263F70', stoneA: '#8AAED6', stoneB: '#7499C8', stoneC: '#A2C2E4', stoneSh: '#3A5888', pine: '#1A5C6E', pineSh: '#0B3240', pine2: '#237284', roof: '#16294F', roofSh: '#070F22', roofHi: '#26437A' });
   return THEME;
 }
 
@@ -173,6 +178,33 @@ export function buildSkyCard(pitchDeg: number): THREE.Mesh {
     g.addColorStop(0, THEME.skyStops[0]); g.addColorStop(0.55, THEME.skyStops[1]); g.addColorStop(0.86, THEME.skyStops[2]); g.addColorStop(1, THEME.skyStops[3]);
     x.fillStyle = g; x.fillRect(0, 0, CW, CH);
     reseed(3);
+    if (THEME.aurora) {
+      // stars over the upper sky, then three aurora curtains (green, cyan, violet): rays rising from a wavy hem
+      for (let k = 0; k < 90; k++) {
+        const sx = rnd() * CW, sy = 40 + rnd() * 150, r = rnd() < 0.15 ? 1.4 : 0.8;
+        x.fillStyle = `rgba(255,255,255,${(0.35 + rnd() * 0.6).toFixed(2)})`;
+        x.beginPath(); x.arc(sx, sy, r, 0, Math.PI * 2); x.fill();
+      }
+      // the moon, low on the right, with a soft halo
+      const mg = x.createRadialGradient(410, 150, 6, 410, 150, 40);
+      mg.addColorStop(0, 'rgba(255,250,225,0.55)'); mg.addColorStop(1, 'rgba(255,250,225,0)');
+      x.fillStyle = mg; x.beginPath(); x.arc(410, 150, 40, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#FFF8DC'; x.beginPath(); x.arc(410, 150, 11, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(214,206,170,0.6)'; x.beginPath(); x.arc(406, 147, 3, 0, Math.PI * 2); x.arc(414, 154, 2, 0, Math.PI * 2); x.fill();
+      x.globalCompositeOperation = 'lighter';
+      const curtains: [string, number, number, number, number][] = [['89,242,180', 178, 16, 0.021, 0.3], ['90,215,255', 164, 12, 0.017, 2.2], ['180,140,255', 190, 10, 0.026, 4.1]];
+      for (const [rgb, base, amp, f, ph] of curtains) {
+        for (let px = 0; px <= CW; px += 2) {
+          const hem = base + amp * Math.sin(px * f + ph) + 5 * Math.sin(px * f * 3.1 + ph * 2);
+          const ray = 44 + 26 * (0.5 + 0.5 * Math.sin(px * f * 2.3 + ph));
+          const k0 = 0.32 + 0.22 * (0.5 + 0.5 * Math.sin(px * 0.09 + ph * 3));
+          const g2 = x.createLinearGradient(0, hem - ray, 0, hem + 4);
+          g2.addColorStop(0, `rgba(${rgb},0)`); g2.addColorStop(0.75, `rgba(${rgb},${(k0 * 0.6).toFixed(3)})`); g2.addColorStop(0.93, `rgba(${rgb},${k0.toFixed(3)})`); g2.addColorStop(1, `rgba(${rgb},0)`);
+          x.fillStyle = g2; x.fillRect(px, hem - ray, 2, ray + 4);
+        }
+      }
+      x.globalCompositeOperation = 'source-over';
+    }
     for (let k = 0; k < 8; k++) {
       const cx = rnd() * CW, cy = 110 + rnd() * 80, s = 10 + rnd() * 12;
       x.fillStyle = THEME.clouds;

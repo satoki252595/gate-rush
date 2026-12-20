@@ -11,14 +11,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="ゲートラッシュ" />
 <meta name="format-detection" content="telephone=no" />
-<meta name="description" content="ゲートラッシュ - たいほうを ゆびで うごかして、ゲートで なかまを ふやし、ゆきの おしろを おとそう! スマホで あそべる ワンタッチ ゲーム。" />
+<meta name="description" content="ゲートラッシュ - ゆびを おいたまま よこに うごかして たいほうを ねらい、ゲートで なかまを ふやして ゆきの おしろを おとそう! したに はじいて FEVER。 スマホで あそべる ゲーム。" />
 <meta property="og:type" content="website" />
+<meta property="og:url" content="https://satoki252595.github.io/gate-rush/" />
 <meta property="og:title" content="ゲートラッシュ" />
 <meta property="og:description" content="ゲートで なかまを ふやして、ゆきの おしろを おとそう!" />
 <meta property="og:image" content="https://satoki252595.github.io/gate-rush/social-card.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="ゲートラッシュ" />
+<meta name="twitter:description" content="ゲートで なかまを ふやして、ゆきの おしろを おとそう!" />
+<meta name="twitter:image" content="https://satoki252595.github.io/gate-rush/social-card.jpg" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png" />
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
@@ -73,8 +77,9 @@
   #gauge.off{opacity:0}
   @keyframes gp{to{filter:brightness(1.25)}}
   /* (P2e B6) the hold hint is a cue, not a button: outlined text with no box, in the line's slot below the crew */
-  #hint{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:2px 6px;color:#fff;-webkit-text-stroke:5px #14234B;paint-order:stroke fill;
-    font-size:24px;font-weight:900;white-space:nowrap;pointer-events:none;animation:hintBreath 1.6s ease-in-out infinite;display:none;align-items:center;gap:6px;opacity:1}
+  /* (U1 A5) on a navy pill with a white rim: it reads on snow, on the red and on the parapet */
+  #hint{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:3px 16px 3px 10px;color:#fff;background:rgba(20,35,75,.86);border:2.5px solid #fff;border-radius:24px;
+    box-shadow:0 3px 0 rgba(20,35,75,.35);font-size:22px;font-weight:900;white-space:nowrap;pointer-events:none;animation:hintBreath 1.6s ease-in-out infinite;display:none;align-items:center;gap:6px;opacity:1}
   /* (P2f A1) it never fades: it breathes by scale and its hand taps - always the easiest thing on the screen to read */
   @keyframes hintBreath{50%{transform:translateX(-50%) scale(1.07)}}
   @keyframes hintTap{0%,40%,100%{transform:translateY(0) scale(1)}55%{transform:translateY(4px) scale(.88)}70%{transform:translateY(0) scale(1)}}
@@ -112,8 +117,9 @@
   #gauge.ready #gnotch,#gauge.fever #gnotch{display:none}
   #gmax.hide{display:none !important}
   /* a small MAX on the part at its cap; the gauge text moves to the other side so they never overlap */
-  #gmax{position:absolute;top:50%;left:0;transform:translateY(-50%);font-style:normal;font-size:16px;font-weight:900;line-height:1;color:#fff;
-    -webkit-text-stroke:3.5px #14234B;paint-order:stroke fill;display:none;pointer-events:none}
+  /* (U1 A5) white on a navy pill (it was white on the pale stripes) */
+  #gmax{position:absolute;top:50%;left:0;transform:translateY(-50%);font-style:normal;font-size:16px;font-weight:900;line-height:1;color:#fff;background:#14234B;
+    padding:2px 6px 3px;border-radius:7px;box-shadow:0 0 0 1.5px rgba(255,255,255,.9);display:none;pointer-events:none}
   #gmax.on{display:block}
   #gauge.tl #gtxt{justify-content:flex-start;padding-left:9px}
   #gauge.tr #gtxt{justify-content:flex-end;padding-right:9px}
@@ -125,6 +131,19 @@
   .pop.g1{color:#BFF0FF;font-size:22px} .pop.g0{color:#FFE58A;font-size:24px} .pop.g2{color:#F1EBFF;font-size:26px}
   .pop.big{color:#F1EBFF;font-size:34px;-webkit-text-stroke-width:7px}
   .pop.gold{color:#FFE066;font-size:30px;-webkit-text-stroke:7px #8A4B00;text-shadow:0 0 12px rgba(255,216,74,.9)}
+  /* (U1 A5) FEVER: one summed pop over the middle gate (three gates pay at once) */
+  .pop.fsum{color:#FFF3B0;font-size:34px;-webkit-text-stroke:7px #8A4B00;text-shadow:0 0 14px rgba(255,216,74,.9)}
+  /* (U1 A4) stage 2: the arc over the two arches that will trade places; it fills from both ends as the swap comes */
+  .swap{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity}
+  .swap svg{display:block;overflow:visible;animation:swapBob .45s ease-in-out infinite alternate}
+  @keyframes swapBob{to{transform:translateY(-3px)}}
+  .swap path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .swap path.o{stroke:#14234B;stroke-width:11}
+  .swap path.t{stroke:#fff;stroke-width:5.5}
+  .swap path.f{stroke:#FFC21A;stroke-width:5.5}
+  .swap path.h.o{stroke-width:11}
+  .swap path.h.t{stroke:#FFC21A;stroke-width:5.5}
+  .swap.go path.t,.swap.go path.f,.swap.go path.h.t{stroke:#FFF6C8}
   /* (R1.1) a gate tag stays over its own gate: at most 1.5 gate widths (the width is set per frame by the scene), two
      short lines when the gate is narrow, the timer bar inside the tag's lower edge */
   .mouth,.seized{position:absolute;left:0;top:0;pointer-events:none;text-align:center;will-change:transform}
@@ -133,6 +152,10 @@
     animation:hornb .4s ease-in-out infinite alternate}
   .mouth i{position:absolute;left:6px;right:6px;bottom:3px;height:4px;border-radius:2px;background:rgba(20,35,75,.75);overflow:hidden}
   .mouth i b{display:block;height:100%;background:#FFD84A;transform-origin:left center}
+  /* (U1) the slim form: tighter lines and padding (a page whose gates sit close above the cart, or a short wide window) */
+  .mouth.tight span{line-height:1.02;padding:1px 4px 6px;letter-spacing:-.04em}
+  .mouth.tight i{bottom:2px;height:3px;left:4px;right:4px}
+  .seized.tight span{line-height:1.02;padding:1px 4px;letter-spacing:-.04em}
   @keyframes hornb{to{transform:scale(1.04)}}
   .seized.stop span{background:#7F1010;border-color:#FFB4A8;color:#fff}
   .seized span{padding:2px 6px;background:#3A0A0E;border:2.5px solid #FF6A5A;color:#FFD0C8}
@@ -143,7 +166,15 @@
   .banner.warn span{background:#991B1B linear-gradient(#B91C1C,#7F1010);border:3px solid #14234B;-webkit-text-stroke:0;font-size:22px}
   .banner.info span{background:rgba(20,35,75,.88);border:3px solid #fff;-webkit-text-stroke:0;font-size:21px}
   /* P2e A4: a lesson done - the small green "できた!" in the banner slot */
-  .banner.ok span{background:#16A34A;border:3px solid #14532D;-webkit-text-stroke:0;font-size:21px;padding:5px 16px}
+  /* (U1 A5) compact: "できた!" on one short line and what it was about in small type under it - it covers the middle tower
+     only, never the towers on both sides */
+  .banner.ok span{background:#16A34A;border:2.5px solid #14532D;-webkit-text-stroke:0;font-size:19px;line-height:1.1;padding:3px 14px 4px;border-radius:14px;display:inline-flex;flex-direction:column;align-items:center}
+  .banner.ok small{font-size:16px;font-weight:800;color:#E7FFE9}
+  /* (U1 A2) the run's first taken gate: what it cost - the star of "ゲートを まもった" falls out and goes grey */
+  .banner.taken span{background:#991B1B linear-gradient(#B91C1C,#7F1010);border:3px solid #14234B;-webkit-text-stroke:0;font-size:22px;line-height:1.15;padding:5px 18px 6px;display:inline-flex;flex-direction:column;align-items:center}
+  .banner.taken em{font-style:normal;font-size:18px;color:#FFE0D8;display:flex;align-items:center;gap:2px;margin-top:2px}
+  .banner.taken b.lost{display:inline-block;color:#FFD84A;font-size:24px;line-height:1;-webkit-text-stroke:1.5px #8A4B00;animation:starLost 1.5s ease-in .45s both}
+  @keyframes starLost{0%{transform:none;color:#FFD84A}25%{transform:scale(1.4) rotate(-14deg);color:#FFD84A}60%{transform:translateY(7px) rotate(28deg);color:#A3ABBE;-webkit-text-stroke-color:#5B6788}100%{transform:translateY(9px) rotate(32deg) scale(.92);color:#8A93A8;-webkit-text-stroke-color:#5B6788}}
   .banner.gold span{background:#F59E0B linear-gradient(#FFD84A,#F59E0B);border:3px solid #8A4B00;color:#fff;-webkit-text-stroke:5px #8A4B00;font-size:26px}
   .banner.fever span{font-size:40px;font-style:italic;color:#FFD84A;-webkit-text-stroke:8px #8A4B00;text-shadow:0 0 18px rgba(255,201,60,.9)}
   .banner.win span{font-size:40px;color:#fff;-webkit-text-stroke:8px #14234B;text-shadow:0 0 16px rgba(143,193,255,.95)}
@@ -168,6 +199,9 @@
   #ghost.miss svg.arr{animation:arrp .22s ease-in-out infinite alternate}
   @keyframes arrp{to{transform:translateY(9px)}}
   #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(255,250,225,.9)}
+  /* (U1 A4) stage 3's ice night: a soft moonlit vignette at the page's edges (the field in the middle stays as bright) */
+  #fx::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;box-shadow:inset 0 0 90px 18px rgba(12,24,70,.42)}
+  #stage[data-look="3"] #fx::before{opacity:1}
   #redglow{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 70px 22px rgba(220,38,38,.8)}
   #feverEdge{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 34px 12px rgba(255,201,60,.95),inset 0 0 6px 3px rgba(255,255,255,.9)}
   #speed{position:absolute;inset:0;pointer-events:none;opacity:0;
@@ -196,10 +230,19 @@
     text-shadow:0 6px 0 rgba(20,35,75,.35)}
   .logo small{display:block;font-size:26px;-webkit-text-stroke:7px #14234B;color:#FFD84A;margin-top:8px;font-style:normal}
   .sub{font-size:18px;font-weight:900;color:#fff;-webkit-text-stroke:5px #14234B;paint-order:stroke fill}
-  /* (P2e B6) the logo and its subtitle above the gate plates, the start button lower, toward the thumb */
+  /* (P2e B6) the logo and its subtitle above the gate plates, the start button lower, toward the thumb
+     (U1 A3) no grey veil over the scene: the picture at its best. Only a soft shade behind the words at the top; the start
+     button sits in the bottom band (on the parapet), under the cart - the gunner stays in sight; the credits are a small
+     pill in the top corner */
   #scr-title{justify-content:flex-start;padding-top:max(54px,9vh)}
+  #scr-title::before{content:"";position:absolute;left:0;right:0;top:0;height:min(46%,330px);pointer-events:none;z-index:-1;
+    background:linear-gradient(rgba(20,35,75,.30),rgba(20,35,75,.14) 60%,rgba(20,35,75,0))}
   #scr-title .logo{font-size:52px}
-  #scr-title #b-start{margin-top:auto;margin-bottom:max(64px,17vh)}
+  #scr-title #b-start{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:max(14px,calc(env(safe-area-inset-bottom) + 8px));
+    box-shadow:0 4px 0 #14234B,0 0 0 3px rgba(255,255,255,.85)}
+  #app.short #scr-title #b-start{bottom:max(10px,calc(env(safe-area-inset-bottom) + 6px));min-height:50px}
+  #scr-title .credit{top:max(10px,env(safe-area-inset-top));right:10px;bottom:auto;left:auto;transform:none;padding:5px 12px;border-radius:14px;background:rgba(255,255,255,.92);
+    border:2.5px solid #14234B;color:#14234B;-webkit-text-stroke:0;text-decoration:none;box-shadow:0 2px 0 rgba(20,35,75,.3)}
   h2{font-size:26px;font-weight:900}
   .stages{display:flex;flex-direction:column;gap:10px;width:min(92%,360px)}
   .st{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;border:3px solid #14234B;background:#fff;box-shadow:0 4px 0 #14234B;font:inherit;color:#14234B;text-align:left}
@@ -230,7 +273,7 @@
   #app.short #gauge{bottom:8px;height:26px;border-radius:13px}
   #app.short #gtxt{font-size:16px}
   #app.short #tip{bottom:38px;font-size:16px;padding:4px 12px}
-  #app.short #hint{bottom:42px;font-size:21px}
+  #app.short #hint{bottom:40px;font-size:20px;padding:2px 14px 2px 8px}
   /* short pages (375x549): six cards (practice + 5 stages) and the back button must fit; text stays >= 16 px */
   @media (max-height: 620px){
     #scr-select{gap:8px;padding:10px 16px}
@@ -251,16 +294,39 @@
   .btn.big{min-width:230px;font-size:24px}
   .st.lock .n{background:#8A94AE}
   .res-title{font-size:38px;font-weight:900;color:#fff;-webkit-text-stroke:8px #14234B;paint-order:stroke fill}
+  /* (U1 A6) the win: the title pops in, the gunner cheers beside it, confetti falls over the card, each star lands with a
+     burst (one tap lands them all: .skip) */
+  .res-head{display:flex;align-items:center;justify-content:center;gap:4px;margin-left:-10px}
+  .res-head .res-title{animation:titlePop .5s cubic-bezier(.3,1.7,.5,1) both}
+  @keyframes titlePop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
+  .gunner{flex:none;width:54px;height:54px;display:block;animation:gunHop .42s ease-in-out infinite alternate}
+  .gunner svg{width:54px;height:54px;display:block;overflow:visible}
+  .gunner .arms{transform-origin:32px 36px;animation:gunArms .21s ease-in-out infinite alternate}
+  @keyframes gunHop{0%{transform:translateY(2px) rotate(-6deg)}100%{transform:translateY(-7px) rotate(6deg)}}
+  @keyframes gunArms{to{transform:scaleY(1.08) translateY(-1px)}}
+  #confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;display:none}
+  #confetti.on{display:block}
+  #confetti i{position:absolute;top:-16px;border-radius:2px;animation-name:confFall;animation-timing-function:cubic-bezier(.35,.1,.6,1);animation-fill-mode:both}
+  @keyframes confFall{0%{transform:translate(0,0) rotate(0);opacity:1}85%{opacity:1}100%{transform:translate(var(--sx),calc(100vh + 30px)) rotate(var(--r));opacity:0}}
+  .ending{width:100%;padding:8px 10px 9px;border-radius:14px;background:#FFF6D6 linear-gradient(#FFF9E3,#FFE9A8);border:2.5px solid #F5B400;text-align:center;word-break:keep-all;line-height:1.25;
+    animation:starIn .4s ease-out both;animation-delay:calc(320ms + 3 * 380ms)}
+  .ending b{display:block;font-size:20px;font-weight:900;color:#8A4B00}
+  .ending small{display:block;font-size:16px;font-weight:800;color:#4A5A86;margin-top:2px}
   .res-title.lose{color:#FFD0C8;-webkit-text-stroke-color:#5A0A0E}
   /* (R1.1 A1) three rows of one height (the tallest one's), each: the star, a title line, a second line */
   .stars{display:grid;grid-auto-rows:1fr;gap:6px;width:100%}
   .star{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:900;padding:6px 10px;border-radius:12px;background:#F1F5FD;opacity:.55}
   .star.got{opacity:1;background:#FFF6D6}
-  /* P2e B2: the rows arrive one by one (250 ms + 280 ms each, with the star sound); a won star pops */
-  .star{animation:starIn .32s ease-out both;animation-delay:calc(250ms + var(--i,0) * 280ms)}
-  .star.got i{animation:starPop .45s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(250ms + var(--i,0) * 280ms)}
+  /* P2e B2: the rows arrive one by one (with the star sound); a won star pops. (U1 A6) slower steps (320 ms + 380 ms
+     each): a won star flies in big and lands with a ring of light */
+  .star{animation:starIn .32s ease-out both;animation-delay:calc(320ms + var(--i,0) * 380ms)}
+  .star.got i{position:relative;animation:starPop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(320ms + var(--i,0) * 380ms)}
+  .star.got i::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #FFD84A;opacity:0;
+    animation:starRing .5s ease-out both;animation-delay:calc(460ms + var(--i,0) * 380ms)}
   @keyframes starIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
-  @keyframes starPop{0%{transform:scale(0) rotate(-40deg)}100%{transform:scale(1) rotate(0)}}
+  @keyframes starPop{0%{transform:scale(2.6) rotate(-120deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+  @keyframes starRing{0%{transform:scale(.6);opacity:.95}100%{transform:scale(2.1);opacity:0}}
+  #rcard.skip .star,#rcard.skip .star i,#rcard.skip .star i::after,#rcard.skip .ending,#rcard.skip .res-title{animation-delay:0s !important;animation-duration:.01s !important}
   .star i{font-style:normal;font-size:28px;color:#C9D2E6;line-height:1}
   .star.got i{color:#F5B400;-webkit-text-stroke:1.5px #8A4B00}
   .star small{display:block;font-size:16px;font-weight:700;color:#4A5A86;font-feature-settings:"palt"}
@@ -302,16 +368,16 @@
     <div id="ghost"><svg class="arr" viewBox="0 0 24 34"><path d="M12 3v22M4 17l8 10 8-10" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 3v22M4 17l8 10 8-10" fill="none" stroke="#FF4FA3" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg viewBox="0 0 48 48"><path d="M18 22V9a3 3 0 0 1 6 0v11l10.4 2.2a4 4 0 0 1 3.2 4.4l-1.2 10A4 4 0 0 1 32.4 40H22a4 4 0 0 1-3.2-1.6L12 29.2a2.8 2.8 0 0 1 4-4z" fill="#fff" stroke="#14234B" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
     <div id="gauge"><div id="gfill"></div><div id="gparts"><i></i><i></i><i></i></div><b id="gnotch"></b><em id="gmax">MAX</em><div id="gtxt">FEVER</div></div>
     <div id="hud">
-      <button class="hbtn" id="pause" data-ui aria-label="pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#14234B"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#14234B"/></svg></button>
-      <div class="count red" aria-label="red count"><span class="ico"><i><b></b><b></b></i></span><b id="rc">0</b></div>
-      <div class="count blue" aria-label="blue count"><b id="bc">0</b><span class="ico"><i><b></b><b></b></i></span></div>
-      <button class="hbtn" id="snd" data-ui aria-label="sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#14234B"/><path id="sndw" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#14234B" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
+      <button class="hbtn" id="pause" data-ui aria-label="ポーズ"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#14234B"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#14234B"/></svg></button>
+      <div class="count red" aria-label="のこりの てき"><span class="ico"><i><b></b><b></b></i></span><b id="rc">0</b></div>
+      <div class="count blue" aria-label="なかまの かず"><b id="bc">0</b><span class="ico"><i><b></b><b></b></i></span></div>
+      <button class="hbtn" id="snd" data-ui aria-label="おと"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#14234B"/><path id="sndw" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#14234B" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
     </div>
     <div id="tip"></div>
     <div id="tipok"></div>
     <div id="hint"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10l5.2 1.1a2 2 0 0 1 1.6 2.2l-.6 5A2 2 0 0 1 16.2 20H11a2 2 0 0 1-1.6-.8L6 14.6a1.4 1.4 0 0 1 2-2z" fill="#fff"/></svg><span>タッチで スタート</span></div>
 
-    <div class="screen scrim" id="scr-title" data-ui>
+    <div class="screen" id="scr-title" data-ui>
       <div class="logo">GATE RUSH<small>ゲートラッシュ</small></div>
       <div class="sub">ゲートで ふやして しろを おとせ!</div>
       <button class="btn" id="b-start" data-ui>スタート</button>
@@ -339,6 +405,7 @@
     </div>
     <div class="screen scrim" id="scr-result" data-ui>
       <div class="card" id="rcard"></div>
+      <div id="confetti"></div>
     </div>
   </div>
 </div>
