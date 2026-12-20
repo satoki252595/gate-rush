@@ -12,7 +12,7 @@ import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4173/');
-const OUT = arg('out', path.join(process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2', 'audio-hint'));
+const OUT = arg('out', path.join(process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2', 'audio-hint'));
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fails = [];

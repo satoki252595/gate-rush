@@ -27,7 +27,7 @@ node tests/render/m3-evidence.mjs --url ...  # 10 fps frames of a tempo rush, a 
 node tests/render/hold-check.mjs --url ...  # R2.1: every stage holds until the first touch (stage-select tap, retry), lose-card arming
 node tests/render/starcap-size.mjs --url ... # win-card star captions >= 11 px and inside the card at 4 sizes
 ```
-Evidence goes to `$GR_QA_DIR` (default `/tmp/gamebot-qa/v2/`; never into git). Every script also takes `--out`.
+Evidence goes to `$GR_QA_DIR` (default `.scratch/gamebot-qa/v2/`; never into git). Every script also takes `--out`.
 `npm run test:sw -- --skip-build --dist <dir> --skip-mirror --v1 <v1 mirror> --out <dir> --port <port>` re-runs the
 service-worker proof against an existing build (v1 -> v2 takeover, other-project caches kept, no reload mid-stage).
 

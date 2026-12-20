@@ -1,7 +1,7 @@
 // Renders the game's visual assets in-engine (dev/art.ts) with Playwright + Chromium and writes them to public/.
 // Reproducible: the scenes are deterministic (seeded noise, fixed time).
 //   npx vite --port 5195 &            (any server that serves dev/art.html with TS: the vite dev server)
-//   node dev/art.shoot.mjs [--url http://localhost:5195/dev/art.html] [--out public] [--preview /tmp/dir] [--only title]
+//   node dev/art.shoot.mjs [--url http://localhost:5195/dev/art.html] [--out public] [--preview .scratch/dir] [--only title]
 // Outputs (relative to --out):
 //   art/title-diorama.jpg   1080x1920 portrait title diorama (cover-cropped by the title screen), <= 300 KB
 //   art/emblem-win.jpg      400x400 cheering snowman (win screen emblem)

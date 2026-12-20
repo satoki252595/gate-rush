@@ -1,6 +1,6 @@
 // UI layout + behaviour check (run: `node tests/ui-layout.mjs`). Starts Vite on :5182 (or uses UI_QA_URL),
 // renders every dev/ui.html state at 375x549, 375x667, 402x714 and 440x796 (DPR 2, touch, mobile) in Chromium,
-// writes PNGs + one contact sheet per state to /tmp/gamebot-qa/v2/ui/ (UI_QA_OUT), and asserts:
+// writes PNGs + one contact sheet per state to .scratch/gamebot-qa/v2/ui/ (UI_QA_OUT), and asserts:
 //   - every visible button >= 48x48 (primary >= 56 high), fully inside the page and fully above y = 80%
 //   - buttons do not overlap each other; key layout blocks do not overlap each other
 //   - every visible text >= 16 px (credits line excepted), titles >= 28 px, text not clipped by its card/button
@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const OUT = process.env.UI_QA_OUT || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/ui';
+const OUT = process.env.UI_QA_OUT || (process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2') + '/ui';
 const PORT = 5182;
 const VIEWPORTS = [[375, 549], [375, 667], [402, 714], [440, 796]];
 const ONLY = process.env.UI_QA_ONLY ? process.env.UI_QA_ONLY.split(',') : null;

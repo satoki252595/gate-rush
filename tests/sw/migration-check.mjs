@@ -14,7 +14,7 @@
 //      with sound) and NOT downloaded again by a deploy that did not touch audio
 //   7. slow ack: a v2 page whose main thread is blocked for 3.5 s while an update arrives (it answers far later than the
 //      worker's ack window) and that is mid-stage is not reloaded; it updates once it reaches a safe screen
-// Artefacts: <out>/<browser>-*.png and <browser>-log.json (out = --out, else $GR_QA_DIR/sw, else /tmp/gamebot-qa/v2/sw).
+// Artefacts: <out>/<browser>-*.png and <browser>-log.json (out = --out, else $GR_QA_DIR/sw, else .scratch/gamebot-qa/v2/sw).
 // Exit code 1 on any failed assertion.
 import { chromium, webkit } from 'playwright';
 import { execSync } from 'node:child_process';
@@ -27,7 +27,7 @@ import { startSwapServer } from './swap-server.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-const OUT = resolve(opt('out', join(process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2', 'sw')));
+const OUT = resolve(opt('out', join(process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2', 'sw')));
 const V1_DIR = resolve(opt('v1', join(OUT, 'v1-prod')));
 const PROD = 'https://satoki252595.github.io/gate-rush/';
 const browserName = opt('browser', 'chromium');

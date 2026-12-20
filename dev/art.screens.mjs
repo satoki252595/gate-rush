@@ -1,13 +1,13 @@
 // Looks at the in-engine art IN PLACE on the real built game: title at three phone sizes, the win and lose screens
 // (emblems), and the icons at real size on a light and a dark background.
-//   node dev/art.screens.mjs [--url http://localhost:4194/] [--out /tmp/gamebot-qa/v2/r1/art]
+//   node dev/art.screens.mjs [--url http://localhost:4194/] [--out .scratch/gamebot-qa/v2/r1/art]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4194/');
-const OUT = arg('out', '/tmp/gamebot-qa/v2/r1/art');
+const OUT = arg('out', '.scratch/gamebot-qa/v2/r1/art');
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });

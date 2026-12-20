@@ -1,4 +1,4 @@
-// Parameterised human model (from the balance QA round, /tmp/gamebot-qa/verify-v2/balance/sim/human.js).
+// Parameterised human model (from the balance QA round of v2; its source lived outside the repository).
 // Decisions come from the competent core (or EDF-lite) fed a STALE view of the screen (reaction delay),
 // re-decided every ~0.4 s; errors = a random wrong lane (or `lapse` = keep the previous lane, or `second` =
 // the second most urgent lane); thumb speed limit with a 0.09 u dead zone and the real input lane assist;

@@ -1,12 +1,12 @@
 // Look evidence: mid-stage screenshots of S1-S5 at the given sizes + a contact sheet + perf numbers.
-//   node tests/render/look-shots.mjs --url http://localhost:4342/ --out /tmp/x/after [--sizes 375x549,402x714] [--stages 1,2,3,4,5]
+//   node tests/render/look-shots.mjs --url http://localhost:4342/ --out .scratch/x/after [--sizes 375x549,402x714] [--stages 1,2,3,4,5]
 // Not a pass/fail test. Needs the built game served at --url.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4173/');
-const OUT = arg('out', '/tmp/gamebot-qa/v2/look');
+const OUT = arg('out', '.scratch/gamebot-qa/v2/look');
 const SIZES = arg('sizes', '375x549,402x714').split(',').map((s) => s.split('x').map(Number));
 const STAGES = arg('stages', '1,2,3,4,5').split(',').map(Number);
 const DSF = +arg('dsf', '2');

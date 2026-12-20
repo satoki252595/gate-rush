@@ -1,6 +1,6 @@
 {
   "_doc": "Input for tools/audio/build-sfx.mjs. Each sample is cut from a CC0 / CC-BY source (paths relative to srcDir), mixed to mono, trimmed of leading silence, faded, peak-normalised to peakDb and encoded as AAC .m4a into public/audio/sfx/. The engine layers these under synthesised SFX.",
-  "srcDir": "/tmp/gamebot-qa/v2/audio/src",
+  "srcDir": ".scratch/gamebot-qa/v2/audio/src",
   "outDir": "public/audio/sfx",
   "manifest": "public/audio/manifest.json",
   "sampleRate": 44100,

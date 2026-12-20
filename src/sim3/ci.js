@@ -37,22 +37,41 @@ const rows = [];
 // R1.1 (director, 2026-12-19): the lines decided to be lived with for the release. A failing line listed here prints
 // KNOWN with its reason and the date of the decision: it keeps its bound and its value, and it does not fail the run.
 // (A KNOWN line that passes prints PASS.) Matched by stage and the start of the line's name.
+// U1 B1: every KNOWN line has a CEILING - its value in the release run (src/sim3/last-ci.json of R1.1, 300 seeds), `rec`,
+// with the direction it must not move in (`dir` 'min': the metric may not fall below rec; 'max': not rise above it),
+// compared at `d` decimals. A KNOWN line that got worse FAILS. The metric is the number behind the printed value (see
+// the gate calls). Checked only on the full run (the default seeds, no --config): fewer seeds give other numbers.
 const KNOWN = [
-  ...[1, 2, 3].map((stage) => ({ stage, name: 'glow matters', why: 'a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release' })),
-  { stage: 1, name: 'gold-rush star, share of wins', why: 'follows from goldStar 0.27 on stage 1 (the on-ramp): the glow-ignoring plan earns the gold star in just over 5 % of its wins, on the bound - to be looked at again with "glow matters" after the release' },
-  ...[1, 2].map((stage) => ({ stage, name: 'longest still stretch', why: 'in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release' })),
-  { stage: 1, name: 'newcomer losses', why: 'a newcomer who loses stage 1 has defeated few reds; the practice, the line pill and the loss tip carry the way in; accepted for the release' },
-  ...[2, 3].map((stage) => ({ stage, name: 'planner median time', why: 'the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release' })),
-  { stage: 2, name: 'single-idea rules', why: 'hold-centre-pop wins about 51 %, a point over 50 %, on the stage that is the step; accepted for the release' },
-  { stage: 3, name: 'single-idea rules', why: 'sweep-4 wins just over 15 %, on the bound; accepted for the release' },
-  ...[2, 3].map((stage) => ({ stage, name: 'wins with the line below the gate row in their last 10 s', why: '1-2 % of wins come back late with the red line below the gate row; accepted for the release' })),
-  ...[2, 3].map((stage) => ({ stage, name: 'highest front within 10 s of x999 opening', why: 'the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release' })),
+  ...[[1, -0.7], [2, 6.7], [3, 13.7]].map(([stage, rec]) => ({ stage, rec, dir: 'min', d: 1, unit: 'points', name: 'glow matters', why: 'a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release' })),
+  { stage: 1, rec: 5.3, dir: 'max', d: 1, unit: '% (ignoring plan; the reading human inside 20-40%)', name: 'gold-rush star, share of wins', why: 'follows from goldStar 0.27 on stage 1 (the on-ramp): the glow-ignoring plan earns the gold star in just over 5 % of its wins, on the bound - to be looked at again with "glow matters" after the release' },
+  ...[[1, 15], [2, 9.5]].map(([stage, rec]) => ({ stage, rec, dir: 'max', d: 2, unit: 's (p90)', name: 'longest still stretch', why: 'in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release' })),
+  { stage: 1, rec: 16, dir: 'min', d: 0, unit: '%', name: 'newcomer losses', why: 'a newcomer who loses stage 1 has defeated few reds; the practice, the line pill and the loss tip carry the way in; accepted for the release' },
+  ...[[2, 0.8], [3, 1.1]].map(([stage, rec]) => ({ stage, rec, dir: 'max', d: 1, unit: 's outside 55-75 s', name: 'planner median time', why: 'the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release' })),
+  { stage: 2, rec: 51, dir: 'max', d: 1, unit: '% (worst rule)', name: 'single-idea rules', why: 'hold-centre-pop wins about 51 %, a point over 50 %, on the stage that is the step; accepted for the release' },
+  { stage: 3, rec: 15.3, dir: 'max', d: 1, unit: '% (worst rule)', name: 'single-idea rules', why: 'sweep-4 wins just over 15 %, on the bound; accepted for the release' },
+  ...[[2, 1.1], [3, 2.1]].map(([stage, rec]) => ({ stage, rec, dir: 'max', d: 1, unit: '% of wins', name: 'wins with the line below the gate row in their last 10 s', why: '1-2 % of wins come back late with the red line below the gate row; accepted for the release' })),
+  ...[[2, 0.597], [3, 0.568]].map(([stage, rec]) => ({ stage, rec, dir: 'min', d: 3, unit: '(median front)', name: 'highest front within 10 s of x999 opening', why: 'the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release' })),
 ].map((k) => ({ ...k, date: '2026-12-19' }));
 const knownOf = (stage, name) => KNOWN.find((k) => k.stage === stage && name.startsWith(k.name));
-const gate = (stage, id, name, value, ok, target) => {
-  const k = ok ? null : knownOf(stage, name);
-  rows.push({ stage, id, name, value, ok, target, known: k ? `${k.why} (${k.date})` : undefined });
-  log(`${ok ? 'PASS' : k ? 'KNOWN' : 'FAIL'}  S${stage} (${id}) ${name}: ${value}  [required ${target}]${k ? `  KNOWN since ${k.date}: ${k.why}` : ''}`);
+/** U1 B1: the ceilings are checked on the full run only (the default seeds, no --config; a stage subset or --nosweep is fine) */
+const FULL_RUN = !QUICK && !opt('seeds', null) && !opt('pseeds', null) && !opt('ipseeds', null) && !opt('scan', null) && !opt('nclock', null) && !opt('config', null);
+const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+const gate = (stage, id, name, value, ok, target, metric) => {
+  let k = ok ? null : knownOf(stage, name);
+  let ceil = '';
+  let worse = false;
+  if (k) {
+    if (!FULL_RUN) ceil = `  (ceiling ${k.rec} not checked: not the full run)`;
+    else if (metric === undefined || metric === null || Number.isNaN(metric)) { worse = true; ceil = `  (no value to hold against the ceiling ${k.rec})`; }
+    else {
+      const m = Number.isFinite(metric) ? round(metric, k.d) : metric;
+      worse = k.dir === 'min' ? !(m >= k.rec) : !(m <= k.rec);
+      ceil = `  [ceiling: ${k.dir === 'min' ? '>=' : '<='} ${k.rec} ${k.unit}, now ${Number.isFinite(m) ? m : 'out of band'}${worse ? ' - WORSE than recorded' : ''}]`;
+    }
+  }
+  if (worse) { rows.push({ stage, id, name, value, ok: false, target, worse: true, ceiling: k.rec, metric }); log(`FAIL  S${stage} (${id}) ${name}: ${value}  [required ${target}]${ceil}  (a KNOWN line since ${k.date} that got worse)`); return; }
+  rows.push({ stage, id, name, value, ok, target, known: k ? `${k.why} (${k.date})` : undefined, ...(k ? { ceiling: k.rec, dir: k.dir, metric } : {}) });
+  log(`${ok ? 'PASS' : k ? 'KNOWN' : 'FAIL'}  S${stage} (${id}) ${name}: ${value}  [required ${target}]${ceil}${k ? `  KNOWN since ${k.date}: ${k.why}` : ''}`);
 };
 const info = (stage, name, value) => { rows.push({ stage, name, value, ok: null }); log(`INFO  S${stage} ${name}: ${value}`); };
 const pc = (x) => (x == null || !Number.isFinite(x) ? '-' : (100 * x).toFixed(0) + '%');
@@ -180,7 +199,8 @@ for (const st of STAGE_LIST) {
   gate(st, 'b', 'human 10% slips wins', pc(W('h10')), h10ok, `>= ${pc(REQ.h10[st])}${REQ.h10max[st] ? ', <= ' + pc(REQ.h10max[st]) : ''}`);
   const pm = A('planner').tMed;
   const [pt0, pt1] = REQ.plannerTime[st];
-  gate(st, 'c', 'planner median time', `${f1(pm)} s`, pm >= pt0 && pm <= pt1, `${pt0}-${pt1} s`);
+  const pm1 = round(pm, 1);
+  gate(st, 'c', 'planner median time', `${f1(pm)} s`, pm >= pt0 && pm <= pt1, `${pt0}-${pt1} s`, Math.max(0, pt0 - pm1, pm1 - pt1));
   const hm25 = A('h25').tMed, hm10 = A('h10').tMed;
   gate(st, 'c', 'human median time (25% / 10%)', `${f1(hm25)} / ${f1(hm10)} s`, hm25 >= 60 && hm25 <= 90 && hm10 >= 60 && hm10 <= 90, '60-90 s');
   const o95 = Math.max(over95(X.h25), over95(X.h10));
@@ -196,7 +216,7 @@ for (const st of STAGE_LIST) {
   if (st === 1) singles.push(['planner never digs x99', W('never-x99')]);
   const sw = singles.sort((a, b) => b[1] - a[1]);
   const swText = `${sw[0][0]} ${pc(sw[0][1])}; ${sw.slice(1, 4).map(([n, w]) => n + ' ' + pc(w)).join(', ')}`;
-  if (REQ.single[st] != null) gate(st, 'e', 'single-idea rules (worst first)', swText, sw[0][1] <= REQ.single[st], `each <= ${pc(REQ.single[st])}`);
+  if (REQ.single[st] != null) gate(st, 'e', 'single-idea rules (worst first)', swText, sw[0][1] <= REQ.single[st], `each <= ${pc(REQ.single[st])}`, 100 * sw[0][1]);
   else info(st, 'single-idea rules (worst first)', swText);
   if (REQ.centre[st] != null) gate(st, 'e', 'centre-only (hold-centre) wins', pc(W('hold-centre')), W('hold-centre') <= REQ.centre[st], `<= ${pc(REQ.centre[st])}`);
   if (REQ.singleStars[st] != null) {
@@ -215,16 +235,16 @@ for (const st of STAGE_LIST) {
     info(st, 'planner never defends (but pops): runs with three stars', `${three('never-defend')} of ${X['never-defend'].length}`);
   }
   const gap = W('h25') - W('ign25');
-  gate(st, 'f', 'glow matters: reading plan vs best glow-ignoring plan, 25% slips', `${pc(W('h25'))} vs ${pc(W('ign25'))} (${(100 * gap).toFixed(0)} points)`, gap >= 0.25, '>= 25 points');
+  gate(st, 'f', 'glow matters: reading plan vs best glow-ignoring plan, 25% slips', `${pc(W('h25'))} vs ${pc(W('ign25'))} (${(100 * gap).toFixed(0)} points)`, gap >= 0.25, '>= 25 points', 100 * gap);
   const sr = star3(X.h10), si = star3(X.ign10);
-  gate(st, 'f', 'gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%', `${pc1(sr)} / ${pc1(si)}`, sr >= 0.2 && sr <= 0.4 && !(si > 0.05), 'reading 20-40%, ignoring <= 5%');
+  gate(st, 'f', 'gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%', `${pc1(sr)} / ${pc1(si)}`, sr >= 0.2 && sr <= 0.4 && !(si > 0.05), 'reading 20-40%, ignoring <= 5%', sr >= 0.2 && sr <= 0.4 ? 100 * si : Infinity);
   // ---- P1d: the front tells the story (human model 25% and 10% slips; losses of every bot for the slide) ----
   const ovr = (P.K && P.K.OVERRUN) ?? (K && K.OVERRUN) ?? 0.25;
   const fm = frontMetrics([...X.h25, ...X.h10], ovr);
   const allLoss = Object.entries(X).filter(([k]) => !k.includes('@')).flatMap(([, v]) => v);
   const fl = frontMetrics(allLoss, ovr);
   O.front = { human: fm, losses: { slideP10: fl.slideP10, slideMin: fl.slideMin, slide: fl.slide } };
-  for (const [name, value, ok, target] of frontLines(fm, fl)) gate(st, 'front', name, value, ok, target);
+  for (const [name, value, ok, target, metric] of frontLines(fm, fl)) gate(st, 'front', name, value, ok, target, metric);
   info(st, 'front at 30 s / 60 s, median (human 25% and 10%)', `${fm.at30?.toFixed(2)} / ${fm.at60?.toFixed(2)}`);
   // ---- P1d: a way in (stage 1) ----
   const killsOf = (r) => r.kField + r.kStream + r.kFever + r.kStomp;
@@ -234,7 +254,7 @@ for (const st of STAGE_LIST) {
     const [n0, n1] = REQ.newcomer[st];
     gate(st, 'way in', 'newcomer wins', pc(W('newcomer')), W('newcomer') >= n0 && W('newcomer') <= n1, `${pc(n0)}-${pc(n1)}`);
   } else info(st, 'newcomer wins', pc(W('newcomer')));
-  if (st === 1) gate(st, 'way in', 'newcomer losses: share of the reds defeated (median)', pc(ncDef), !(ncDef < 0.35), '>= 35%');
+  if (st === 1) gate(st, 'way in', 'newcomer losses: share of the reds defeated (median)', pc(ncDef), !(ncDef < 0.35), '>= 35%', 100 * ncDef);
   else info(st, 'newcomer: reds defeated in its losses (median)', pc(ncDef));
   // ---- reported ----
   const sch = [['clock schedule', W('clock')], ['author schedule', W('author-schedule')]];
@@ -279,6 +299,7 @@ for (const st of STAGE_LIST) {
 const req = rows.filter((r) => r.ok !== null);
 const fails = req.filter((r) => !r.ok && !r.known);
 const knowns = req.filter((r) => !r.ok && r.known);
+if (FULL_RUN) log(`(U1 B1) KNOWN ceilings checked: ${knowns.length} held${fails.some((r) => r.worse) ? `, ${fails.filter((r) => r.worse).length} got worse` : ''}`);
 log(`\n${req.length - fails.length - knowns.length} PASS, ${fails.length} FAIL, ${knowns.length} KNOWN of the required lines  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 if (knowns.length) log('KNOWN: ' + knowns.map((r) => `S${r.stage} (${r.id}) ${r.name}`).join('; '));
 if (fails.length) log('FAILED: ' + fails.map((r) => `S${r.stage} (${r.id}) ${r.name}`).join('; '));

@@ -1,7 +1,7 @@
 // Plays the REAL built game (not the headless sim) in Chromium with real touch events (CDP
 // Input.dispatchTouchEvent) and reports how lazy and deliberate policies fare per stage.
 //   node tests/play/real-build-sessions.mjs --url http://localhost:4173/ [--stages 1,2,3,4,5]
-//        [--policies idle,wiggle,sweep,deliberate] [--size 402x714] [--par 4] [--out /tmp/gamebot-qa/v2/sessions]
+//        [--policies idle,wiggle,sweep,deliberate] [--size 402x714] [--par 4] [--out .scratch/gamebot-qa/v2/sessions]
 // Expectation (GDD 9): idle / wiggle / sweep lose from stage 2 on; deliberate play wins.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ const STAGES = arg('stages', '1,2,3,4,5').split(',').map(Number);
 const POLICIES = arg('policies', 'idle,wiggle,sweep,deliberate').split(',');
 const [W, H] = arg('size', '402x714').split('x').map(Number);
 const PAR = Number(arg('par', 4));
-const OUT = arg('out', (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/sessions'); // evidence root: GR_QA_DIR
+const OUT = arg('out', (process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2') + '/sessions'); // evidence root: GR_QA_DIR
 const TRACE = process.argv.includes('--trace');
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

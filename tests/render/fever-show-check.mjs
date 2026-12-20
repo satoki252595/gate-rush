@@ -1,6 +1,6 @@
 // R2 B5 FEVER show check on the REAL built game in Chromium (CDP screencast, 10 fps frame sequence + contact sheet).
 //   npx vite build --outDir <dir> && npx vite preview --outDir <dir> --port 4341 &
-//   node tests/render/fever-show-check.mjs [--url http://localhost:4341/] [--out /tmp/gamebot-qa/v2/r2/show/fever] [--size 375x549] [--stage 3]
+//   node tests/render/fever-show-check.mjs [--url http://localhost:4341/] [--out .scratch/gamebot-qa/v2/r2/show/fever] [--size 375x549] [--stage 3]
 // Plays a stage (holds fire), then (test setup only) fills the FEVER meter so FEVER starts, and records from 0.2 s before
 // to 1.2 s after the feverStart event. It asserts, every animation frame of the show:
 //   - the FEVER banner never intersects the HUD (sound / menu buttons, horde counter, hearts)
@@ -13,7 +13,7 @@ import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4341/');
-const OUT = arg('out', '/tmp/gamebot-qa/v2/r2/show/fever');
+const OUT = arg('out', '.scratch/gamebot-qa/v2/r2/show/fever');
 const SIZE = arg('size', '375x549');
 const STAGE = Number(arg('stage', 3));
 const [VW, VH] = SIZE.split('x').map(Number);

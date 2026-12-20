@@ -1,6 +1,6 @@
 // R2 B6 / A3 result screens on the REAL built game in Chromium: a 10 fps frame sequence of the win card (stars popping
 // one by one, score counting up, conditions under the stars) and of the lose card, plus assertions.
-//   node tests/render/result-seq-check.mjs [--url http://localhost:4341/] [--out /tmp/gamebot-qa/v2/r2/show/result] [--size 375x549]
+//   node tests/render/result-seq-check.mjs [--url http://localhost:4341/] [--out .scratch/gamebot-qa/v2/r2/show/result] [--size 375x549]
 // Test setup only: the sim state is edited so the stage ends at once (all lanes cleared = win; hearts 0 = lose); the
 // result screen, sounds, saving and the HUD hiding are the real code path.
 // Asserts: win card shows 3 star conditions with a caption each; stars pop in order (is-popped appears left to right)
@@ -13,7 +13,7 @@ import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4341/');
-const OUT = arg('out', '/tmp/gamebot-qa/v2/r2/show/result');
+const OUT = arg('out', '.scratch/gamebot-qa/v2/r2/show/result');
 const SIZE = arg('size', '375x549');
 const [VW, VH] = SIZE.split('x').map(Number);
 const FPS = 10, SPAN = 3.0;

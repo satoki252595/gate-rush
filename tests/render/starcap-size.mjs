@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4173/');
-const OUT = arg('out', path.join(process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2', 'starcap'));
+const OUT = arg('out', path.join(process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2', 'starcap'));
 fs.mkdirSync(OUT, { recursive: true });
 const MIN_PX = 16; // R2.2: the real value (the game's minimum text size), not a loose 11 px floor
 let fails = 0;

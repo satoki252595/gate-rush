@@ -65,11 +65,11 @@ export function frontLines(m, mLoss) {
   const pc = (x) => (x == null || !Number.isFinite(x) ? '-' : (100 * x).toFixed(0) + '%');
   return [
     ['below the gate row, median share of a win (p90)', `${pc(m.below)} (${pc(m.belowP90)})`, m.below <= 0.1, '<= 10%'],
-    ['wins with the line below the gate row in their last 10 s', pc(m.belowEnd), m.belowEnd === 0, 'none'],
+    ['wins with the line below the gate row in their last 10 s', pc(m.belowEnd), m.belowEnd === 0, 'none', 100 * m.belowEnd],
     ['median front once x99 is open (wins)', f2(m.afterX99), m.afterX99 >= 0.45, '>= 0.45'],
-    ['highest front within 10 s of x999 opening or a FEVER pop (median)', f2(m.after10), m.after10 >= 0.6, '>= 0.6'],
+    ['highest front within 10 s of x999 opening or a FEVER pop (median)', f2(m.after10), m.after10 >= 0.6, '>= 0.6', m.after10],
     ['front when the last red falls (median)', f2(m.atEnd), m.atEnd >= 0.85, '>= 0.85'],
-    ['longest still stretch (front inside 0.02), p90 of runs (max)', `${f2(m.stillP90)} s (${f2(m.stillMax)} s)`, m.stillP90 <= 8, '<= 8 s'],
+    ['longest still stretch (front inside 0.02), p90 of runs (max)', `${f2(m.stillP90)} s (${f2(m.stillMax)} s)`, m.stillP90 <= 8, '<= 8 s', m.stillP90],
     ['losses: slide from the gate row to the fort, p10 (min)', mLoss.slideP10 == null ? 'no losses' : `${f2(mLoss.slideP10)} s (${f2(mLoss.slideMin)} s)`, mLoss.slideP10 == null || mLoss.slideP10 >= 8, '>= 8 s'],
   ];
 }

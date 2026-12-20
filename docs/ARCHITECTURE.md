@@ -27,7 +27,7 @@ src/input/      relative-drag steering, flick / ring-tap FEVER, page hardening.
 src/pwa/        service-worker registration.
 public/         sw.js, manifest, icons, art (title key art, emblems), audio/ (manifest.json + loops + samples).
 dev/            stand-alone harness pages for working on one module (not shipped).
-design/         13.3 reference frame PNGs.
+design/         (not in git, U1) the 13.3 reference frame PNGs: made by dev/ref-frame.shoot.mjs, kept outside the repository.
 tests/          vitest unit tests (*.test.ts); tests/render/ = headless render/occlusion checks; tests/sw/ = SW migration proof.
 ```
 
@@ -150,7 +150,8 @@ localStorage key `grs3` = `{v:3, stars[5], bestTime[5], bestScore[5], mute, seen
 ## Rules for every contributor
 - Do not edit `src/sim/sim.js` or `src/sim/stages.js`. Any change needs the full bot CI (`npm test`) green afterwards.
 - Do not commit (the integrator commits). Stay inside your owned paths; ask before touching others.
-- No secrets, no personal data, no large binaries in git. QA evidence goes to `/tmp/gamebot-qa/v2/`.
+- No secrets, no personal data, no large binaries in git. QA evidence goes to `$GR_QA_DIR` (default `.scratch/gamebot-qa/v2/`,
+  git-ignored); never to `/tmp`.
 - Third-party assets only with a verified CC0 / CC-BY licence, credited in `CREDITS.md`.
 - Never run `xcrun`, `xcodebuild`, `sudo`, `safaridriver`; never use shell heredocs (use files); there is no `timeout` binary.
   The iOS Simulator is used only by the integrator.

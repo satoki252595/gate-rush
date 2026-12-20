@@ -26,8 +26,9 @@ function swBuildPlugin(): Plugin {
       const id = h.digest('hex').slice(0, 12);
       // Precache the shell + hashed assets + small static files; big audio is cached lazily at runtime.
       // (R1) exactly what the game needs offline: the shell, its hashed assets, the icons + manifest, the credits page.
-      // Not: the audio (its own cache below), docs, the v3.html redirect for old links, the social card (crawlers only).
-      const NOT_PRE = new Set(['v3.html', 'social-card.jpg']);
+      // Not: the audio (its own cache below), docs, the social card (crawlers only). (U1 B4) The v3.html redirect for old
+      // links IS precached (an old bookmark opened offline lands on the game).
+      const NOT_PRE = new Set(['social-card.jpg']);
       const pre = ['./', ...files.filter((f) => !f.startsWith('audio/') && !f.endsWith('.map') && !f.endsWith('.md') && !NOT_PRE.has(f))].map((f) => (f === './' ? f : './' + f));
       // The music is not content-hashed: its cache is named after a hash of the audio files (manifest + m4a), so a
       // deploy that does not touch audio keeps the player's cached copy and one that does gets a fresh cache.

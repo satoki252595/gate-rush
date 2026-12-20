@@ -7,6 +7,6 @@ export default defineConfig({
   root: resolve(__dirname, '..'),
   base: './',
   publicDir: resolve(__dirname, '../public'),
-  build: { outDir: (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/flow-dist', emptyOutDir: true, rollupOptions: { input: { flow: resolve(__dirname, 'flow.html') } } },
+  build: { outDir: (process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2') + '/flow-dist', emptyOutDir: true, rollupOptions: { input: { flow: resolve(__dirname, 'flow.html') } } },
   preview: { host: '0.0.0.0' },
 });
