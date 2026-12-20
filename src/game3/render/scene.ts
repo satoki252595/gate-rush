@@ -1204,6 +1204,9 @@ export class Scene3 {
     w.crew.commit(6);
     w.trails.begin(); w.trails.end();
     w.chips.count = 0;
+    // (U1 A2) no enemy flag on the title or the stage list (a stage lost with a taken gate left it planted)
+    for (const f of w.flags) f.visible = false;
+    this.flagK.fill(0);
     w.ribbon.set(0, CANNON_Z, CANNON_Z - 1, 1, 0);
     w.parts.update(dtR);
   }
