@@ -21,7 +21,6 @@ import { execSync } from 'node:child_process';
 import { cpSync, mkdirSync, writeFileSync, readFileSync, existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tmpdir } from 'node:os';
 import { startSwapServer } from './swap-server.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -105,7 +104,7 @@ const SAVE = JSON.stringify({ v: 3, stars: [3, 2, 1, 0, 0], bestTime: [40, 55, 7
 async function main() {
   const server = await startSwapServer({ port, v1: LIVE, v2: REL, v2b: RELB, extra: { live: LIVE, rel: REL, relb: RELB }, start: 'live', log: (m) => note('server ' + m) });
   const swap = (to) => fetch(`${ORIGIN}/__swap?to=${to}`).then((r) => r.text());
-  const profile = mkdtempSync(join(tmpdir(), 'gr-release-'));
+  const profile = mkdtempSync(join(OUT, 'profile-')); // (U1: inside the evidence folder, never the system temp dir)
   const bt = browserName === 'webkit' ? webkit : chromium;
   const ctx = await bt.launchPersistentContext(profile, { viewport: { width: 390, height: 700 }, ...(browserName === 'chromium' ? { serviceWorkers: 'allow' } : {}) });
   const loads = { A: 0, B: 0 };

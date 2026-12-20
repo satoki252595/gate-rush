@@ -21,7 +21,6 @@ import { execSync } from 'node:child_process';
 import { cpSync, symlinkSync, mkdirSync, writeFileSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tmpdir } from 'node:os';
 import { startSwapServer } from './swap-server.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -163,7 +162,7 @@ async function main() {
   const SAVE = JSON.stringify({ v: 3, stars: [3, 2, 1, 0, 0], bestTime: [40, 55, 70, null, null], bestScore: [1234, 2345, 3456, 0, 0], mute: false, seenHints: {}, hats: [true, false, false, false, false], hat: 0, dailyBest: null, dailyStreak: null, audioHintSeen: true });
   const saveKeep = (raw) => { try { const o = JSON.parse(raw); return JSON.stringify([o.stars, o.bestTime, o.bestScore, o.hats, o.hat]) === JSON.stringify([[3, 2, 1, 0, 0], [40, 55, 70, null, null], [1234, 2345, 3456, 0, 0], [true, false, false, false, false], 0]); } catch { return false; } };
   const readSave = (p) => p.evaluate(() => localStorage.getItem('grs3'));
-  const profile = mkdtempSync(join(tmpdir(), 'gr-sw-profile-'));
+  const profile = mkdtempSync(join(OUT, 'profile-')); // (U1: inside the evidence folder, never the system temp dir)
   const bt = browserName === 'webkit' ? webkit : chromium;
   const ctx = await bt.launchPersistentContext(profile, { viewport: { width: 420, height: 800 }, ...(browserName === 'chromium' ? { serviceWorkers: 'allow' } : {}) });
   const swap = (to) => fetch(`${ORIGIN}/__swap?to=${to}`).then((r) => r.text());
