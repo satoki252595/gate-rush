@@ -107,7 +107,10 @@
    "value": "99% vs 100% (-1 points)",
    "ok": false,
    "target": ">= 25 points",
-   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)"
+   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)",
+   "ceiling": -0.7,
+   "dir": "min",
+   "metric": -0.666666666666671
   },
   {
    "stage": 1,
@@ -116,7 +119,10 @@
    "value": "24.2% / 5.3%",
    "ok": false,
    "target": "reading 20-40%, ignoring <= 5%",
-   "known": "follows from goldStar 0.27 on stage 1 (the on-ramp): the glow-ignoring plan earns the gold star in just over 5 % of its wins, on the bound - to be looked at again with \"glow matters\" after the release (2026-12-19)"
+   "known": "follows from goldStar 0.27 on stage 1 (the on-ramp): the glow-ignoring plan earns the gold star in just over 5 % of its wins, on the bound - to be looked at again with \"glow matters\" after the release (2026-12-19)",
+   "ceiling": 5.3,
+   "dir": "max",
+   "metric": 5.333333333333334
   },
   {
    "stage": 1,
@@ -165,7 +171,10 @@
    "value": "15.00 s (20.50 s)",
    "ok": false,
    "target": "<= 8 s",
-   "known": "in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release (2026-12-19)"
+   "known": "in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release (2026-12-19)",
+   "ceiling": 15,
+   "dir": "max",
+   "metric": 15
   },
   {
    "stage": 1,
@@ -196,7 +205,10 @@
    "value": "16%",
    "ok": false,
    "target": ">= 35%",
-   "known": "a newcomer who loses stage 1 has defeated few reds; the practice, the line pill and the loss tip carry the way in; accepted for the release (2026-12-19)"
+   "known": "a newcomer who loses stage 1 has defeated few reds; the practice, the line pill and the loss tip carry the way in; accepted for the release (2026-12-19)",
+   "ceiling": 16,
+   "dir": "min",
+   "metric": 16.316747572815533
   },
   {
    "stage": 1,
@@ -307,7 +319,10 @@
    "value": "54.2 s",
    "ok": false,
    "target": "55-75 s",
-   "known": "the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release (2026-12-19)"
+   "known": "the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release (2026-12-19)",
+   "ceiling": 0.8,
+   "dir": "max",
+   "metric": 0.7999999999999972
   },
   {
    "stage": 2,
@@ -348,7 +363,10 @@
    "value": "hold-centre-pop 51%; biggest-open 43%, sweep-4 31%, planner never defends 20%",
    "ok": false,
    "target": "each <= 50%",
-   "known": "hold-centre-pop wins about 51 %, a point over 50 %, on the stage that is the step; accepted for the release (2026-12-19)"
+   "known": "hold-centre-pop wins about 51 %, a point over 50 %, on the stage that is the step; accepted for the release (2026-12-19)",
+   "ceiling": 51,
+   "dir": "max",
+   "metric": 51
   },
   {
    "stage": 2,
@@ -365,7 +383,10 @@
    "value": "86% vs 79% (7 points)",
    "ok": false,
    "target": ">= 25 points",
-   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)"
+   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)",
+   "ceiling": 6.7,
+   "dir": "min",
+   "metric": 6.666666666666665
   },
   {
    "stage": 2,
@@ -390,7 +411,10 @@
    "value": "1%",
    "ok": false,
    "target": "none",
-   "known": "1-2 % of wins come back late with the red line below the gate row; accepted for the release (2026-12-19)"
+   "known": "1-2 % of wins come back late with the red line below the gate row; accepted for the release (2026-12-19)",
+   "ceiling": 1.1,
+   "dir": "max",
+   "metric": 1.0968921389396709
   },
   {
    "stage": 2,
@@ -407,7 +431,10 @@
    "value": "0.60",
    "ok": false,
    "target": ">= 0.6",
-   "known": "the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release (2026-12-19)"
+   "known": "the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release (2026-12-19)",
+   "ceiling": 0.597,
+   "dir": "min",
+   "metric": 0.597
   },
   {
    "stage": 2,
@@ -424,7 +451,10 @@
    "value": "9.50 s (16.00 s)",
    "ok": false,
    "target": "<= 8 s",
-   "known": "in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release (2026-12-19)"
+   "known": "in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release (2026-12-19)",
+   "ceiling": 9.5,
+   "dir": "max",
+   "metric": 9.5
   },
   {
    "stage": 2,
@@ -563,7 +593,10 @@
    "value": "53.9 s",
    "ok": false,
    "target": "55-75 s",
-   "known": "the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release (2026-12-19)"
+   "known": "the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release (2026-12-19)",
+   "ceiling": 1.1,
+   "dir": "max",
+   "metric": 1.1000000000000014
   },
   {
    "stage": 3,
@@ -604,7 +637,10 @@
    "value": "sweep-4 15%; dig-first 12%, planner never defends 9%, sweep-2 2%",
    "ok": false,
    "target": "each <= 15%",
-   "known": "sweep-4 wins just over 15 %, on the bound; accepted for the release (2026-12-19)"
+   "known": "sweep-4 wins just over 15 %, on the bound; accepted for the release (2026-12-19)",
+   "ceiling": 15.3,
+   "dir": "max",
+   "metric": 15.333333333333332
   },
   {
    "stage": 3,
@@ -613,7 +649,10 @@
    "value": "83% vs 70% (14 points)",
    "ok": false,
    "target": ">= 25 points",
-   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)"
+   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)",
+   "ceiling": 13.7,
+   "dir": "min",
+   "metric": 13.666666666666671
   },
   {
    "stage": 3,
@@ -638,7 +677,10 @@
    "value": "2%",
    "ok": false,
    "target": "none",
-   "known": "1-2 % of wins come back late with the red line below the gate row; accepted for the release (2026-12-19)"
+   "known": "1-2 % of wins come back late with the red line below the gate row; accepted for the release (2026-12-19)",
+   "ceiling": 2.1,
+   "dir": "max",
+   "metric": 2.1153846153846154
   },
   {
    "stage": 3,
@@ -655,7 +697,10 @@
    "value": "0.57",
    "ok": false,
    "target": ">= 0.6",
-   "known": "the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release (2026-12-19)"
+   "known": "the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release (2026-12-19)",
+   "ceiling": 0.568,
+   "dir": "min",
+   "metric": 0.568
   },
   {
    "stage": 3,
