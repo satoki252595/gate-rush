@@ -1,0 +1,97 @@
+[
+ {
+  "label": "F0 0.65 ov0.3 fr0.88",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.65,
+   "FRONT_UP": 0.0291,
+   "FRONT_DOWN": 0.0204,
+   "FRONT_KILL": 0.324,
+   "RED_RAMP": 12,
+   "SQ_BLEED": 0.0017,
+   "OVERRUN": 0.3
+  },
+  "fr": 0.88,
+  "P": {
+   "1": {
+    "R0": 27300
+   }
+  }
+ },
+ {
+  "label": "F0 0.7 ov0.3 fr0.88",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.7,
+   "FRONT_UP": 0.0291,
+   "FRONT_DOWN": 0.0204,
+   "FRONT_KILL": 0.324,
+   "RED_RAMP": 12,
+   "SQ_BLEED": 0.0017,
+   "OVERRUN": 0.3
+  },
+  "fr": 0.88,
+  "P": {
+   "1": {
+    "R0": 27300
+   }
+  }
+ },
+ {
+  "label": "F0 0.65 ov0.25 fr0.88",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.65,
+   "FRONT_UP": 0.0291,
+   "FRONT_DOWN": 0.0204,
+   "FRONT_KILL": 0.324,
+   "RED_RAMP": 12,
+   "SQ_BLEED": 0.0017,
+   "OVERRUN": 0.25
+  },
+  "fr": 0.88,
+  "P": {
+   "1": {
+    "R0": 27300
+   }
+  }
+ },
+ {
+  "label": "F0 0.7 ov0.25 fr0.92",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.7,
+   "FRONT_UP": 0.0291,
+   "FRONT_DOWN": 0.0204,
+   "FRONT_KILL": 0.324,
+   "RED_RAMP": 12,
+   "SQ_BLEED": 0.0017,
+   "OVERRUN": 0.25
+  },
+  "fr": 0.92,
+  "P": {
+   "1": {
+    "R0": 27300
+   }
+  }
+ },
+ {
+  "label": "F0 0.7 ov0.25 fr0.97",
+  "K": {
+   "FRONT_MODE": "diff",
+   "F0": 0.7,
+   "FRONT_UP": 0.0291,
+   "FRONT_DOWN": 0.0204,
+   "FRONT_KILL": 0.324,
+   "RED_RAMP": 12,
+   "SQ_BLEED": 0.0017,
+   "OVERRUN": 0.25
+  },
+  "fr": 0.97,
+  "P": {
+   "1": {
+    "R0": 27300
+   }
+  }
+ }
+]

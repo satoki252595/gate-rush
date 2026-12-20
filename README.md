@@ -23,7 +23,7 @@ npm run test:sw        # proves returning v1 players land on v2 (mirrors product
 Harness pages (not shipped): `dev/ref-frame.html`, `dev/stages.html`, `dev/ui.html`, `dev/audio.html`, `dev/flow.html`.
 
 ## Swapping the music
-Drop a new loop into `public/audio/` and edit its entry in `public/audio/manifest.json` (see `public/audio/README.md`;
+Drop a new loop into `public/audio/` and edit its entry in `public/audio/manifest.json` (see `docs/audio-README.md`;
 `tools/audio/build-music.mjs` cuts, loops and normalises to about -16 LUFS). Update `CREDITS.md`.
 
 ## Deploy

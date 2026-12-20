@@ -1,8 +1,8 @@
 // One stage run: owns the sim state, steps it at a fixed 30 Hz, derives events and builds the
 // interpolated RenderView. No DOM, no Three.js (unit-testable).
-import { createStage, step, result, tbOf, laneOf, laneCentre, redMult, K } from '../sim/sim.js';
+import { createStage, step, result, tbOf, laneOf, laneCentre, redMult, lastStand, rallied, K } from '../sim/sim.js';
 import type { SimState, SimInput, Pick, SimResult } from '../sim/sim';
-import { EventDiffer, tierOf, type GameEvent } from './events';
+import { EventDiffer, tierOf, canRally, type GameEvent } from './events';
 import type { RenderView, LaneView, Face } from './types';
 
 const CAP = K.CAP_BODIES + 64;
@@ -12,6 +12,8 @@ export class Session {
   readonly differ = new EventDiffer();
   private prevZ = new Map<number, number>();
   private prevCannon = 0;
+  /** M3: lane line pieces that are broken (set by lineBreak events, cleared when the front is back above line + 1) */
+  private broken = [false, false, false, false];
   readonly view: RenderView;
   result: SimResult | null = null;
   firing = false;
@@ -26,6 +28,7 @@ export class Session {
       meter: 0, meterCap: this.s.meterCap, ready: false, fever: false, feverT: 0, feverDur: (this.s as { feverDur?: number }).feverDur ?? 7, activeLane: laneOf(this.s.cannon.x),
       bodies: { n: 0, id: new Uint32Array(CAP), x: new Float32Array(CAP), z: new Float32Array(CAP), w: new Uint16Array(CAP), fev: new Uint8Array(CAP) },
       lanes: this.s.lanes.map(() => ({} as LaneView)),
+      tmNext: 0, lsLine: this.s.p.ls ? this.s.p.ls.line : 0, lsEntry: this.s.p.ls ? this.s.p.ls.entry : 0,
       surge: false, rage: 0, timeScale: 1, over: null, playing: true,
     };
     this.buildView(1, 'normal', 1);
@@ -48,6 +51,7 @@ export class Session {
     this.firing = input.touch || auto || s.sinceLift <= K.GRACE_TICKS;
     const n0 = out.length;
     this.differ.diff(s, out);
+    for (let i = n0; i < out.length; i++) { const e = out[i]; if (e.type === 'lineBreak') this.broken[e.lane] = true; }
     if (s.over) {
       this.result = result(s);
       for (let i = n0; i < out.length; i++) {
@@ -73,6 +77,7 @@ export class Session {
     v.surge = s.t >= p.ts && s.t < p.ts + K.SURGE_DUR;
     v.rage = s.t >= p.tr ? mult : 0;
     v.timeScale = timeScale;
+    v.tmNext = s.tmNext;
     v.over = s.over ? (s.win ? 'win' : 'lose') : null;
     // bodies (interpolated; new bodies appear at their spawn z)
     const B = v.bodies;
@@ -105,6 +110,14 @@ export class Session {
       lv.N = s.fever.active ? Math.ceil(1.5 * p.N[i]) : p.N[i];
       lv.split = p.gateType === 'split' && p.split ? p.split[i] : 0;
       lv.regen = p.boss.includes(i) && !L.cleared && L.m > 0 && L.m < L.m0;
+      lv.tm = s.tmAct[i]; lv.tmShow = s.tmShow[i];
+      const ls = p.ls;
+      lv.ls = !!ls && lastStand(s, i);
+      lv.canRally = !!ls && canRally(s, i);
+      lv.rally = ls && lv.canRally ? Math.min(1, (L.rally || 0) / ls.need) : 0;
+      lv.rallied = !!ls && lv.canRally && rallied(s, i);
+      if (this.broken[i] && (!ls || L.cleared || (!L.inLs && L.f > ls.line + 1))) this.broken[i] = false;
+      lv.broken = this.broken[i];
     }
     return v;
   }

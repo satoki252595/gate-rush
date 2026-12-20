@@ -121,7 +121,12 @@ export interface LabelFrame {
 }
 
 export interface LabelsApi {
-  lanePill(i: number, o: { x: number; y: number; value: number; visible: boolean; flash?: boolean; regen?: boolean }): void;
+  /** ls: the lane is in LAST STAND and can rally (a red empty ring around the pill); rally 0..1 fills it; rallied turns it gold */
+  lanePill(i: number, o: { x: number; y: number; value: number; visible: boolean; flash?: boolean; regen?: boolean; ls?: boolean; rally?: number; rallied?: boolean }): void;
+  /** a red "-1 heart" that rises 22 px from (x0, y0), then flies to (x1, y1) (the hearts) and fades; icon-only transient, not a label slot */
+  /** a flying -N heart from (x0, y0) to (x1, y1); R2.1: `caption` (e.g. 「とっぱ!」) names the reason under the heart while it
+   *  holds at its start, then fades as the heart flies to the HUD */
+  fly(text: string, x0: number, y0: number, x1: number, y1: number, caption?: string): void;
   chain(i: number, o: { x: number; y: number; text: string; visible: boolean; hot?: boolean }): void;
   wall(i: number, o: { x: number; y: number; hp: number; hp0: number; visible: boolean; overrun?: boolean }): void;
   /** text like "+999": a numeric change counts up over 0.6 s from the shown value; sold = small SOLD OUT stamp */
@@ -151,6 +156,8 @@ const HINT_DEFAULTS: Record<string, { icon: HintIcon; text: string }> = {
   dig: { icon: 'shovel', text: 'ほって あけよう' },
   flick: { icon: 'down', text: 'したに はじく!' },
   regen: { icon: 'regen', text: 'かいふく中' },
+  stand: { icon: 'hand', text: 'うちつづけて!' },
+  line: { icon: 'none', text: 'せんを こえると ♥-1' },
   x20: { icon: 'arrow', text: '' },
   div: { icon: 'arrow', text: '' },
 };
@@ -241,13 +248,13 @@ export function createLabels(root: HTMLElement): LabelsApi {
   }
 
   // ---- lane pills ----
-  interface Pill extends Item { v: HTMLElement; val: string; regen: boolean; flashT: number }
+  interface Pill extends Item { v: HTMLElement; ring: HTMLElement; rs: string; rv: number; val: string; regen: boolean; flashT: number }
   const pills = new Map<number, Pill>();
   function pill(i: number): Pill {
     let p = pills.get(i);
     if (!p) {
-      const it = make('gr-pill', `<span class="gr-pill-v">0</span><span class="gr-pill-regen">${ICON.regen}</span>`, ['data-pill', String(i)]);
-      p = Object.assign(it, { v: it.inn.querySelector('.gr-pill-v') as HTMLElement, val: '', regen: false, flashT: -1e9 });
+      const it = make('gr-pill', `<span class="gr-pill-v">0</span><span class="gr-pill-regen">${ICON.regen}</span><span class="gr-ring" data-ring></span>`, ['data-pill', String(i)]);
+      p = Object.assign(it, { v: it.inn.querySelector('.gr-pill-v') as HTMLElement, ring: it.inn.querySelector('.gr-ring') as HTMLElement, rs: '', rv: -1, val: '', regen: false, flashT: -1e9 });
       pills.set(i, p);
     }
     return p;
@@ -287,6 +294,15 @@ export function createLabels(root: HTMLElement): LabelsApi {
     p.el.style.opacity = '0';
   }
 
+  // ---- flying -1 hearts (3 slots) ----
+  const flies = [0, 1, 2].map(() => {
+    const el = h('div', 'gr-fly', `<span class="gr-fly-ico">${ICON.heart}</span><span class="gr-fly-t"></span><span class="gr-fly-cap"></span>`);
+    el.setAttribute('data-fly', '');
+    el.style.opacity = '0';
+    fxLayer.appendChild(el);
+    return { el, t: el.querySelector('.gr-fly-t') as HTMLElement, cap: el.querySelector('.gr-fly-cap') as HTMLElement, a: null as Animation | null, ca: null as Animation | null, at: -1e9 };
+  });
+
   // ---- banners (2 slots) ----
   const banners = [0, 1].map(() => {
     const el = h('div', 'gr-banner');
@@ -294,17 +310,21 @@ export function createLabels(root: HTMLElement): LabelsApi {
     const inn = h('div', 'gr-banner-in');
     el.appendChild(inn);
     fxLayer.appendChild(el);
-    return { el, inn, a: null as Animation | null, t: -1e9, end: -1e9, hgt: 0, y: NaN };
+    return { el, inn, a: null as Animation | null, t: -1e9, end: -1e9, hgt: 0, y: NaN, top: false };
   });
   function bannerSlot(b: (typeof banners)[number]): void {
     if (!fr) return;
     const avail = Math.max(24, fr.bannerBottom - fr.bannerTop);
-    const y = (fr.bannerTop + fr.bannerBottom) / 2;
+    // fit: the 1.14 entry overshoot must stay inside the band too
+    const k = b.hgt > 0 ? Math.min(1, avail / (b.hgt * 1.14)) : 1;
+    // R2: the band is never left through its top edge (the HUD sits above it); the FEVER title hugs the top edge of the
+    // band so it stays clear of the wall-HP pills lower down (they sit on the wall faces, not under the lane clock)
+    const half = b.hgt > 0 ? (b.hgt * 1.14 * k) / 2 : 0;
+    const mid = (fr.bannerTop + fr.bannerBottom) / 2;
+    const y = Math.max(b.top ? fr.bannerTop + half : mid, fr.bannerTop + half);
     if (Math.abs(y - b.y) < 0.5) return;
     b.y = y;
     b.el.style.top = `${y.toFixed(1)}px`;
-    // fit: the 1.14 entry overshoot must stay inside the band too
-    const k = b.hgt > 0 ? Math.min(1, avail / (b.hgt * 1.14)) : 1;
     b.el.style.scale = k < 0.999 ? k.toFixed(3) : '';
   }
 
@@ -342,6 +362,10 @@ export function createLabels(root: HTMLElement): LabelsApi {
       place(p, o.x, o.y);
       const t = formatNum(o.value);
       if (t !== p.val) { p.val = t; p.v.textContent = t; }
+      // M3 rally ring: '' none, 'l' last stand (empty red track), 'r' RALLIED (solid gold); the fill is quantised to 1/20
+      const rs = o.rallied ? 'r' : o.ls ? 'l' : '';
+      if (rs !== p.rs) { p.rs = rs; p.el.classList.toggle('is-ls', rs === 'l'); p.el.classList.toggle('is-rallied', rs === 'r'); if (rs === 'r') p.ring.style.setProperty('--rally', '1'); }
+      if (rs === 'l') { const rv = Math.round(Math.max(0, Math.min(1, o.rally ?? 0)) * 20) / 20; if (rv !== p.rv) { p.rv = rv; p.ring.style.setProperty('--rally', String(rv)); } }
       const rg = !!o.regen;
       if (rg !== p.regen) { p.regen = rg; p.el.classList.toggle('is-regen', rg); }
       if (o.flash) {
@@ -442,6 +466,33 @@ export function createLabels(root: HTMLElement): LabelsApi {
         return true;
       });
     },
+    fly(text, x0, y0, x1, y1, caption) {
+      if (![x0, y0, x1, y1].every(Number.isFinite)) return;
+      let slot = flies[0];
+      for (const f of flies) if (f.at < slot.at) slot = f;
+      slot.a?.cancel(); slot.ca?.cancel();
+      slot.at = now();
+      slot.t.textContent = text;
+      slot.cap.textContent = caption ?? '';
+      // R2.1: with a caption the heart holds longer at the lane (the reason must be readable) and never starts off the page
+      const hold = caption ? 0.5 : 0.34, dur = caption ? 1400 : 900;
+      const lw = layer.clientWidth || window.innerWidth;
+      if (caption) x0 = Math.max(64, Math.min(lw - 64, x0));
+      // R2.2: the captioned heart holds at 1.05x (its 16 px caption above it stays a 16-17 px text, not 24 px)
+      const sc = caption ? 1.05 : 1.5;
+      const T = (x: number, y: number, s: number): string => `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${s})`;
+      slot.el.style.opacity = '';
+      slot.a = anim(slot.el, [
+        { transform: T(x0, y0, 0.5), opacity: 0 },
+        { transform: T(x0, y0 - 6, sc), opacity: 1, offset: 0.12 },
+        { transform: T(x0, y0 - 22, sc), opacity: 1, offset: hold },
+        { transform: T(x1, y1, 0.8), opacity: 1, offset: 0.9 },
+        { transform: T(x1, y1, 0.6), opacity: 0 },
+      ], { duration: dur, easing: 'ease-in-out' });
+      slot.ca = caption ? anim(slot.cap, [
+        { opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: hold }, { opacity: 0, offset: hold + 0.15 }, { opacity: 0 },
+      ], { duration: dur, easing: 'linear' }) : null;
+    },
     pop(text, x, y, style) {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       const big = style === 'big' || style === 'gold';
@@ -450,10 +501,15 @@ export function createLabels(root: HTMLElement): LabelsApi {
       const sc = big ? 1.3 : 1.18; // peak scale of the entry punch
       const w = sz.w * sc, hh = sz.h * sc;
       // swept box of the whole animation, relative to the anchor: [y - rise - hh/2, y + hh/2]
+      // R2.1: every candidate keeps the whole (punched) pop on the page: the slot board could pick x + 0.6 w for a lane-4
+      // pop and push it off the right edge (seen on a device with 「とっぱ! ♥-1」)
+      const lw = layer.clientWidth || window.innerWidth;
+      const cx = (v: number): number => Math.max(w / 2 + 4, Math.min(lw - w / 2 - 4, v));
+      x = cx(x);
       let ax = x, ay = y;
       if (fr) {
         const sh = rise + hh;
-        const q = board.place(x, y - rise / 2, w, sh, { y0: fr.top + sh / 2, y1: Math.max(fr.top + sh / 2, fr.bottom - sh / 2), pad: 4, maxShift: 80, xs: [x, x + w * 0.6, x - w * 0.6] }, 2);
+        const q = board.place(x, y - rise / 2, w, sh, { y0: fr.top + sh / 2, y1: Math.max(fr.top + sh / 2, fr.bottom - sh / 2), pad: 4, maxShift: 80, xs: [x, cx(x + w * 0.6), cx(x - w * 0.6)] }, 2);
         if (!q) return; // no room: a dropped pop is better than one that merges with other text
         ax = q.x; ay = q.y + rise / 2;
       }
@@ -486,6 +542,7 @@ export function createLabels(root: HTMLElement): LabelsApi {
       }
       slot.a?.cancel();
       slot.t = tn;
+      slot.top = style === 'fever';
       slot.el.className = `gr-banner gr-banner--${style}`;
       slot.el.style.opacity = '';
       const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
@@ -615,6 +672,7 @@ export function createLabels(root: HTMLElement): LabelsApi {
       for (const j of jps.values()) { j.stop?.(); j.stop = null; j.text = ''; j.shown = 0; }
       for (const k of hints.values()) show(k, false);
       for (const p of pops) killPop(p);
+      for (const f of flies) { f.a?.cancel(); f.a = null; f.el.style.opacity = '0'; }
       for (const b of banners) { b.a?.cancel(); b.a = null; b.el.style.opacity = '0'; b.end = -1e9; }
       board.reset();
       api.ghostThumb({ mode: 'off' });

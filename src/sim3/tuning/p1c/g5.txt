@@ -1,0 +1,7 @@
+stage config: plan%/tMed | h25%/tMed/>95% h10%/tMed star10 | ign25 ign10 star(ign10) | lazy max | nd n99 | lossMin
+S2 bleed0.0005 Fr0.7         92/ 67 |  42/ 62/  0  63/ 69   0 |  16  30   0 | sweep-4 2 |   4  96 | 22
+S2 bleed0.0005 Fr0.75       100/ 71 |  32/ 55/  0  52/ 67   0 |  11  22   0 | nothing 0 |   4  83 | 22
+S2 bleed0.0005 Fr0.8         96/ 72 |  23/ 48/  0  41/ 60   0 |   7  11   0 | nothing 0 |  21  67 | 22
+S2 bleed0.0008 Fr0.7         79/ 65 |   9/ 38/  0  22/ 47   0 |   5   2   0 | nothing 0 |   8  38 | 20
+S2 bleed0.0008 Fr0.75        75/ 64 |   7/ 36/  0  14/ 43   0 |   2   1   0 | nothing 0 |   8  29 | 20
+S2 bleed0.0008 Fr0.8         63/ 67 |   5/ 34/  0   6/ 40   0 |   1   0   - | nothing 0 |  13  25 | 20

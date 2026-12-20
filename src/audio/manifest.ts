@@ -1,5 +1,5 @@
 // public/audio/manifest.json schema + validation. No DOM use: also imported by tests/audio.test.ts (node).
-// Swapping a track = drop a new file into public/audio/ and edit its entry here (see public/audio/README.md).
+// Swapping a track = drop a new file into public/audio/ and edit its entry here (see docs/audio-README.md).
 
 export type TrackId = 'normal' | 'pinch';
 export const TRACK_IDS: readonly TrackId[] = ['normal', 'pinch'];

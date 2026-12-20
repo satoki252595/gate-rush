@@ -3,7 +3,7 @@
 // golden knights and FEVER bodies (one more draw).
 import * as THREE from 'three';
 
-export const PK = { Puff: 0, Spark: 1, Confetti: 2, Plus: 3, Chunk: 4, Flake: 5, Needle: 6, Ember: 7 } as const;
+export const PK = { Puff: 0, Spark: 1, Confetti: 2, Plus: 3, Chunk: 4, Flake: 5, Needle: 6, Ember: 7, Zzz: 8 } as const;
 export type PKind = (typeof PK)[keyof typeof PK];
 
 const VS = /* glsl */ `
@@ -31,6 +31,13 @@ void main() {
   else if (k == 4) { a = 1.0 - smoothstep(0.86, 0.94, r); c = mix(c, vec3(0.08, 0.14, 0.29), smoothstep(0.66, 0.8, r)); c = mix(c, vec3(1.0), (1.0 - smoothstep(0.0, 0.4, length(vUv - vec2(-0.3, 0.3)))) * 0.5); }
   else if (k == 5) { a = 1.0 - smoothstep(0.3, 0.9, r); }
   else if (k == 6) { a = step(abs(vUv.x), 0.18) * (1.0 - smoothstep(0.7, 1.0, abs(vUv.y))); }
+  else if (k == 8) { // a "Z": two bars and a diagonal, navy rim for contrast on snow
+    float bar = max(step(abs(vUv.y - 0.62), 0.2) * step(abs(vUv.x), 0.72), step(abs(vUv.y + 0.62), 0.2) * step(abs(vUv.x), 0.72));
+    float dia = step(abs(vUv.x - vUv.y * 0.95), 0.24) * step(abs(vUv.y), 0.7);
+    float fill = max(bar, dia);
+    float rim = max(max(step(abs(vUv.y - 0.62), 0.34) * step(abs(vUv.x), 0.86), step(abs(vUv.y + 0.62), 0.34) * step(abs(vUv.x), 0.86)), step(abs(vUv.x - vUv.y * 0.95), 0.38) * step(abs(vUv.y), 0.84));
+    a = rim; c = mix(vec3(0.08, 0.14, 0.29), c, fill);
+  }
   else { a = 1.0 - smoothstep(0.1, 0.8, r); c = mix(c, vec3(1.0, 0.95, 0.6), 1.0 - smoothstep(0.0, 0.3, r)); }
   a *= vCol.a;
   if (a < 0.01) discard;

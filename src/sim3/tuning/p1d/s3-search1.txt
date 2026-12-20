@@ -1,0 +1,22 @@
+  0 pen   44 {"frm":0.9043,"r0m":1.2824,"sq0":22.4873,"sf0":14.5721} | h 100/98 ign 77 lazy 33 nd 29 pl 100/55 hT 64 | below 0 x99 0.49 a10 0.64 end 0.96 still 10.0 slide undefined | gap 3, single 35, still 6
+  1 pen   89 {"frm":1.0036,"r0m":1.2467,"sq0":23.0503,"sf0":15.8533} | h 95/97 ign 65 lazy 10 nd 58 pl 100/53 hT 62 | below 0 x99 0.52 a10 0.61 end 0.94 still 8.0 slide 12.8 | single 87, belowEnd 0, pT< 2
+  2 pen   56 {"frm":0.9414,"r0m":0.9388,"sq0":20.6287,"sf0":15.1763} | h 100/98 ign 75 lazy 38 nd 33 pl 100/52 hT 59 | below 0 x99 0.47 a10 0.65 end 0.94 still 10.0 slide undefined | single 45, belowEnd 0, still 6, hT< 1, pT< 3
+  3 pen   31 {"frm":1.0065,"r0m":1.3376,"sq0":21.7109,"sf0":12.4399} | h 87/95 ign 48 lazy 28 nd 8 pl 100/50 hT 61 | below 0 x99 0.45 a10 0.62 end 0.94 still 8.5 slide 11.7 | single 25, still 2, pT< 5
+  4 pen  137 {"frm":0.8744,"r0m":1.1089,"sq0":16.3528,"sf0":12.7822} | h 95/98 ign 83 lazy 63 nd 46 pl 100/47 hT 58 | below 0 x99 0.47 a10 0.74 end 0.97 still 10.0 slide 13.1 | gap 27, single 95, still 6, hT< 2, pT< 8
+  5 pen   72 {"frm":1.1542,"r0m":1.0356,"sq0":16.6797,"sf0":14.5889} | h 98/93 ign 63 lazy 30 nd 46 pl 100/49 hT 59 | below 0 x99 0.47 a10 0.58 end 0.94 still 8.5 slide 24.8 | single 62, belowEnd 1, after10 2, still 2, hT< 1, pT< 6
+  6 pen  146 {"frm":0.8669,"r0m":1.1952,"sq0":16.6317,"sf0":13.743} | h 98/100 ign 87 lazy 68 nd 54 pl 100/48 hT 61 | below 0 x99 0.50 a10 0.68 end 0.97 still 10.5 slide 14.9 | gap 27, single 105, still 8, pT< 7
+  7 pen   55 {"frm":1.1941,"r0m":1.1176,"sq0":24.9547,"sf0":15.6821} | h 83/92 ign 45 lazy 3 nd 38 pl 100/56 hT 59 | below 0 x99 0.50 a10 0.53 end 0.84 still 6.5 slide 13.2 | single 45, belowEnd 1, after10 7, atEnd 1, hT< 1
+  8 pen   55 {"frm":1.1009,"r0m":0.9341,"sq0":17.9034,"sf0":12.5827} | h 83/97 ign 58 lazy 35 nd 33 pl 100/47 hT 58 | below 0 x99 0.44 a10 0.63 end 0.93 still 9.0 slide 12.8 | single 40, belowEnd 1, afterX99 1, still 3, hT< 2, pT< 8
+  9 pen   33 {"frm":1.0563,"r0m":0.9005,"sq0":23.7101,"sf0":12.4905} | h 82/93 ign 45 lazy 23 nd 4 pl 100/44 hT 56 | below 0 x99 0.44 a10 0.63 end 0.86 still 8.0 slide 11.9 | single 15, belowEnd 1, afterX99 1, hT< 4, pT< 11
+ 10 pen   56 {"frm":0.9194,"r0m":0.9205,"sq0":27.4957,"sf0":13.7291} | h 93/93 ign 63 lazy 18 nd 33 pl 100/44 hT 57 | below 0 x99 0.45 a10 0.63 end 0.86 still 9.5 slide 11.8 | single 37, belowEnd 1, still 5, hT< 3, pT< 11
+ 11 pen   71 {"frm":0.9085,"r0m":1.2849,"sq0":20.0398,"sf0":15.0105} | h 100/98 ign 80 lazy 40 nd 38 pl 100/53 hT 64 | below 0 x99 0.49 a10 0.65 end 0.96 still 11.0 slide undefined | gap 10, single 50, still 9, pT< 2
+ 12 pen   24 {"frm":0.9361,"r0m":1.1373,"sq0":27.1561,"sf0":12.5769} | h 83/90 ign 60 lazy 20 nd 13 pl 100/48 hT 61 | below 0 x99 0.44 a10 0.61 end 0.87 still 8.5 slide 10.8 | gap 3, single 10, belowEnd 1, afterX99 1, still 2, pT< 7
+ 13 pen   64 {"frm":0.9614,"r0m":1.2023,"sq0":27.3973,"sf0":13.7449} | h 90/93 ign 57 lazy 15 nd 42 pl 100/49 hT 61 | below 0 x99 0.45 a10 0.59 end 0.87 still 9.0 slide 11.3 | single 53, belowEnd 1, after10 1, still 3, pT< 6
+ 14 pen   66 {"frm":0.9969,"r0m":1.2811,"sq0":17.4332,"sf0":15.3281} | h 100/100 ign 77 lazy 40 nd 42 pl 100/51 hT 65 | below 0 x99 0.49 a10 0.62 end 0.97 still 10.0 slide undefined | gap 3, single 53, still 6, pT< 4
+ 15 pen   81 {"frm":1.1009,"r0m":1.1871,"sq0":21.4058,"sf0":15.5066} | h 90/90 ign 55 lazy 10 nd 54 pl 100/53 hT 61 | below 0 x99 0.51 a10 0.59 end 0.94 still 7.5 slide 13.1 | single 78, after10 1, pT< 2
+--- best
+pen 24 {"frm":0.9361,"r0m":1.1373,"sq0":27.1561,"sf0":12.5769} | gap 3, single 10, belowEnd 1, afterX99 1, still 2, pT< 7
+pen 31 {"frm":1.0065,"r0m":1.3376,"sq0":21.7109,"sf0":12.4399} | single 25, still 2, pT< 5
+pen 33 {"frm":1.0563,"r0m":0.9005,"sq0":23.7101,"sf0":12.4905} | single 15, belowEnd 1, afterX99 1, hT< 4, pT< 11
+pen 44 {"frm":0.9043,"r0m":1.2824,"sq0":22.4873,"sf0":14.5721} | gap 3, single 35, still 6
+pen 55 {"frm":1.1009,"r0m":0.9341,"sq0":17.9034,"sf0":12.5827} | single 40, belowEnd 1, afterX99 1, still 3, hT< 2, pT< 8

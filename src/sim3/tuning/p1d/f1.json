@@ -1,0 +1,38 @@
+[
+ {
+  "label": "F0 0.55 up0.03 dn0.012 kill0.4",
+  "K": {
+   "F0": 0.55,
+   "FRONT_UP": 0.03,
+   "FRONT_DOWN": 0.012,
+   "FRONT_KILL": 0.4
+  }
+ },
+ {
+  "label": "F0 0.6 up0.03 dn0.012 kill0.5",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.03,
+   "FRONT_DOWN": 0.012,
+   "FRONT_KILL": 0.5
+  }
+ },
+ {
+  "label": "F0 0.6 up0.02 dn0.01 kill0.6",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.02,
+   "FRONT_DOWN": 0.01,
+   "FRONT_KILL": 0.6
+  }
+ },
+ {
+  "label": "F0 0.6 up0.04 dn0.015 kill0.4",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.04,
+   "FRONT_DOWN": 0.015,
+   "FRONT_KILL": 0.4
+  }
+ }
+]

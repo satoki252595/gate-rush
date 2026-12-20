@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b1a33" />
 <meta name="format-detection" content="telephone=no" />
-<title>クレジット / Credits - ゆきのとりで (Gate Rush: Snow Line)</title>
+<title>クレジット / Credits - ゲートラッシュ (Gate Rush)</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -38,7 +38,7 @@
 <body>
 <main>
   <h1>クレジット / Credits</h1>
-  <p>ゆきのとりで (Gate Rush: Snow Line)</p>
+  <p>ゲートラッシュ (Gate Rush)</p>
 
   <h2>おんがく / Music</h2>
   <div class="item">
@@ -83,13 +83,30 @@
   </div>
 
   <h2>え / Art</h2>
-  <p>この ゲームの え・3D モデル・テクスチャは すべて この ゲームの ために つくった オリジナルで、ゲームエンジンの なかで えがいています。</p>
-  <p class="en">All art (models, textures and images) is original, made and rendered in-engine for this project.</p>
+  <p>この ゲームの え・3D モデル・テクスチャ・アイコンは すべて この ゲームの ために つくった オリジナルで、ゲームエンジンの なかで えがいています。</p>
+  <p class="en">All art (models, textures, the home-screen icons and the social card) is original, made and rendered in-engine for
+    this project.</p>
+
+  <h2>もじ / Fonts</h2>
+  <p>もじは スマホに はいっている フォントを つかっています (フォントファイルは はいっていません)。</p>
+  <p class="en">Text uses the fonts already on the device; no font files are shipped.</p>
 
   <h2>ソフトウェア / Software</h2>
   <p class="en">three.js (<a href="https://github.com/mrdoob/three.js/blob/dev/LICENSE">MIT License</a>), Copyright © 2010-2024 three.js authors.</p>
 
-  <a class="back" href="./">ゲームへ もどる / Back to the game</a>
+  <a class="back" id="back" href="./">ゲームへ もどる / Back to the game</a>
 </main>
+<script>
+  // Opened from a game page of this site (same tab / history): go BACK to it, so no second game instance starts.
+  // Opened directly (bookmark, shared link, new tab): the plain link starts the game.
+  document.getElementById('back').addEventListener('click', function (e) {
+    try {
+      if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) {
+        e.preventDefault();
+        history.back();
+      }
+    } catch (_) { /* plain link */ }
+  });
+</script>
 </body>
 </html>

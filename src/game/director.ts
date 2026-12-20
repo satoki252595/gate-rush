@@ -1,6 +1,7 @@
 // Presentation director: maps sim events to sound, camera, particles and labels (GDD 11), owns the
 // presentation clock effects (hit-stop / slow-mo) and the face state. Audio runs on real time.
 import type { GameEvent } from './events';
+import { prefersReducedMotion } from '../render/motion';
 import type { AudioLike, Face, RendererLike } from './types';
 
 export interface DirectorHooks {
@@ -13,6 +14,10 @@ export interface DirectorHooks {
   firstFeverReady(): void;
   /** small SOLD OUT stamp on the jackpot gate itself after `delay` s (keeps the flood visible) */
   soldOut(lane: number, delay: number): void;
+  /** M3: a short pop over the front of `lane` (placed on the label slot board, never over plates / pills) */
+  lanePop(text: string, lane: number, style: 'gate' | 'div' | 'plus' | 'big' | 'gold' | 'red'): void;
+  /** M3: a red 「-1」 heart rising from the broken line of `lane` and flying to the hearts */
+  lineFly(lane: number, z: number, cost: number): void;
 }
 
 export class Director {
@@ -37,6 +42,7 @@ export class Director {
   private nextRegenHum = 0;
   private feverReadySeen = false;
   private rageShown = false;
+  private rushShown = false;
   danger = false;
   ready = false;
   regen = false;
@@ -55,6 +61,7 @@ export class Director {
     this.lastDivPop = [-9, -9, -9, -9];
     this.lastDivAny = -9;
     this.rageShown = false;
+    this.rushShown = false;
     this.danger = this.ready = this.regen = this.heartsLow = false;
   }
 
@@ -186,6 +193,32 @@ export class Director {
         h.heartPop();
         h.edgePulse('red');
         break;
+      case 'tempoAnnounce':
+        // one cue per wave, only when a lane WILL newly rush (a sleeper alone is a quiet change)
+        if (e.rush.length) {
+          a.sfx('tempo_horn');
+          // the first rush of each stage gets the words, over the front of that lane
+          if (!this.rushShown) { this.rushShown = true; h.lanePop('はやいぞ!', e.rush[0], 'red'); }
+        }
+        break;
+      case 'tempoChange':
+        if (e.rush.length) a.sfx('tempo_go');
+        break;
+      case 'lastStandEnter':
+        a.sfx('ls_warn');
+        break;
+      case 'rallied':
+        a.sfx('rally');
+        h.lanePop('はねかえせ!', e.lane, 'gold');
+        break;
+      case 'lineBreak':
+        // the break itself: crack + thud + alarm, a short shake (not under reduced motion); the heart loss that follows in
+        // the same tick plays the existing heart-lost feedback (sting, hurt face, HUD pop, red edge)
+        a.sfx('line_break');
+        if (!prefersReducedMotion()) r.fx.shake(0.2, 0.3);
+        h.lineFly(e.lane, e.z, e.cost);
+        // R2.1: the reason 「とっぱ!」 rides with the flying heart (lineFly), so it is shown even when no pop slot is free
+        break;
       case 'surge':
         a.sfx('surge_horn');
         h.banner('ラッシュ!', 'surge', 0.6); // banners are quick flashes in play (QA C10)
@@ -198,12 +231,17 @@ export class Director {
         this.nextReadyChime = this.now;
         if (!this.feverReadySeen) { this.feverReadySeen = true; h.firstFeverReady(); }
         break;
-      case 'feverStart':
-        this.hitStop(0.25);
-        r.fx.fovPunch(8, 0.15);
-        h.banner('FEVER!', 'fever', 0.6);
+      case 'feverStart': {
+        // R2 FEVER show (~0.8 s, render/fever-show.ts draws the wash / gold snowman / sparkles on this same event):
+        // sound on the flash frame (immediate music lift + stinger, not next-bar), a short punch, the title in the
+        // banner band; reduced motion keeps the sound and the title but no hit-stop, no punch
+        const rm = prefersReducedMotion();
+        if (!rm) { this.hitStop(0.2); r.fx.fovPunch(8, 0.15); }
+        h.banner('FEVER!', 'fever', 0.55);
+        a.feverLift(0.7);
         a.sfx('fever_start');
         break;
+      }
       case 'stomp':
         r.fx.shake(0.3, 0.4);
         a.sfx('giant_stomp');

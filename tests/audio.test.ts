@@ -1,5 +1,5 @@
 // Audio assets + engine logic (node environment; no Web Audio). The loudness / seam proof runs in real browsers:
-// node tools/audio/render-proof.mjs (see public/audio/README.md).
+// node tools/audio/render-proof.mjs (see docs/audio-README.md).
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -262,6 +262,26 @@ describe('SFX voice rules (GDD 14.4)', () => {
     expect(freqs[1]).toBeGreaterThan(freqs[0]);
     expect(freqs[2]).toBeGreaterThan(freqs[1]);
     expect(freqs[3]).toBeCloseTo(freqs[0], 3);
+  });
+  it('v3 golden gate cues: the telegraph chime rises with its pitch, the burn holds for its length, the pay-out plays', () => {
+    const { ctx, synth } = make();
+    const f: number[] = [];
+    for (const [i, p] of [0, 4, 8, 12].entries()) {
+      ctx.currentTime = i * 0.2;
+      expect(synth.play('glow_tele', { pitch: p })).toBe(true);
+      const o = ctx.sources.filter((s) => s.kind === 'osc');
+      f.push(o[o.length - 2].frequency.events[0].v);
+    }
+    for (let i = 1; i < f.length; i++) expect(f[i]).toBeGreaterThan(f[i - 1]);
+    ctx.currentTime = 2;
+    const n0 = ctx.sources.length;
+    expect(synth.play('glow_burn', { frac: 3 })).toBe(true);
+    const burn = ctx.sources.slice(n0);
+    expect(Math.max(...burn.map((s) => s.started ?? 0))).toBeGreaterThan(2 + 2.5);
+    ctx.currentTime = 3;
+    expect(synth.play('glow_pay')).toBe(true);
+    ctx.currentTime = 3.05;
+    expect(synth.play('glow_pay')).toBe(false); // rate limited (a gold queue pays out at most ~8 / s)
   });
 });
 

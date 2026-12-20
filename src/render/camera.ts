@@ -57,12 +57,26 @@ export function cameraPose(sol: { D: number; zt: number }) {
   return { position: [0, h, -dc] as [number, number, number], target: [0, 0, -sol.zt] as [number, number, number] };
 }
 
+/** Outer edge of the FEVER ring when the cannon sits at the sim clamp (5.6 + ring radius 1.6). */
+export const RING_EDGE_X = 7.2;
+/** Pages at or below this height are "short" (iPhone SE Safari): the cannon sits lower to give the field more height. */
+export const SHORT_PAGE = 600;
+/** Cannon-top band as a share of the page height: [lo, hi]. */
+export function cannonBand(H: number): [number, number] {
+  return H <= SHORT_PAGE ? [0.745, 0.785] : [0.68, 0.74];
+}
+
 function accepts(D: number, zt: number, W: number, H: number, safeTop: number): boolean {
   const a1 = projectDisplay(D, zt, W, H, -6.6, 0, -1.26);
   const a2 = projectDisplay(D, zt, W, H, 6.6, 0, -1.26);
   if (a1.x < 0.02 * W || a2.x > 0.98 * W || a1.y > 0.94 * H || a2.y > 0.94 * H) return false;
+  // the FEVER ring at the clamp (x = +-5.6, outer radius 1.6 u) must stay on the page (0.5 % margin)
+  const r1 = projectDisplay(D, zt, W, H, -RING_EDGE_X, 0, 0);
+  const r2 = projectDisplay(D, zt, W, H, RING_EDGE_X, 0, 0);
+  if (r1.x < 0.005 * W || r2.x > 0.995 * W) return false;
   const b = projectDisplay(D, zt, W, H, 0, 0.5, 0);
-  if (b.y < 0.68 * H || b.y > 0.74 * H) return false;
+  const [lo, hi] = cannonBand(H);
+  if (b.y < lo * H || b.y > hi * H) return false;
   const c = projectDisplay(D, zt, W, H, -6, 0, 16.5 * ZK);
   if (c.y < Math.max(0.2 * H, safeTop + 0.17 * H)) return false;
   return true;

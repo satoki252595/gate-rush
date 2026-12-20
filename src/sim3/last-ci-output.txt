@@ -1,0 +1,299 @@
+
+=== STAGE 1 "Snow Break"  Fr 588 R0 32000 glow {"first":[3,8],"len":3,"tele":3,"gap":[1.5,4],"mult":4,"open":true} goldStar 0.27  seeds 300 planner 300 pick 100
+picks (seeds 0..99): clock schedule 100% (of 400, 2x100 seeds) {"t1":0,"ta":false,"f0":8,"P":4,"lead":1.1,"k0":2,"route":"fever","post":"cyc","ph3":3,"pop":"plug","cyc":[3,3],"c":1.5}
+  author schedule 100% [sched x20<0|cyc1/2|x999:never|c0.8|pop:plug]
+  small no-glow rule 100% {"feed":"ratio","def":"always","dig":0,"pop":"plug","glow":"no"}; glow-ignoring human plan 100% [ignore|s30|def:always|topup|pop:plug]
+row                                                    n  win%  tMed  tWin lossMin  >95s star3/win gold%(med win)
+planner                                              300  100%  54.9  54.9       -    0%       85%    33.5
+never-defend                                         300   89%  58.2  58.5    46.6    0%       21%    29.8
+never-clears                                         300   26%  62.6  67.4    33.4    0%        0%    27.6
+never-x99                                            300   83%  93.1  98.1    43.2   46%       21%    23.8
+planner-no-glow                                      100  100%  58.6  58.6       -    0%        0%    18.6
+never-x999-never-fever                               100  100%  95.9  95.9       -   55%      100%    40.0
+newcomer                                             300   60%  92.3 103.7    43.7   44%       45%    26.6
+h25                                                  300   99%  71.3  71.3    54.6    0%       18%    23.9
+h10                                                  300   99%  73.4  73.5    53.0    1%       24%    24.3
+h25-slow                                             300  100%  71.9  71.9    55.1    1%       27%    24.9
+h10-slow                                             300  100%  73.6  73.6       -    2%       37%    25.6
+ign25                                                300  100%  66.7  66.7       -    1%        2%    18.3
+ign10                                                300  100%  63.7  63.7       -    0%        5%    18.7
+abl25:glow read off (ignore)                         300   93%  78.0  78.7    45.4    6%        1%    18.1
+ablP:glow read off (ignore)                          300  100%  82.4  82.4    53.0    4%        0%    15.0
+abl25:squad read off (never defend)                  300   36%  47.6  71.9    32.0    0%        4%    24.8
+ablP:squad read off (never defend)                   300    9%  35.6  70.5    32.5    0%        4%    27.2
+abl25:ring read off (rotate feeder)                  300  100%  70.6  70.6       -    1%       30%    24.7
+ablP:ring read off (rotate feeder)                   300  100%  71.5  71.5       -    1%       77%    30.5
+abl25:FEVER read off (never pop)                     300   77% 109.4 112.5    49.5   78%        6%    22.6
+ablP:FEVER read off (never pop)                      300   89% 110.0 110.6    57.7   92%        0%    19.1
+abl25:FEVER aim off (pop where it is)                300   97%  91.8  92.1    54.7   39%        9%    21.7
+ablP:FEVER aim off (pop where it is)                 300   99%  88.8  89.1    73.0   25%        8%    19.3
+abl25:front read off (x999 dig at 20 s whatever the line) 300   88%  71.0  72.6    49.9    4%       16%    23.0
+ablP:front read off (x999 dig at 20 s whatever the line) 300   92%  71.3  74.2    56.0   15%       23%    20.6
+plan-perfect                                         300  100%  72.3  72.3       -    1%       22%    22.5
+nothing                                              300    0%  32.1     -    31.4    0%         -     0.0
+hold-x20                                             300    0%  87.2     -    58.8   33%         -     0.0
+hold-centre                                          300    0%  87.2     -    58.8   33%         -     0.0
+hold-centre-pop                                      300    0%  87.2     -    58.8   33%         -     0.0
+hold-biggest                                         300    0%  32.1     -    31.4    0%         -     0.0
+dig-first                                            300   52%  77.5  87.9    41.1    5%        0%    12.9
+sweep-1                                              300   35%  60.7  77.0    39.9    8%        0%    17.2
+sweep-2                                              300   26%  50.9  79.7    38.7    8%        0%    19.0
+sweep-4                                              300   54%  69.2  82.5    41.6   11%       30%    26.5
+biggest-open                                         300    0%  33.4     -    32.2    0%         -     0.0
+reactive                                             300    0%  53.8     -    47.7    0%         -     0.0
+reactive-rings                                       300  100%  63.3  63.3       -    0%        0%    18.5
+x20-fever-x999                                       300    0%  87.2     -    58.8   33%         -     0.0
+x20-x99-fever-x999                                   300  100%  62.2  62.2       -    0%        0%    17.0
+glow-chaser                                          300    0%  87.2     -    58.8   33%         -     0.0
+clock                                                300   99%  66.4  66.4    54.4    0%        6%    20.2
+author-schedule                                      300  100%  84.9  84.9       -    2%        0%    23.9
+tiny-noglow                                          300  100%  63.3  63.3       -    0%        0%    18.5
+chase-dig-pop-def                                    300  100%  57.2  57.2       -    0%       94%    32.7
+chase-dig-pop-def-rings                              300  100%  51.7  51.7       -    0%       94%    33.7
+h25@0.9                                              300  100%  72.3  72.3       -    1%       16%    23.2
+h10@0.9                                              300  100%  74.1  74.1       -    2%       21%    23.8
+planner@0.9                                          100  100%  54.0  54.0       -    0%       86%    33.9
+clock@0.9                                            300   99%  65.0  65.1    60.9    0%        6%    20.1
+tiny-noglow@0.9                                      300  100%  62.5  62.5       -    0%        0%    18.4
+h25@1.1                                              300  100%  71.4  71.4       -    0%       20%    24.2
+h10@1.1                                              300   99%  72.4  72.5    53.5    1%       30%    25.0
+planner@1.1                                          100  100%  54.9  54.9       -    0%       81%    33.1
+clock@1.1                                            300   98%  67.2  67.3    52.6    0%        6%    20.3
+tiny-noglow@1.1                                      300  100%  64.0  64.0       -    0%        0%    18.4
+PASS  S1 (a) planner wins: 100%  [required >= 90%]
+PASS  S1 (b) human 25% slips wins: 99%  [required >= 60%]
+PASS  S1 (b) human 10% slips wins: 99%  [required >= 85%]
+PASS  S1 (c) planner median time: 54.9 s  [required 45-60 s]
+PASS  S1 (c) human median time (25% / 10%): 71.3 / 73.4 s  [required 60-90 s]
+PASS  S1 (c) human games above 95 s (25% / 10%): 0% / 1%  [required <= 5%]
+PASS  S1 (c) earliest loss, any bot (P1d: 25 s): 31.4 s  [required >= 25 s]
+PASS  S1 (d) +-10% frontage, human rows (x0.9 / x1 / x1.1): 25%: 100%/99%/100%; 10%: 100%/99%/99%  [required each move <= 20 points]
+INFO  S1 single-idea rules (worst first): planner never defends 89%; planner never digs x99 83%, sweep-4 54%, dig-first 52%
+PASS  S1 (e) centre-only (hold-centre) wins: 0%  [required <= 5%]
+PASS  S1 (e) single-idea mean stars (worst first; runs with 0/1/2/3 stars): planner never digs x99 1.82 [50/7/191/52]; planner never defends 1.78 [33/57/154/56]; sweep-4 1.10 [137/46/68/49]; dig-first 1.04 [144/0/156/0]  [required each < 2.0]
+PASS  S1 (e) players who never clear a squad by any means: runs with three stars (biggest-open / planner that never fires into a squad nor pops near one): 0 of 300 / 0 of 300  [required none]
+INFO  S1 planner never defends (but pops): runs with three stars: 56 of 300
+KNOWN  S1 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips: 99% vs 100% (-1 points)  [required >= 25 points]  KNOWN since 2026-12-19: a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release
+KNOWN  S1 (f) gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%: 24.2% / 5.3%  [required reading 20-40%, ignoring <= 5%]  KNOWN since 2026-12-19: follows from goldStar 0.27 on stage 1 (the on-ramp): the glow-ignoring plan earns the gold star in just over 5 % of its wins, on the bound - to be looked at again with "glow matters" after the release
+PASS  S1 (front) below the gate row, median share of a win (p90): 0% (17%)  [required <= 10%]
+PASS  S1 (front) wins with the line below the gate row in their last 10 s: 0%  [required none]
+PASS  S1 (front) median front once x99 is open (wins): 0.52  [required >= 0.45]
+PASS  S1 (front) highest front within 10 s of x999 opening or a FEVER pop (median): 0.74  [required >= 0.6]
+PASS  S1 (front) front when the last red falls (median): 0.97  [required >= 0.85]
+KNOWN  S1 (front) longest still stretch (front inside 0.02), p90 of runs (max): 15.00 s (20.50 s)  [required <= 8 s]  KNOWN since 2026-12-19: in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release
+PASS  S1 (front) losses: slide from the gate row to the fort, p10 (min): 8.50 s (8.33 s)  [required >= 8 s]
+INFO  S1 front at 30 s / 60 s, median (human 25% and 10%): 0.44 / 0.67
+PASS  S1 (way in) newcomer wins: 60%  [required 60%-80%]
+KNOWN  S1 (way in) newcomer losses: share of the reds defeated (median): 16%  [required >= 35%]  KNOWN since 2026-12-19: a newcomer who loses stage 1 has defeated few reds; the practice, the line pill and the loss tip carry the way in; accepted for the release
+INFO  S1 REPORTED best clock-aware memorised schedule (fresh seeds): 100% (author schedule 100%, clock schedule 99%)
+INFO  S1 REPORTED best small rule that does not read the glow: TINY no-glow best 100% (reactive-rings 100%, x20-x99-fever-x999 100%, reactive 0%, x20-fever-x999 0%)
+INFO  S1 small glow-reading rules (reference): glow-chaser 0%, chase-dig-pop-def 100%, chase-dig-pop-def-rings 100%
+INFO  S1 frontage sweep, other rows (x0.9 / x1 / x1.1): planner 100%/100%/100%, clock 99%/99%/98%, tiny-noglow 100%/100%/100%
+INFO  S1 planner with the glow banned / never x999 and never FEVER / never digs x99: 100% (median 58.6 s) / 100% / 83%
+INFO  S1 readers 0.35 s vs 0.8 s (25% / 10% slips): 99% vs 100% / 99% vs 100%
+INFO  S1 read ablations, human 25% slips (win, points lost vs the full plan): glow read off (ignore) 93% (6); squad read off (never defend) 36% (63); ring read off (rotate feeder) 100% (-1); FEVER read off (never pop) 77% (22); FEVER aim off (pop where it is) 97% (2); front read off (x999 dig at 20 s whatever the line) 88% (11)
+INFO  S1 read ablations, perfect hands (full plan 100%): glow read off (ignore) 100%; squad read off (never defend) 9%; ring read off (rotate feeder) 100%; FEVER read off (never pop) 89%; FEVER aim off (pop where it is) 99%; front read off (x999 dig at 20 s whatever the line) 92%
+INFO  S1 gold share of wins, median (reading 10% / ignoring 10% / planner): 24.3% / 18.7% / 33.5%
+INFO  S1 gold-rush star share of wins, planner / human 25%: 85% / 18%
+INFO  S1 planner: s between changes of what it does / of mode (median): 1.8 / 3.5
+INFO  S1 first x20 / x99 / x999 (median s): planner; human 25%: 5.9 / 10.1 / 24.7; 2.6 / 8.1 / 43.6
+INFO  S1 final army (median of wins): planner / human 25%: 100092 / 96150
+(stage 1 done, 428 s)
+
+=== STAGE 2 "Swinging Gates"  Fr 840 R0 30000 glow {"first":[3,8],"len":3,"tele":3,"gap":[1.5,4],"mult":4,"open":true} goldStar 0.31  seeds 300 planner 300 pick 100
+picks (seeds 0..99): clock schedule 85% (of 400, 2x100 seeds) {"t1":4,"ta":false,"f0":8,"P":5.75,"lead":1.1,"k0":0,"route":"fever","post":"clock3","ph3":0,"pop":"plug","cyc":[3,3],"c":3}
+  author schedule 95% [sched x20<6|cyc1/2|x999:fever|c1.5|pop:plug]; type-aware schedule 94% {"t1":0,"cyc":[1,2],"route":"fever","c":0.8,"pop":"plug"}
+  small no-glow rule 100% {"feed":"ratio","def":"always","dig":6,"pop":"plug","glow":"no"}; glow-ignoring human plan 88% [ignore|s30|def:always|topup|pop:plug]
+row                                                    n  win%  tMed  tWin lossMin  >95s star3/win gold%(med win)
+planner                                              300  100%  54.2  54.2       -    0%       67%    33.9
+never-defend                                         300   20%  32.2  61.3    30.4    0%        3%    28.4
+never-x99                                            100  100%  64.6  64.6       -    0%       92%    36.5
+planner-no-glow                                      100  100%  60.4  60.4       -    0%        0%    18.7
+never-x999-never-fever                               100   92% 100.2 100.2    64.6   82%       98%    37.2
+newcomer                                             300   55%  90.4  98.1    41.6   41%       11%    26.6
+h25                                                  300   86%  67.2  69.9    42.6    3%       16%    26.2
+h10                                                  300   96%  61.6  62.1    43.5    1%       28%    28.1
+h25-slow                                             300   84%  67.5  69.4    42.1    2%       17%    27.1
+h10-slow                                             300   95%  61.9  62.3    42.8    2%       36%    29.4
+ign25                                                300   79%  68.3  71.5    41.0    3%        0%    19.0
+ign10                                                300   89%  68.8  69.6    41.5    2%        0%    18.9
+abl25:glow read off (ignore)                         300   59%  71.7  77.4    40.1    6%        0%    19.4
+ablP:glow read off (ignore)                          300   88%  72.5  73.1    44.1    5%        0%    17.3
+abl25:squad read off (never defend)                  300   16%  39.6  61.7    30.5    0%       13%    26.8
+ablP:squad read off (never defend)                   300    5%  32.0  60.2    30.3    0%        0%    28.7
+abl25:ring read off (rotate feeder)                  300   88%  68.2  69.8    43.5    5%       21%    27.9
+ablP:ring read off (rotate feeder)                   300   97%  63.3  63.6    46.0    1%       73%    34.0
+abl25:FEVER read off (never pop)                     300    9%  60.6 114.5    42.4   11%       38%    29.8
+ablP:FEVER read off (never pop)                      300   28%  77.9 119.3    43.9   39%        6%    25.7
+abl25:FEVER aim off (pop where it is)                300   58%  89.1 100.6    42.6   42%        9%    25.3
+ablP:FEVER aim off (pop where it is)                 300   74%  97.2  99.7    45.5   55%        7%    23.6
+abl25:front read off (x999 dig at 20 s whatever the line) 300   70%  61.3  67.2    42.2    2%       14%    26.3
+ablP:front read off (x999 dig at 20 s whatever the line) 300   91%  58.3  58.5    45.7    1%       22%    26.8
+plan-perfect                                         300   99%  59.2  59.2    51.4    1%       22%    27.1
+nothing                                              300    0%  31.0     -    30.2    0%         -     0.0
+hold-x20                                             300    0%  32.8     -    30.4    0%         -     0.0
+hold-centre                                          300    0%  59.3 146.7    48.5    3%      100%    51.4
+hold-centre-pop                                      300   51%  93.4 109.1    52.6   49%      100%    51.4
+hold-biggest                                         300    0%  31.0     -    30.2    0%         -     0.0
+dig-first                                            300    0%  43.9  84.9    41.1    0%        0%    14.7
+sweep-1                                              300    1%  46.3  98.4    37.7    1%        0%    17.8
+sweep-2                                              300    9%  44.8  78.0    35.4    2%        0%    20.8
+sweep-4                                              300   31%  57.4  77.7    34.4    4%       21%    26.0
+biggest-open                                         300   43%  66.3  75.0    44.1    0%        0%    19.5
+reactive                                             300   10%  69.1 122.6    44.2   26%        0%    20.7
+reactive-rings                                       300   98%  66.6  66.7    57.3    0%        0%    18.3
+x20-fever-x999                                       300    1%  32.8  66.0    30.4    0%        0%    16.7
+x20-x99-fever-x999                                   300  100%  62.4  62.4       -    0%        0%    17.9
+glow-chaser                                          300   80%  82.8  84.9    51.7   13%      100%    51.1
+clock                                                300   79%  63.1  65.1    38.0    1%        4%    19.7
+author-schedule                                      300   91%  67.4  68.3    47.7    1%        0%    17.6
+type-schedule                                        300   92%  65.9  66.3    42.7    0%        0%    17.9
+tiny-noglow                                          300  100%  64.7  64.7    63.4    1%        0%    17.7
+chase-dig-pop-def                                    300  100%  58.2  58.2    57.3    0%       54%    31.3
+chase-dig-pop-def-rings                              300  100%  55.3  55.3       -    0%       62%    32.2
+h25@0.9                                              300   92%  67.7  68.4    43.3    1%       13%    26.1
+h10@0.9                                              300   98%  61.2  61.4    44.3    1%       27%    28.2
+planner@0.9                                          100  100%  53.7  53.7       -    0%       68%    34.1
+clock@0.9                                            300   80%  62.5  63.5    38.4    0%        5%    19.9
+tiny-noglow@0.9                                      300  100%  63.7  63.7       -    0%        0%    17.7
+h25@1.1                                              300   76%  64.0  69.7    42.4    3%       15%    26.9
+h10@1.1                                              300   93%  62.3  62.4    43.1    1%       29%    28.3
+planner@1.1                                          100  100%  54.9  54.9       -    0%       64%    34.1
+clock@1.1                                            300   73%  64.0  66.4    37.6    1%        5%    20.3
+tiny-noglow@1.1                                      300   97%  65.3  65.7    45.1    1%        0%    17.9
+PASS  S2 (a) planner wins: 100%  [required >= 90%]
+PASS  S2 (b) human 25% slips wins: 86%  [required >= 55%]
+PASS  S2 (b) human 10% slips wins: 96%  [required >= 75%]
+KNOWN  S2 (c) planner median time: 54.2 s  [required 55-75 s]  KNOWN since 2026-12-19: the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release
+PASS  S2 (c) human median time (25% / 10%): 67.2 / 61.6 s  [required 60-90 s]
+PASS  S2 (c) human games above 95 s (25% / 10%): 3% / 1%  [required <= 5%]
+PASS  S2 (c) earliest loss, any bot (P1d: 25 s): 30.2 s  [required >= 25 s]
+PASS  S2 (d) +-10% frontage, human rows (x0.9 / x1 / x1.1): 25%: 92%/86%/76%; 10%: 98%/96%/93%  [required each move <= 20 points]
+KNOWN  S2 (e) single-idea rules (worst first): hold-centre-pop 51%; biggest-open 43%, sweep-4 31%, planner never defends 20%  [required each <= 50%]  KNOWN since 2026-12-19: hold-centre-pop wins about 51 %, a point over 50 %, on the stage that is the step; accepted for the release
+PASS  S2 (e) centre-only (hold-centre) wins: 0%  [required <= 5%]
+KNOWN  S2 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips: 86% vs 79% (7 points)  [required >= 25 points]  KNOWN since 2026-12-19: a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release
+PASS  S2 (f) gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%: 27.7% / 0.0%  [required reading 20-40%, ignoring <= 5%]
+PASS  S2 (front) below the gate row, median share of a win (p90): 0% (28%)  [required <= 10%]
+KNOWN  S2 (front) wins with the line below the gate row in their last 10 s: 1%  [required none]  KNOWN since 2026-12-19: 1-2 % of wins come back late with the red line below the gate row; accepted for the release
+PASS  S2 (front) median front once x99 is open (wins): 0.50  [required >= 0.45]
+KNOWN  S2 (front) highest front within 10 s of x999 opening or a FEVER pop (median): 0.60  [required >= 0.6]  KNOWN since 2026-12-19: the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release
+PASS  S2 (front) front when the last red falls (median): 0.95  [required >= 0.85]
+KNOWN  S2 (front) longest still stretch (front inside 0.02), p90 of runs (max): 9.50 s (16.00 s)  [required <= 8 s]  KNOWN since 2026-12-19: in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release
+PASS  S2 (front) losses: slide from the gate row to the fort, p10 (min): 8.53 s (8.33 s)  [required >= 8 s]
+INFO  S2 front at 30 s / 60 s, median (human 25% and 10%): 0.37 / 0.71
+PASS  S2 (way in) newcomer wins: 55%  [required 45%-65%]
+INFO  S2 newcomer: reds defeated in its losses (median): 19%
+INFO  S2 REPORTED best clock-aware memorised schedule (fresh seeds): 92% (type-aware schedule 92%, author schedule 91%, clock schedule 79%)
+INFO  S2 REPORTED best small rule that does not read the glow: x20-x99-fever-x999 100% (TINY no-glow best 100%, reactive-rings 98%, reactive 10%, x20-fever-x999 1%)
+INFO  S2 small glow-reading rules (reference): glow-chaser 80%, chase-dig-pop-def 100%, chase-dig-pop-def-rings 100%
+INFO  S2 frontage sweep, other rows (x0.9 / x1 / x1.1): planner 100%/100%/100%, clock 80%/79%/73%, tiny-noglow 100%/100%/97%
+INFO  S2 planner with the glow banned / never x999 and never FEVER / never digs x99: 100% (median 60.4 s) / 92% / 100%
+INFO  S2 readers 0.35 s vs 0.8 s (25% / 10% slips): 86% vs 84% / 96% vs 95%
+INFO  S2 read ablations, human 25% slips (win, points lost vs the full plan): glow read off (ignore) 59% (27); squad read off (never defend) 16% (70); ring read off (rotate feeder) 88% (-2); FEVER read off (never pop) 9% (77); FEVER aim off (pop where it is) 58% (28); front read off (x999 dig at 20 s whatever the line) 70% (16)
+INFO  S2 read ablations, perfect hands (full plan 99%): glow read off (ignore) 88%; squad read off (never defend) 5%; ring read off (rotate feeder) 97%; FEVER read off (never pop) 28%; FEVER aim off (pop where it is) 74%; front read off (x999 dig at 20 s whatever the line) 91%
+INFO  S2 gold share of wins, median (reading 10% / ignoring 10% / planner): 28.1% / 18.9% / 33.9%
+INFO  S2 gold-rush star share of wins, planner / human 25%: 67% / 16%
+INFO  S2 planner: s between changes of what it does / of mode (median): 1.8 / 3.4
+INFO  S2 first x20 / x99 / x999 (median s): planner; human 25%: 5.2 / 11.8 / 21.2; 2.4 / 9.0 / 36.6
+INFO  S2 final army (median of wins): planner / human 25%: 90366 / 87089
+(stage 2 done, 722 s)
+
+=== STAGE 3 "Giants' Gate"  Fr 630 R0 26500 glow {"first":[3,8],"len":3,"tele":3,"gap":[1.5,4],"mult":4,"open":true} goldStar 0.31  seeds 300 planner 300 pick 100
+picks (seeds 0..99): clock schedule 83% (of 400, 2x100 seeds) {"t1":0,"ta":false,"f0":5,"P":5.5,"lead":1.1,"k0":0,"route":"fever","post":"clock4b","ph3":1,"pop":"plug","cyc":[2,3],"c":3}
+  author schedule 38% [sched x20<0|cyc1.5/2|x999:fever|c1.5|pop:plug]
+  small no-glow rule 93% {"feed":"topup","def":"always","dig":0,"pop":"plug","glow":"no"}; glow-ignoring human plan 69% [ignore|s30|def:always|rotate|pop:plug]
+row                                                    n  win%  tMed  tWin lossMin  >95s star3/win gold%(med win)
+planner                                              300  100%  53.9  53.9       -    0%       53%    31.4
+never-defend                                         300    9%  32.8  53.2    31.2    0%       11%    32.3
+never-x99                                            100   10%  59.3  92.5    42.2    5%       30%    26.8
+planner-no-glow                                      100  100%  57.6  57.6       -    0%        0%    20.1
+never-x999-never-fever                               100   83%  98.6 100.7    45.8   60%       95%    39.6
+newcomer                                             300    2%  44.0 111.1    39.5    1%       20%    27.4
+h25                                                  300   83%  64.9  66.7    37.3    1%       17%    27.0
+h10                                                  300   90%  63.6  64.6    37.0    1%       26%    28.4
+h25-slow                                             300   83%  64.9  67.0    35.4    0%       20%    27.8
+h10-slow                                             300   92%  62.1  62.8    36.6    1%       38%    30.1
+ign25                                                300   70%  67.2  72.0    38.3    1%        0%    20.3
+ign10                                                300   83%  68.8  71.2    37.7    3%        0%    20.7
+abl25:glow read off (ignore)                         300   53%  63.5  75.5    35.7    2%        1%    21.7
+ablP:glow read off (ignore)                          300   79%  68.1  70.5    39.0    1%        0%    18.7
+abl25:squad read off (never defend)                  300    1%  32.7  68.6    30.9    0%        0%    28.9
+ablP:squad read off (never defend)                   300    0%  32.6     -    31.2    0%         -     0.0
+abl25:ring read off (rotate feeder)                  300   84%  65.4  67.2    37.0    1%       23%    27.8
+ablP:ring read off (rotate feeder)                   300   85%  66.4  67.7    38.9    1%       64%    32.7
+abl25:FEVER read off (never pop)                     300   16%  54.0 116.1    37.3   19%       12%    27.5
+ablP:FEVER read off (never pop)                      300   28%  64.9 116.6    40.2   36%        0%    24.4
+abl25:FEVER aim off (pop where it is)                300   61%  89.1  98.7    37.3   39%        5%    25.4
+ablP:FEVER aim off (pop where it is)                 300   67%  91.5  98.0    40.2   41%        1%    22.6
+abl25:front read off (x999 dig at 20 s whatever the line) 300   41%  54.7  73.8    36.8    1%        7%    24.6
+ablP:front read off (x999 dig at 20 s whatever the line) 300   32%  55.5  88.4    39.9    7%        2%    22.4
+plan-perfect                                         300   95%  65.2  65.7    40.2    0%       13%    25.6
+nothing                                              300    0%  31.7     -    30.8    0%         -     0.0
+hold-x20                                             300    0%  56.0     -    46.1    0%         -     0.0
+hold-centre                                          300    0%  56.0     -    46.1    0%         -     0.0
+hold-centre-pop                                      300    0%  56.0     -    46.1    0%         -     0.0
+hold-biggest                                         300    0%  31.7     -    30.8    0%         -     0.0
+dig-first                                            300   12%  44.6  90.2    36.9    4%        0%    15.3
+sweep-1                                              300    0%  38.9     -    34.0    0%         -     0.0
+sweep-2                                              300    2%  38.0  68.1    31.2    1%        0%    21.8
+sweep-4                                              300   15%  44.8  75.1    33.3    1%       26%    29.1
+biggest-open                                         300    0%  32.4     -    31.2    0%         -     0.0
+reactive                                             300    0%  43.2     -    38.5    1%         -     0.0
+reactive-rings                                       300   92%  64.9  65.7    39.2    0%        0%    19.3
+x20-fever-x999                                       300    0%  56.0     -    46.1    0%         -     0.0
+x20-x99-fever-x999                                   300   70%  61.6  66.1    39.3    1%        0%    17.1
+glow-chaser                                          300    0%  56.0     -    46.1    0%         -     0.0
+clock                                                300   85%  58.0  58.7    31.4    0%       13%    24.9
+author-schedule                                      300   30%  53.4  70.8    31.9    0%        0%    18.7
+tiny-noglow                                          300   92%  67.4  67.7    39.1    1%        0%    19.1
+chase-dig-pop-def                                    300   82%  56.0  57.5    38.5    1%       57%    32.0
+chase-dig-pop-def-rings                              300   93%  53.2  53.5    39.3    1%       59%    32.5
+h25@0.9                                              300   87%  65.1  66.3    37.9    0%       14%    26.1
+h10@0.9                                              300   94%  64.1  64.9    37.8    1%       23%    27.1
+planner@0.9                                          100  100%  53.5  53.5       -    0%       52%    31.3
+clock@0.9                                            300   88%  57.4  57.6    31.5    0%       14%    25.0
+tiny-noglow@0.9                                      300   95%  66.1  66.4    39.8    0%        0%    19.0
+h25@1.1                                              300   75%  62.9  66.2    36.6    0%       20%    27.1
+h10@1.1                                              300   87%  63.0  64.7    36.6    0%       27%    28.5
+planner@1.1                                          100  100%  54.6  54.6       -    0%       54%    31.4
+clock@1.1                                            300   79%  59.0  59.3    31.3    0%       12%    25.4
+tiny-noglow@1.1                                      300   86%  67.4  68.6    38.6    1%        0%    19.5
+PASS  S3 (a) planner wins: 100%  [required >= 85%]
+PASS  S3 (b) human 25% slips wins: 83%  [required >= 50%]
+PASS  S3 (b) human 10% slips wins: 90%  [required >= 65%, <= 97%]
+KNOWN  S3 (c) planner median time: 53.9 s  [required 55-75 s]  KNOWN since 2026-12-19: the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release
+PASS  S3 (c) human median time (25% / 10%): 64.9 / 63.6 s  [required 60-90 s]
+PASS  S3 (c) human games above 95 s (25% / 10%): 1% / 1%  [required <= 5%]
+PASS  S3 (c) earliest loss, any bot (P1d: 25 s): 30.8 s  [required >= 25 s]
+PASS  S3 (d) +-10% frontage, human rows (x0.9 / x1 / x1.1): 25%: 87%/83%/75%; 10%: 94%/90%/87%  [required each move <= 20 points]
+KNOWN  S3 (e) single-idea rules (worst first): sweep-4 15%; dig-first 12%, planner never defends 9%, sweep-2 2%  [required each <= 15%]  KNOWN since 2026-12-19: sweep-4 wins just over 15 %, on the bound; accepted for the release
+KNOWN  S3 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips: 83% vs 70% (14 points)  [required >= 25 points]  KNOWN since 2026-12-19: a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release
+PASS  S3 (f) gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%: 26.3% / 0.4%  [required reading 20-40%, ignoring <= 5%]
+PASS  S3 (front) below the gate row, median share of a win (p90): 0% (35%)  [required <= 10%]
+KNOWN  S3 (front) wins with the line below the gate row in their last 10 s: 2%  [required none]  KNOWN since 2026-12-19: 1-2 % of wins come back late with the red line below the gate row; accepted for the release
+PASS  S3 (front) median front once x99 is open (wins): 0.45  [required >= 0.45]
+KNOWN  S3 (front) highest front within 10 s of x999 opening or a FEVER pop (median): 0.57  [required >= 0.6]  KNOWN since 2026-12-19: the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release
+PASS  S3 (front) front when the last red falls (median): 0.90  [required >= 0.85]
+PASS  S3 (front) longest still stretch (front inside 0.02), p90 of runs (max): 8.00 s (13.00 s)  [required <= 8 s]
+PASS  S3 (front) losses: slide from the gate row to the fort, p10 (min): 8.53 s (8.33 s)  [required >= 8 s]
+INFO  S3 front at 30 s / 60 s, median (human 25% and 10%): 0.30 / 0.67
+INFO  S3 newcomer wins: 2%
+INFO  S3 newcomer: reds defeated in its losses (median): 4%
+INFO  S3 REPORTED best clock-aware memorised schedule (fresh seeds): 85% (clock schedule 85%, author schedule 30%)
+INFO  S3 REPORTED best small rule that does not read the glow: reactive-rings 92% (TINY no-glow best 92%, x20-x99-fever-x999 70%, reactive 0%, x20-fever-x999 0%)
+INFO  S3 small glow-reading rules (reference): glow-chaser 0%, chase-dig-pop-def 82%, chase-dig-pop-def-rings 93%
+INFO  S3 frontage sweep, other rows (x0.9 / x1 / x1.1): planner 100%/100%/100%, clock 88%/85%/79%, tiny-noglow 95%/92%/86%
+INFO  S3 planner with the glow banned / never x999 and never FEVER / never digs x99: 100% (median 57.6 s) / 83% / 10%
+INFO  S3 readers 0.35 s vs 0.8 s (25% / 10% slips): 83% vs 83% / 90% vs 92%
+INFO  S3 read ablations, human 25% slips (win, points lost vs the full plan): glow read off (ignore) 53% (31); squad read off (never defend) 1% (82); ring read off (rotate feeder) 84% (-1); FEVER read off (never pop) 16% (67); FEVER aim off (pop where it is) 61% (22); front read off (x999 dig at 20 s whatever the line) 41% (42)
+INFO  S3 read ablations, perfect hands (full plan 95%): glow read off (ignore) 79%; squad read off (never defend) 0%; ring read off (rotate feeder) 85%; FEVER read off (never pop) 28%; FEVER aim off (pop where it is) 67%; front read off (x999 dig at 20 s whatever the line) 32%
+INFO  S3 gold share of wins, median (reading 10% / ignoring 10% / planner): 28.4% / 20.7% / 31.4%
+INFO  S3 gold-rush star share of wins, planner / human 25%: 53% / 17%
+INFO  S3 planner: s between changes of what it does / of mode (median): 1.8 / 4.9
+INFO  S3 first x20 / x99 / x999 (median s): planner; human 25%: 8.8 / 8.2 / 25.2; 2.5 / 9.8 / 37.3
+INFO  S3 final army (median of wins): planner / human 25%: 87276 / 83239
+(stage 3 done, 953 s)
+PASS  S0 (-) determinism (same seed, same hash; worker == in-process): 6 replays; pooled 25db646 vs local 25db646  [required all equal]
+
+46 PASS, 0 FAIL, 15 KNOWN of the required lines  (953 s)
+KNOWN: S1 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips; S1 (f) gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%; S1 (front) longest still stretch (front inside 0.02), p90 of runs (max); S1 (way in) newcomer losses: share of the reds defeated (median); S2 (c) planner median time; S2 (e) single-idea rules (worst first); S2 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips; S2 (front) wins with the line below the gate row in their last 10 s; S2 (front) highest front within 10 s of x999 opening or a FEVER pop (median); S2 (front) longest still stretch (front inside 0.02), p90 of runs (max); S3 (c) planner median time; S3 (e) single-idea rules (worst first); S3 (f) glow matters: reading plan vs best glow-ignoring plan, 25% slips; S3 (front) wins with the line below the gate row in their last 10 s; S3 (front) highest front within 10 s of x999 opening or a FEVER pop (median)

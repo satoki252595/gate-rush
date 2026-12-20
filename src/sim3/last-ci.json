@@ -1,0 +1,2050 @@
+{
+ "rows": [
+  {
+   "stage": 1,
+   "id": "a",
+   "name": "planner wins",
+   "value": "100%",
+   "ok": true,
+   "target": ">= 90%"
+  },
+  {
+   "stage": 1,
+   "id": "b",
+   "name": "human 25% slips wins",
+   "value": "99%",
+   "ok": true,
+   "target": ">= 60%"
+  },
+  {
+   "stage": 1,
+   "id": "b",
+   "name": "human 10% slips wins",
+   "value": "99%",
+   "ok": true,
+   "target": ">= 85%"
+  },
+  {
+   "stage": 1,
+   "id": "c",
+   "name": "planner median time",
+   "value": "54.9 s",
+   "ok": true,
+   "target": "45-60 s"
+  },
+  {
+   "stage": 1,
+   "id": "c",
+   "name": "human median time (25% / 10%)",
+   "value": "71.3 / 73.4 s",
+   "ok": true,
+   "target": "60-90 s"
+  },
+  {
+   "stage": 1,
+   "id": "c",
+   "name": "human games above 95 s (25% / 10%)",
+   "value": "0% / 1%",
+   "ok": true,
+   "target": "<= 5%"
+  },
+  {
+   "stage": 1,
+   "id": "c",
+   "name": "earliest loss, any bot (P1d: 25 s)",
+   "value": "31.4 s",
+   "ok": true,
+   "target": ">= 25 s"
+  },
+  {
+   "stage": 1,
+   "id": "d",
+   "name": "+-10% frontage, human rows (x0.9 / x1 / x1.1)",
+   "value": "25%: 100%/99%/100%; 10%: 100%/99%/99%",
+   "ok": true,
+   "target": "each move <= 20 points"
+  },
+  {
+   "stage": 1,
+   "name": "single-idea rules (worst first)",
+   "value": "planner never defends 89%; planner never digs x99 83%, sweep-4 54%, dig-first 52%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "id": "e",
+   "name": "centre-only (hold-centre) wins",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 5%"
+  },
+  {
+   "stage": 1,
+   "id": "e",
+   "name": "single-idea mean stars (worst first; runs with 0/1/2/3 stars)",
+   "value": "planner never digs x99 1.82 [50/7/191/52]; planner never defends 1.78 [33/57/154/56]; sweep-4 1.10 [137/46/68/49]; dig-first 1.04 [144/0/156/0]",
+   "ok": true,
+   "target": "each < 2.0"
+  },
+  {
+   "stage": 1,
+   "id": "e",
+   "name": "players who never clear a squad by any means: runs with three stars (biggest-open / planner that never fires into a squad nor pops near one)",
+   "value": "0 of 300 / 0 of 300",
+   "ok": true,
+   "target": "none"
+  },
+  {
+   "stage": 1,
+   "name": "planner never defends (but pops): runs with three stars",
+   "value": "56 of 300",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "id": "f",
+   "name": "glow matters: reading plan vs best glow-ignoring plan, 25% slips",
+   "value": "99% vs 100% (-1 points)",
+   "ok": false,
+   "target": ">= 25 points",
+   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)"
+  },
+  {
+   "stage": 1,
+   "id": "f",
+   "name": "gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%",
+   "value": "24.2% / 5.3%",
+   "ok": false,
+   "target": "reading 20-40%, ignoring <= 5%",
+   "known": "follows from goldStar 0.27 on stage 1 (the on-ramp): the glow-ignoring plan earns the gold star in just over 5 % of its wins, on the bound - to be looked at again with \"glow matters\" after the release (2026-12-19)"
+  },
+  {
+   "stage": 1,
+   "id": "front",
+   "name": "below the gate row, median share of a win (p90)",
+   "value": "0% (17%)",
+   "ok": true,
+   "target": "<= 10%"
+  },
+  {
+   "stage": 1,
+   "id": "front",
+   "name": "wins with the line below the gate row in their last 10 s",
+   "value": "0%",
+   "ok": true,
+   "target": "none"
+  },
+  {
+   "stage": 1,
+   "id": "front",
+   "name": "median front once x99 is open (wins)",
+   "value": "0.52",
+   "ok": true,
+   "target": ">= 0.45"
+  },
+  {
+   "stage": 1,
+   "id": "front",
+   "name": "highest front within 10 s of x999 opening or a FEVER pop (median)",
+   "value": "0.74",
+   "ok": true,
+   "target": ">= 0.6"
+  },
+  {
+   "stage": 1,
+   "id": "front",
+   "name": "front when the last red falls (median)",
+   "value": "0.97",
+   "ok": true,
+   "target": ">= 0.85"
+  },
+  {
+   "stage": 1,
+   "id": "front",
+   "name": "longest still stretch (front inside 0.02), p90 of runs (max)",
+   "value": "15.00 s (20.50 s)",
+   "ok": false,
+   "target": "<= 8 s",
+   "known": "in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 1,
+   "id": "front",
+   "name": "losses: slide from the gate row to the fort, p10 (min)",
+   "value": "8.50 s (8.33 s)",
+   "ok": true,
+   "target": ">= 8 s"
+  },
+  {
+   "stage": 1,
+   "name": "front at 30 s / 60 s, median (human 25% and 10%)",
+   "value": "0.44 / 0.67",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "id": "way in",
+   "name": "newcomer wins",
+   "value": "60%",
+   "ok": true,
+   "target": "60%-80%"
+  },
+  {
+   "stage": 1,
+   "id": "way in",
+   "name": "newcomer losses: share of the reds defeated (median)",
+   "value": "16%",
+   "ok": false,
+   "target": ">= 35%",
+   "known": "a newcomer who loses stage 1 has defeated few reds; the practice, the line pill and the loss tip carry the way in; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 1,
+   "name": "REPORTED best clock-aware memorised schedule (fresh seeds)",
+   "value": "100% (author schedule 100%, clock schedule 99%)",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "REPORTED best small rule that does not read the glow",
+   "value": "TINY no-glow best 100% (reactive-rings 100%, x20-x99-fever-x999 100%, reactive 0%, x20-fever-x999 0%)",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "small glow-reading rules (reference)",
+   "value": "glow-chaser 0%, chase-dig-pop-def 100%, chase-dig-pop-def-rings 100%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "frontage sweep, other rows (x0.9 / x1 / x1.1)",
+   "value": "planner 100%/100%/100%, clock 99%/99%/98%, tiny-noglow 100%/100%/100%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "planner with the glow banned / never x999 and never FEVER / never digs x99",
+   "value": "100% (median 58.6 s) / 100% / 83%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "readers 0.35 s vs 0.8 s (25% / 10% slips)",
+   "value": "99% vs 100% / 99% vs 100%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "read ablations, human 25% slips (win, points lost vs the full plan)",
+   "value": "glow read off (ignore) 93% (6); squad read off (never defend) 36% (63); ring read off (rotate feeder) 100% (-1); FEVER read off (never pop) 77% (22); FEVER aim off (pop where it is) 97% (2); front read off (x999 dig at 20 s whatever the line) 88% (11)",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "read ablations, perfect hands (full plan 100%)",
+   "value": "glow read off (ignore) 100%; squad read off (never defend) 9%; ring read off (rotate feeder) 100%; FEVER read off (never pop) 89%; FEVER aim off (pop where it is) 99%; front read off (x999 dig at 20 s whatever the line) 92%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "gold share of wins, median (reading 10% / ignoring 10% / planner)",
+   "value": "24.3% / 18.7% / 33.5%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "gold-rush star share of wins, planner / human 25%",
+   "value": "85% / 18%",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "planner: s between changes of what it does / of mode (median)",
+   "value": "1.8 / 3.5",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "first x20 / x99 / x999 (median s): planner; human 25%",
+   "value": "5.9 / 10.1 / 24.7; 2.6 / 8.1 / 43.6",
+   "ok": null
+  },
+  {
+   "stage": 1,
+   "name": "final army (median of wins): planner / human 25%",
+   "value": "100092 / 96150",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "id": "a",
+   "name": "planner wins",
+   "value": "100%",
+   "ok": true,
+   "target": ">= 90%"
+  },
+  {
+   "stage": 2,
+   "id": "b",
+   "name": "human 25% slips wins",
+   "value": "86%",
+   "ok": true,
+   "target": ">= 55%"
+  },
+  {
+   "stage": 2,
+   "id": "b",
+   "name": "human 10% slips wins",
+   "value": "96%",
+   "ok": true,
+   "target": ">= 75%"
+  },
+  {
+   "stage": 2,
+   "id": "c",
+   "name": "planner median time",
+   "value": "54.2 s",
+   "ok": false,
+   "target": "55-75 s",
+   "known": "the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 2,
+   "id": "c",
+   "name": "human median time (25% / 10%)",
+   "value": "67.2 / 61.6 s",
+   "ok": true,
+   "target": "60-90 s"
+  },
+  {
+   "stage": 2,
+   "id": "c",
+   "name": "human games above 95 s (25% / 10%)",
+   "value": "3% / 1%",
+   "ok": true,
+   "target": "<= 5%"
+  },
+  {
+   "stage": 2,
+   "id": "c",
+   "name": "earliest loss, any bot (P1d: 25 s)",
+   "value": "30.2 s",
+   "ok": true,
+   "target": ">= 25 s"
+  },
+  {
+   "stage": 2,
+   "id": "d",
+   "name": "+-10% frontage, human rows (x0.9 / x1 / x1.1)",
+   "value": "25%: 92%/86%/76%; 10%: 98%/96%/93%",
+   "ok": true,
+   "target": "each move <= 20 points"
+  },
+  {
+   "stage": 2,
+   "id": "e",
+   "name": "single-idea rules (worst first)",
+   "value": "hold-centre-pop 51%; biggest-open 43%, sweep-4 31%, planner never defends 20%",
+   "ok": false,
+   "target": "each <= 50%",
+   "known": "hold-centre-pop wins about 51 %, a point over 50 %, on the stage that is the step; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 2,
+   "id": "e",
+   "name": "centre-only (hold-centre) wins",
+   "value": "0%",
+   "ok": true,
+   "target": "<= 5%"
+  },
+  {
+   "stage": 2,
+   "id": "f",
+   "name": "glow matters: reading plan vs best glow-ignoring plan, 25% slips",
+   "value": "86% vs 79% (7 points)",
+   "ok": false,
+   "target": ">= 25 points",
+   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)"
+  },
+  {
+   "stage": 2,
+   "id": "f",
+   "name": "gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%",
+   "value": "27.7% / 0.0%",
+   "ok": true,
+   "target": "reading 20-40%, ignoring <= 5%"
+  },
+  {
+   "stage": 2,
+   "id": "front",
+   "name": "below the gate row, median share of a win (p90)",
+   "value": "0% (28%)",
+   "ok": true,
+   "target": "<= 10%"
+  },
+  {
+   "stage": 2,
+   "id": "front",
+   "name": "wins with the line below the gate row in their last 10 s",
+   "value": "1%",
+   "ok": false,
+   "target": "none",
+   "known": "1-2 % of wins come back late with the red line below the gate row; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 2,
+   "id": "front",
+   "name": "median front once x99 is open (wins)",
+   "value": "0.50",
+   "ok": true,
+   "target": ">= 0.45"
+  },
+  {
+   "stage": 2,
+   "id": "front",
+   "name": "highest front within 10 s of x999 opening or a FEVER pop (median)",
+   "value": "0.60",
+   "ok": false,
+   "target": ">= 0.6",
+   "known": "the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 2,
+   "id": "front",
+   "name": "front when the last red falls (median)",
+   "value": "0.95",
+   "ok": true,
+   "target": ">= 0.85"
+  },
+  {
+   "stage": 2,
+   "id": "front",
+   "name": "longest still stretch (front inside 0.02), p90 of runs (max)",
+   "value": "9.50 s (16.00 s)",
+   "ok": false,
+   "target": "<= 8 s",
+   "known": "in the slowest tenth of runs the front holds still longer than 8 s (a stand-off while a squad stands or a gate is capped); accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 2,
+   "id": "front",
+   "name": "losses: slide from the gate row to the fort, p10 (min)",
+   "value": "8.53 s (8.33 s)",
+   "ok": true,
+   "target": ">= 8 s"
+  },
+  {
+   "stage": 2,
+   "name": "front at 30 s / 60 s, median (human 25% and 10%)",
+   "value": "0.37 / 0.71",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "id": "way in",
+   "name": "newcomer wins",
+   "value": "55%",
+   "ok": true,
+   "target": "45%-65%"
+  },
+  {
+   "stage": 2,
+   "name": "newcomer: reds defeated in its losses (median)",
+   "value": "19%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "REPORTED best clock-aware memorised schedule (fresh seeds)",
+   "value": "92% (type-aware schedule 92%, author schedule 91%, clock schedule 79%)",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "REPORTED best small rule that does not read the glow",
+   "value": "x20-x99-fever-x999 100% (TINY no-glow best 100%, reactive-rings 98%, reactive 10%, x20-fever-x999 1%)",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "small glow-reading rules (reference)",
+   "value": "glow-chaser 80%, chase-dig-pop-def 100%, chase-dig-pop-def-rings 100%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "frontage sweep, other rows (x0.9 / x1 / x1.1)",
+   "value": "planner 100%/100%/100%, clock 80%/79%/73%, tiny-noglow 100%/100%/97%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner with the glow banned / never x999 and never FEVER / never digs x99",
+   "value": "100% (median 60.4 s) / 92% / 100%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "readers 0.35 s vs 0.8 s (25% / 10% slips)",
+   "value": "86% vs 84% / 96% vs 95%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "read ablations, human 25% slips (win, points lost vs the full plan)",
+   "value": "glow read off (ignore) 59% (27); squad read off (never defend) 16% (70); ring read off (rotate feeder) 88% (-2); FEVER read off (never pop) 9% (77); FEVER aim off (pop where it is) 58% (28); front read off (x999 dig at 20 s whatever the line) 70% (16)",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "read ablations, perfect hands (full plan 99%)",
+   "value": "glow read off (ignore) 88%; squad read off (never defend) 5%; ring read off (rotate feeder) 97%; FEVER read off (never pop) 28%; FEVER aim off (pop where it is) 74%; front read off (x999 dig at 20 s whatever the line) 91%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "gold share of wins, median (reading 10% / ignoring 10% / planner)",
+   "value": "28.1% / 18.9% / 33.9%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "gold-rush star share of wins, planner / human 25%",
+   "value": "67% / 16%",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "planner: s between changes of what it does / of mode (median)",
+   "value": "1.8 / 3.4",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "first x20 / x99 / x999 (median s): planner; human 25%",
+   "value": "5.2 / 11.8 / 21.2; 2.4 / 9.0 / 36.6",
+   "ok": null
+  },
+  {
+   "stage": 2,
+   "name": "final army (median of wins): planner / human 25%",
+   "value": "90366 / 87089",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "id": "a",
+   "name": "planner wins",
+   "value": "100%",
+   "ok": true,
+   "target": ">= 85%"
+  },
+  {
+   "stage": 3,
+   "id": "b",
+   "name": "human 25% slips wins",
+   "value": "83%",
+   "ok": true,
+   "target": ">= 50%"
+  },
+  {
+   "stage": 3,
+   "id": "b",
+   "name": "human 10% slips wins",
+   "value": "90%",
+   "ok": true,
+   "target": ">= 65%, <= 97%"
+  },
+  {
+   "stage": 3,
+   "id": "c",
+   "name": "planner median time",
+   "value": "53.9 s",
+   "ok": false,
+   "target": "55-75 s",
+   "known": "the perfect planner is about a second under the 55 s floor; human-model wins take longer; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 3,
+   "id": "c",
+   "name": "human median time (25% / 10%)",
+   "value": "64.9 / 63.6 s",
+   "ok": true,
+   "target": "60-90 s"
+  },
+  {
+   "stage": 3,
+   "id": "c",
+   "name": "human games above 95 s (25% / 10%)",
+   "value": "1% / 1%",
+   "ok": true,
+   "target": "<= 5%"
+  },
+  {
+   "stage": 3,
+   "id": "c",
+   "name": "earliest loss, any bot (P1d: 25 s)",
+   "value": "30.8 s",
+   "ok": true,
+   "target": ">= 25 s"
+  },
+  {
+   "stage": 3,
+   "id": "d",
+   "name": "+-10% frontage, human rows (x0.9 / x1 / x1.1)",
+   "value": "25%: 87%/83%/75%; 10%: 94%/90%/87%",
+   "ok": true,
+   "target": "each move <= 20 points"
+  },
+  {
+   "stage": 3,
+   "id": "e",
+   "name": "single-idea rules (worst first)",
+   "value": "sweep-4 15%; dig-first 12%, planner never defends 9%, sweep-2 2%",
+   "ok": false,
+   "target": "each <= 15%",
+   "known": "sweep-4 wins just over 15 %, on the bound; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 3,
+   "id": "f",
+   "name": "glow matters: reading plan vs best glow-ignoring plan, 25% slips",
+   "value": "83% vs 70% (14 points)",
+   "ok": false,
+   "target": ">= 25 points",
+   "known": "a plan that ignores the glow wins about as often; the glow pays the third star (gold rush), it is not needed to win - to be looked at again after the release (2026-12-19)"
+  },
+  {
+   "stage": 3,
+   "id": "f",
+   "name": "gold-rush star, share of wins: reading human 10% / glow-ignoring plan 10%",
+   "value": "26.3% / 0.4%",
+   "ok": true,
+   "target": "reading 20-40%, ignoring <= 5%"
+  },
+  {
+   "stage": 3,
+   "id": "front",
+   "name": "below the gate row, median share of a win (p90)",
+   "value": "0% (35%)",
+   "ok": true,
+   "target": "<= 10%"
+  },
+  {
+   "stage": 3,
+   "id": "front",
+   "name": "wins with the line below the gate row in their last 10 s",
+   "value": "2%",
+   "ok": false,
+   "target": "none",
+   "known": "1-2 % of wins come back late with the red line below the gate row; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 3,
+   "id": "front",
+   "name": "median front once x99 is open (wins)",
+   "value": "0.45",
+   "ok": true,
+   "target": ">= 0.45"
+  },
+  {
+   "stage": 3,
+   "id": "front",
+   "name": "highest front within 10 s of x999 opening or a FEVER pop (median)",
+   "value": "0.57",
+   "ok": false,
+   "target": ">= 0.6",
+   "known": "the push after x999 or a pop peaks at about the 0.6 line (S2 0.60, S3 0.57), on the bound; accepted for the release (2026-12-19)"
+  },
+  {
+   "stage": 3,
+   "id": "front",
+   "name": "front when the last red falls (median)",
+   "value": "0.90",
+   "ok": true,
+   "target": ">= 0.85"
+  },
+  {
+   "stage": 3,
+   "id": "front",
+   "name": "longest still stretch (front inside 0.02), p90 of runs (max)",
+   "value": "8.00 s (13.00 s)",
+   "ok": true,
+   "target": "<= 8 s"
+  },
+  {
+   "stage": 3,
+   "id": "front",
+   "name": "losses: slide from the gate row to the fort, p10 (min)",
+   "value": "8.53 s (8.33 s)",
+   "ok": true,
+   "target": ">= 8 s"
+  },
+  {
+   "stage": 3,
+   "name": "front at 30 s / 60 s, median (human 25% and 10%)",
+   "value": "0.30 / 0.67",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "newcomer wins",
+   "value": "2%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "newcomer: reds defeated in its losses (median)",
+   "value": "4%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "REPORTED best clock-aware memorised schedule (fresh seeds)",
+   "value": "85% (clock schedule 85%, author schedule 30%)",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "REPORTED best small rule that does not read the glow",
+   "value": "reactive-rings 92% (TINY no-glow best 92%, x20-x99-fever-x999 70%, reactive 0%, x20-fever-x999 0%)",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "small glow-reading rules (reference)",
+   "value": "glow-chaser 0%, chase-dig-pop-def 82%, chase-dig-pop-def-rings 93%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "frontage sweep, other rows (x0.9 / x1 / x1.1)",
+   "value": "planner 100%/100%/100%, clock 88%/85%/79%, tiny-noglow 95%/92%/86%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "planner with the glow banned / never x999 and never FEVER / never digs x99",
+   "value": "100% (median 57.6 s) / 83% / 10%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "readers 0.35 s vs 0.8 s (25% / 10% slips)",
+   "value": "83% vs 83% / 90% vs 92%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "read ablations, human 25% slips (win, points lost vs the full plan)",
+   "value": "glow read off (ignore) 53% (31); squad read off (never defend) 1% (82); ring read off (rotate feeder) 84% (-1); FEVER read off (never pop) 16% (67); FEVER aim off (pop where it is) 61% (22); front read off (x999 dig at 20 s whatever the line) 41% (42)",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "read ablations, perfect hands (full plan 95%)",
+   "value": "glow read off (ignore) 79%; squad read off (never defend) 0%; ring read off (rotate feeder) 85%; FEVER read off (never pop) 28%; FEVER aim off (pop where it is) 67%; front read off (x999 dig at 20 s whatever the line) 32%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "gold share of wins, median (reading 10% / ignoring 10% / planner)",
+   "value": "28.4% / 20.7% / 31.4%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "gold-rush star share of wins, planner / human 25%",
+   "value": "53% / 17%",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "planner: s between changes of what it does / of mode (median)",
+   "value": "1.8 / 4.9",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "first x20 / x99 / x999 (median s): planner; human 25%",
+   "value": "8.8 / 8.2 / 25.2; 2.5 / 9.8 / 37.3",
+   "ok": null
+  },
+  {
+   "stage": 3,
+   "name": "final army (median of wins): planner / human 25%",
+   "value": "87276 / 83239",
+   "ok": null
+  },
+  {
+   "stage": 0,
+   "id": "-",
+   "name": "determinism (same seed, same hash; worker == in-process)",
+   "value": "6 replays; pooled 25db646 vs local 25db646",
+   "ok": true,
+   "target": "all equal"
+  }
+ ],
+ "out": {
+  "1": {
+   "X": {
+    "planner": {
+     "n": 300,
+     "win": 1,
+     "tMed": 54.93333333333333,
+     "star3": 0.8533333333333334,
+     "over95": 0
+    },
+    "never-defend": {
+     "n": 300,
+     "win": 0.89,
+     "tMed": 58.233333333333334,
+     "star3": 0.20973782771535582,
+     "over95": 0
+    },
+    "never-clears": {
+     "n": 300,
+     "win": 0.2633333333333333,
+     "tMed": 62.6,
+     "star3": 0,
+     "over95": 0
+    },
+    "never-x99": {
+     "n": 300,
+     "win": 0.8333333333333334,
+     "tMed": 93.06666666666666,
+     "star3": 0.208,
+     "over95": 0.45666666666666667
+    },
+    "planner-no-glow": {
+     "n": 100,
+     "win": 1,
+     "tMed": 58.56666666666667,
+     "star3": 0,
+     "over95": 0
+    },
+    "never-x999-never-fever": {
+     "n": 100,
+     "win": 1,
+     "tMed": 95.93333333333334,
+     "star3": 1,
+     "over95": 0.55
+    },
+    "newcomer": {
+     "n": 300,
+     "win": 0.6,
+     "tMed": 92.26666666666667,
+     "star3": 0.45,
+     "over95": 0.44
+    },
+    "h25": {
+     "n": 300,
+     "win": 0.9933333333333333,
+     "tMed": 71.26666666666667,
+     "star3": 0.18456375838926176,
+     "over95": 0
+    },
+    "h10": {
+     "n": 300,
+     "win": 0.9933333333333333,
+     "tMed": 73.43333333333334,
+     "star3": 0.24161073825503357,
+     "over95": 0.013333333333333334
+    },
+    "h25-slow": {
+     "n": 300,
+     "win": 0.9966666666666667,
+     "tMed": 71.86666666666666,
+     "star3": 0.26755852842809363,
+     "over95": 0.006666666666666667
+    },
+    "h10-slow": {
+     "n": 300,
+     "win": 1,
+     "tMed": 73.63333333333334,
+     "star3": 0.36666666666666664,
+     "over95": 0.016666666666666666
+    },
+    "ign25": {
+     "n": 300,
+     "win": 1,
+     "tMed": 66.7,
+     "star3": 0.023333333333333334,
+     "over95": 0.01
+    },
+    "ign10": {
+     "n": 300,
+     "win": 1,
+     "tMed": 63.733333333333334,
+     "star3": 0.05333333333333334,
+     "over95": 0
+    },
+    "abl25:glow read off (ignore)": {
+     "n": 300,
+     "win": 0.93,
+     "tMed": 78.03333333333333,
+     "star3": 0.007168458781362007,
+     "over95": 0.06
+    },
+    "ablP:glow read off (ignore)": {
+     "n": 300,
+     "win": 0.9966666666666667,
+     "tMed": 82.4,
+     "star3": 0,
+     "over95": 0.03666666666666667
+    },
+    "abl25:squad read off (never defend)": {
+     "n": 300,
+     "win": 0.36333333333333334,
+     "tMed": 47.6,
+     "star3": 0.03669724770642202,
+     "over95": 0
+    },
+    "ablP:squad read off (never defend)": {
+     "n": 300,
+     "win": 0.09333333333333334,
+     "tMed": 35.63333333333333,
+     "star3": 0.03571428571428571,
+     "over95": 0
+    },
+    "abl25:ring read off (rotate feeder)": {
+     "n": 300,
+     "win": 1,
+     "tMed": 70.6,
+     "star3": 0.3,
+     "over95": 0.006666666666666667
+    },
+    "ablP:ring read off (rotate feeder)": {
+     "n": 300,
+     "win": 1,
+     "tMed": 71.53333333333333,
+     "star3": 0.77,
+     "over95": 0.01
+    },
+    "abl25:FEVER read off (never pop)": {
+     "n": 300,
+     "win": 0.77,
+     "tMed": 109.36666666666666,
+     "star3": 0.06493506493506493,
+     "over95": 0.7766666666666666
+    },
+    "ablP:FEVER read off (never pop)": {
+     "n": 300,
+     "win": 0.8866666666666667,
+     "tMed": 109.96666666666667,
+     "star3": 0,
+     "over95": 0.9166666666666666
+    },
+    "abl25:FEVER aim off (pop where it is)": {
+     "n": 300,
+     "win": 0.97,
+     "tMed": 91.8,
+     "star3": 0.09278350515463918,
+     "over95": 0.3933333333333333
+    },
+    "ablP:FEVER aim off (pop where it is)": {
+     "n": 300,
+     "win": 0.99,
+     "tMed": 88.8,
+     "star3": 0.07744107744107744,
+     "over95": 0.24666666666666667
+    },
+    "abl25:front read off (x999 dig at 20 s whatever the line)": {
+     "n": 300,
+     "win": 0.8833333333333333,
+     "tMed": 71,
+     "star3": 0.15849056603773584,
+     "over95": 0.03666666666666667
+    },
+    "ablP:front read off (x999 dig at 20 s whatever the line)": {
+     "n": 300,
+     "win": 0.9233333333333333,
+     "tMed": 71.26666666666667,
+     "star3": 0.22743682310469315,
+     "over95": 0.15
+    },
+    "plan-perfect": {
+     "n": 300,
+     "win": 1,
+     "tMed": 72.33333333333333,
+     "star3": 0.22,
+     "over95": 0.01
+    },
+    "nothing": {
+     "n": 300,
+     "win": 0,
+     "tMed": 32.1,
+     "star3": null,
+     "over95": 0
+    },
+    "hold-x20": {
+     "n": 300,
+     "win": 0,
+     "tMed": 87.2,
+     "star3": null,
+     "over95": 0.33
+    },
+    "hold-centre": {
+     "n": 300,
+     "win": 0,
+     "tMed": 87.2,
+     "star3": null,
+     "over95": 0.33
+    },
+    "hold-centre-pop": {
+     "n": 300,
+     "win": 0,
+     "tMed": 87.2,
+     "star3": null,
+     "over95": 0.33
+    },
+    "hold-biggest": {
+     "n": 300,
+     "win": 0,
+     "tMed": 32.1,
+     "star3": null,
+     "over95": 0
+    },
+    "dig-first": {
+     "n": 300,
+     "win": 0.52,
+     "tMed": 77.5,
+     "star3": 0,
+     "over95": 0.05333333333333334
+    },
+    "sweep-1": {
+     "n": 300,
+     "win": 0.35333333333333333,
+     "tMed": 60.733333333333334,
+     "star3": 0,
+     "over95": 0.07666666666666666
+    },
+    "sweep-2": {
+     "n": 300,
+     "win": 0.25666666666666665,
+     "tMed": 50.86666666666667,
+     "star3": 0,
+     "over95": 0.08
+    },
+    "sweep-4": {
+     "n": 300,
+     "win": 0.5433333333333333,
+     "tMed": 69.2,
+     "star3": 0.3006134969325153,
+     "over95": 0.11333333333333333
+    },
+    "biggest-open": {
+     "n": 300,
+     "win": 0,
+     "tMed": 33.4,
+     "star3": null,
+     "over95": 0
+    },
+    "reactive": {
+     "n": 300,
+     "win": 0,
+     "tMed": 53.833333333333336,
+     "star3": null,
+     "over95": 0
+    },
+    "reactive-rings": {
+     "n": 300,
+     "win": 1,
+     "tMed": 63.333333333333336,
+     "star3": 0,
+     "over95": 0
+    },
+    "x20-fever-x999": {
+     "n": 300,
+     "win": 0,
+     "tMed": 87.2,
+     "star3": null,
+     "over95": 0.33
+    },
+    "x20-x99-fever-x999": {
+     "n": 300,
+     "win": 1,
+     "tMed": 62.233333333333334,
+     "star3": 0.0033333333333333335,
+     "over95": 0
+    },
+    "glow-chaser": {
+     "n": 300,
+     "win": 0,
+     "tMed": 87.2,
+     "star3": null,
+     "over95": 0.33
+    },
+    "clock": {
+     "n": 300,
+     "win": 0.9933333333333333,
+     "tMed": 66.36666666666666,
+     "star3": 0.06040268456375839,
+     "over95": 0
+    },
+    "author-schedule": {
+     "n": 300,
+     "win": 1,
+     "tMed": 84.86666666666666,
+     "star3": 0.0033333333333333335,
+     "over95": 0.02
+    },
+    "tiny-noglow": {
+     "n": 300,
+     "win": 1,
+     "tMed": 63.333333333333336,
+     "star3": 0,
+     "over95": 0
+    },
+    "chase-dig-pop-def": {
+     "n": 300,
+     "win": 1,
+     "tMed": 57.2,
+     "star3": 0.9366666666666666,
+     "over95": 0
+    },
+    "chase-dig-pop-def-rings": {
+     "n": 300,
+     "win": 1,
+     "tMed": 51.7,
+     "star3": 0.9433333333333334,
+     "over95": 0
+    },
+    "h25@0.9": {
+     "n": 300,
+     "win": 1,
+     "tMed": 72.3,
+     "star3": 0.16333333333333333,
+     "over95": 0.006666666666666667
+    },
+    "h10@0.9": {
+     "n": 300,
+     "win": 1,
+     "tMed": 74.06666666666666,
+     "star3": 0.21333333333333335,
+     "over95": 0.023333333333333334
+    },
+    "planner@0.9": {
+     "n": 100,
+     "win": 1,
+     "tMed": 53.96666666666667,
+     "star3": 0.86,
+     "over95": 0
+    },
+    "clock@0.9": {
+     "n": 300,
+     "win": 0.9933333333333333,
+     "tMed": 65,
+     "star3": 0.05704697986577181,
+     "over95": 0
+    },
+    "tiny-noglow@0.9": {
+     "n": 300,
+     "win": 1,
+     "tMed": 62.53333333333333,
+     "star3": 0,
+     "over95": 0
+    },
+    "h25@1.1": {
+     "n": 300,
+     "win": 1,
+     "tMed": 71.43333333333334,
+     "star3": 0.20333333333333334,
+     "over95": 0.0033333333333333335
+    },
+    "h10@1.1": {
+     "n": 300,
+     "win": 0.9866666666666667,
+     "tMed": 72.43333333333334,
+     "star3": 0.30405405405405406,
+     "over95": 0.013333333333333334
+    },
+    "planner@1.1": {
+     "n": 100,
+     "win": 1,
+     "tMed": 54.9,
+     "star3": 0.81,
+     "over95": 0
+    },
+    "clock@1.1": {
+     "n": 300,
+     "win": 0.98,
+     "tMed": 67.23333333333333,
+     "star3": 0.061224489795918366,
+     "over95": 0
+    },
+    "tiny-noglow@1.1": {
+     "n": 300,
+     "win": 1,
+     "tMed": 63.96666666666667,
+     "star3": 0,
+     "over95": 0
+    }
+   },
+   "front": {
+    "human": {
+     "wins": 596,
+     "n": 600,
+     "below": 0,
+     "belowP90": 0.17146331576813945,
+     "belowEnd": 0,
+     "afterX99": 0.519,
+     "after10": 0.743,
+     "atEnd": 0.9677437230265443,
+     "still": 9.5,
+     "stillP90": 15,
+     "stillMax": 20.5,
+     "slide": 18.06666666666667,
+     "slideP10": 16.96666666666667,
+     "slideMin": 16.96666666666667,
+     "lossMin": 52.96666666666667,
+     "at30": 0.43534334358466176,
+     "at60": 0.6674287114418043
+    },
+    "losses": {
+     "slideP10": 8.5,
+     "slideMin": 8.333333333333329,
+     "slide": 15.233333333333334
+    }
+   }
+  },
+  "2": {
+   "X": {
+    "planner": {
+     "n": 300,
+     "win": 1,
+     "tMed": 54.2,
+     "star3": 0.67,
+     "over95": 0
+    },
+    "never-defend": {
+     "n": 300,
+     "win": 0.2,
+     "tMed": 32.166666666666664,
+     "star3": 0.03333333333333333,
+     "over95": 0
+    },
+    "never-x99": {
+     "n": 100,
+     "win": 1,
+     "tMed": 64.56666666666666,
+     "star3": 0.92,
+     "over95": 0
+    },
+    "planner-no-glow": {
+     "n": 100,
+     "win": 1,
+     "tMed": 60.36666666666667,
+     "star3": 0,
+     "over95": 0
+    },
+    "never-x999-never-fever": {
+     "n": 100,
+     "win": 0.92,
+     "tMed": 100.2,
+     "star3": 0.9782608695652174,
+     "over95": 0.82
+    },
+    "newcomer": {
+     "n": 300,
+     "win": 0.5533333333333333,
+     "tMed": 90.4,
+     "star3": 0.10843373493975904,
+     "over95": 0.4066666666666667
+    },
+    "h25": {
+     "n": 300,
+     "win": 0.86,
+     "tMed": 67.23333333333333,
+     "star3": 0.15503875968992248,
+     "over95": 0.02666666666666667
+    },
+    "h10": {
+     "n": 300,
+     "win": 0.9633333333333334,
+     "tMed": 61.6,
+     "star3": 0.2768166089965398,
+     "over95": 0.01
+    },
+    "h25-slow": {
+     "n": 300,
+     "win": 0.8433333333333334,
+     "tMed": 67.5,
+     "star3": 0.16996047430830039,
+     "over95": 0.016666666666666666
+    },
+    "h10-slow": {
+     "n": 300,
+     "win": 0.9466666666666667,
+     "tMed": 61.9,
+     "star3": 0.3591549295774648,
+     "over95": 0.016666666666666666
+    },
+    "ign25": {
+     "n": 300,
+     "win": 0.7933333333333333,
+     "tMed": 68.3,
+     "star3": 0.004201680672268907,
+     "over95": 0.03
+    },
+    "ign10": {
+     "n": 300,
+     "win": 0.89,
+     "tMed": 68.8,
+     "star3": 0,
+     "over95": 0.023333333333333334
+    },
+    "abl25:glow read off (ignore)": {
+     "n": 300,
+     "win": 0.5933333333333334,
+     "tMed": 71.66666666666667,
+     "star3": 0,
+     "over95": 0.06
+    },
+    "ablP:glow read off (ignore)": {
+     "n": 300,
+     "win": 0.88,
+     "tMed": 72.53333333333333,
+     "star3": 0,
+     "over95": 0.05
+    },
+    "abl25:squad read off (never defend)": {
+     "n": 300,
+     "win": 0.15666666666666668,
+     "tMed": 39.56666666666667,
+     "star3": 0.1276595744680851,
+     "over95": 0
+    },
+    "ablP:squad read off (never defend)": {
+     "n": 300,
+     "win": 0.04666666666666667,
+     "tMed": 32,
+     "star3": 0,
+     "over95": 0
+    },
+    "abl25:ring read off (rotate feeder)": {
+     "n": 300,
+     "win": 0.8766666666666667,
+     "tMed": 68.2,
+     "star3": 0.20912547528517111,
+     "over95": 0.04666666666666667
+    },
+    "ablP:ring read off (rotate feeder)": {
+     "n": 300,
+     "win": 0.97,
+     "tMed": 63.333333333333336,
+     "star3": 0.7250859106529209,
+     "over95": 0.01
+    },
+    "abl25:FEVER read off (never pop)": {
+     "n": 300,
+     "win": 0.08666666666666667,
+     "tMed": 60.56666666666667,
+     "star3": 0.38461538461538464,
+     "over95": 0.11333333333333333
+    },
+    "ablP:FEVER read off (never pop)": {
+     "n": 300,
+     "win": 0.2833333333333333,
+     "tMed": 77.93333333333334,
+     "star3": 0.058823529411764705,
+     "over95": 0.38666666666666666
+    },
+    "abl25:FEVER aim off (pop where it is)": {
+     "n": 300,
+     "win": 0.58,
+     "tMed": 89.1,
+     "star3": 0.08620689655172414,
+     "over95": 0.42333333333333334
+    },
+    "ablP:FEVER aim off (pop where it is)": {
+     "n": 300,
+     "win": 0.74,
+     "tMed": 97.23333333333333,
+     "star3": 0.06756756756756757,
+     "over95": 0.55
+    },
+    "abl25:front read off (x999 dig at 20 s whatever the line)": {
+     "n": 300,
+     "win": 0.7,
+     "tMed": 61.3,
+     "star3": 0.1380952380952381,
+     "over95": 0.023333333333333334
+    },
+    "ablP:front read off (x999 dig at 20 s whatever the line)": {
+     "n": 300,
+     "win": 0.91,
+     "tMed": 58.266666666666666,
+     "star3": 0.21611721611721613,
+     "over95": 0.013333333333333334
+    },
+    "plan-perfect": {
+     "n": 300,
+     "win": 0.99,
+     "tMed": 59.166666666666664,
+     "star3": 0.21548821548821548,
+     "over95": 0.006666666666666667
+    },
+    "nothing": {
+     "n": 300,
+     "win": 0,
+     "tMed": 31,
+     "star3": null,
+     "over95": 0
+    },
+    "hold-x20": {
+     "n": 300,
+     "win": 0,
+     "tMed": 32.8,
+     "star3": null,
+     "over95": 0
+    },
+    "hold-centre": {
+     "n": 300,
+     "win": 0.0033333333333333335,
+     "tMed": 59.3,
+     "star3": 1,
+     "over95": 0.03333333333333333
+    },
+    "hold-centre-pop": {
+     "n": 300,
+     "win": 0.51,
+     "tMed": 93.4,
+     "star3": 1,
+     "over95": 0.49333333333333335
+    },
+    "hold-biggest": {
+     "n": 300,
+     "win": 0,
+     "tMed": 31,
+     "star3": null,
+     "over95": 0
+    },
+    "dig-first": {
+     "n": 300,
+     "win": 0.0033333333333333335,
+     "tMed": 43.93333333333333,
+     "star3": 0,
+     "over95": 0
+    },
+    "sweep-1": {
+     "n": 300,
+     "win": 0.013333333333333334,
+     "tMed": 46.3,
+     "star3": 0,
+     "over95": 0.006666666666666667
+    },
+    "sweep-2": {
+     "n": 300,
+     "win": 0.09333333333333334,
+     "tMed": 44.833333333333336,
+     "star3": 0,
+     "over95": 0.016666666666666666
+    },
+    "sweep-4": {
+     "n": 300,
+     "win": 0.30666666666666664,
+     "tMed": 57.43333333333333,
+     "star3": 0.20652173913043478,
+     "over95": 0.03666666666666667
+    },
+    "biggest-open": {
+     "n": 300,
+     "win": 0.43333333333333335,
+     "tMed": 66.3,
+     "star3": 0,
+     "over95": 0.0033333333333333335
+    },
+    "reactive": {
+     "n": 300,
+     "win": 0.10333333333333333,
+     "tMed": 69.1,
+     "star3": 0,
+     "over95": 0.26
+    },
+    "reactive-rings": {
+     "n": 300,
+     "win": 0.9833333333333333,
+     "tMed": 66.63333333333334,
+     "star3": 0,
+     "over95": 0.0033333333333333335
+    },
+    "x20-fever-x999": {
+     "n": 300,
+     "win": 0.01,
+     "tMed": 32.8,
+     "star3": 0,
+     "over95": 0
+    },
+    "x20-x99-fever-x999": {
+     "n": 300,
+     "win": 1,
+     "tMed": 62.4,
+     "star3": 0,
+     "over95": 0
+    },
+    "glow-chaser": {
+     "n": 300,
+     "win": 0.8033333333333333,
+     "tMed": 82.83333333333333,
+     "star3": 1,
+     "over95": 0.13333333333333333
+    },
+    "clock": {
+     "n": 300,
+     "win": 0.7866666666666666,
+     "tMed": 63.06666666666667,
+     "star3": 0.0423728813559322,
+     "over95": 0.006666666666666667
+    },
+    "author-schedule": {
+     "n": 300,
+     "win": 0.9133333333333333,
+     "tMed": 67.4,
+     "star3": 0,
+     "over95": 0.006666666666666667
+    },
+    "type-schedule": {
+     "n": 300,
+     "win": 0.9166666666666666,
+     "tMed": 65.93333333333334,
+     "star3": 0,
+     "over95": 0
+    },
+    "tiny-noglow": {
+     "n": 300,
+     "win": 0.9966666666666667,
+     "tMed": 64.7,
+     "star3": 0,
+     "over95": 0.006666666666666667
+    },
+    "chase-dig-pop-def": {
+     "n": 300,
+     "win": 0.9966666666666667,
+     "tMed": 58.166666666666664,
+     "star3": 0.5418060200668896,
+     "over95": 0
+    },
+    "chase-dig-pop-def-rings": {
+     "n": 300,
+     "win": 1,
+     "tMed": 55.266666666666666,
+     "star3": 0.6166666666666667,
+     "over95": 0
+    },
+    "h25@0.9": {
+     "n": 300,
+     "win": 0.92,
+     "tMed": 67.66666666666667,
+     "star3": 0.13405797101449277,
+     "over95": 0.013333333333333334
+    },
+    "h10@0.9": {
+     "n": 300,
+     "win": 0.9833333333333333,
+     "tMed": 61.233333333333334,
+     "star3": 0.2745762711864407,
+     "over95": 0.006666666666666667
+    },
+    "planner@0.9": {
+     "n": 100,
+     "win": 1,
+     "tMed": 53.7,
+     "star3": 0.68,
+     "over95": 0
+    },
+    "clock@0.9": {
+     "n": 300,
+     "win": 0.8,
+     "tMed": 62.46666666666667,
+     "star3": 0.05416666666666667,
+     "over95": 0.0033333333333333335
+    },
+    "tiny-noglow@0.9": {
+     "n": 300,
+     "win": 1,
+     "tMed": 63.7,
+     "star3": 0,
+     "over95": 0
+    },
+    "h25@1.1": {
+     "n": 300,
+     "win": 0.7566666666666667,
+     "tMed": 63.96666666666667,
+     "star3": 0.14537444933920704,
+     "over95": 0.03333333333333333
+    },
+    "h10@1.1": {
+     "n": 300,
+     "win": 0.93,
+     "tMed": 62.266666666666666,
+     "star3": 0.2939068100358423,
+     "over95": 0.01
+    },
+    "planner@1.1": {
+     "n": 100,
+     "win": 1,
+     "tMed": 54.93333333333333,
+     "star3": 0.64,
+     "over95": 0
+    },
+    "clock@1.1": {
+     "n": 300,
+     "win": 0.73,
+     "tMed": 63.96666666666667,
+     "star3": 0.045662100456621,
+     "over95": 0.006666666666666667
+    },
+    "tiny-noglow@1.1": {
+     "n": 300,
+     "win": 0.9733333333333334,
+     "tMed": 65.33333333333333,
+     "star3": 0,
+     "over95": 0.013333333333333334
+    }
+   },
+   "front": {
+    "human": {
+     "wins": 547,
+     "n": 600,
+     "below": 0,
+     "belowP90": 0.2837354781054513,
+     "belowEnd": 0.010968921389396709,
+     "afterX99": 0.498,
+     "after10": 0.597,
+     "atEnd": 0.952767262778217,
+     "still": 5,
+     "stillP90": 9.5,
+     "stillMax": 16,
+     "slide": 16.43333333333333,
+     "slideP10": 13.866666666666667,
+     "slideMin": 8.433333333333337,
+     "lossMin": 42.63333333333333,
+     "at30": 0.3674940928395034,
+     "at60": 0.713481490652564
+    },
+    "losses": {
+     "slideP10": 8.533333333333331,
+     "slideMin": 8.333333333333329,
+     "slide": 14.466666666666669
+    }
+   }
+  },
+  "3": {
+   "X": {
+    "planner": {
+     "n": 300,
+     "win": 1,
+     "tMed": 53.9,
+     "star3": 0.5266666666666666,
+     "over95": 0
+    },
+    "never-defend": {
+     "n": 300,
+     "win": 0.09,
+     "tMed": 32.833333333333336,
+     "star3": 0.1111111111111111,
+     "over95": 0
+    },
+    "never-x99": {
+     "n": 100,
+     "win": 0.1,
+     "tMed": 59.3,
+     "star3": 0.3,
+     "over95": 0.05
+    },
+    "planner-no-glow": {
+     "n": 100,
+     "win": 1,
+     "tMed": 57.63333333333333,
+     "star3": 0,
+     "over95": 0
+    },
+    "never-x999-never-fever": {
+     "n": 100,
+     "win": 0.83,
+     "tMed": 98.6,
+     "star3": 0.9518072289156626,
+     "over95": 0.6
+    },
+    "newcomer": {
+     "n": 300,
+     "win": 0.016666666666666666,
+     "tMed": 44,
+     "star3": 0.2,
+     "over95": 0.013333333333333334
+    },
+    "h25": {
+     "n": 300,
+     "win": 0.8333333333333334,
+     "tMed": 64.9,
+     "star3": 0.172,
+     "over95": 0.013333333333333334
+    },
+    "h10": {
+     "n": 300,
+     "win": 0.9,
+     "tMed": 63.63333333333333,
+     "star3": 0.26296296296296295,
+     "over95": 0.006666666666666667
+    },
+    "h25-slow": {
+     "n": 300,
+     "win": 0.8333333333333334,
+     "tMed": 64.93333333333334,
+     "star3": 0.204,
+     "over95": 0
+    },
+    "h10-slow": {
+     "n": 300,
+     "win": 0.9233333333333333,
+     "tMed": 62.06666666666667,
+     "star3": 0.38267148014440433,
+     "over95": 0.006666666666666667
+    },
+    "ign25": {
+     "n": 300,
+     "win": 0.6966666666666667,
+     "tMed": 67.16666666666667,
+     "star3": 0.004784688995215311,
+     "over95": 0.01
+    },
+    "ign10": {
+     "n": 300,
+     "win": 0.8266666666666667,
+     "tMed": 68.8,
+     "star3": 0.004032258064516129,
+     "over95": 0.02666666666666667
+    },
+    "abl25:glow read off (ignore)": {
+     "n": 300,
+     "win": 0.5266666666666666,
+     "tMed": 63.46666666666667,
+     "star3": 0.006329113924050633,
+     "over95": 0.016666666666666666
+    },
+    "ablP:glow read off (ignore)": {
+     "n": 300,
+     "win": 0.7933333333333333,
+     "tMed": 68.1,
+     "star3": 0,
+     "over95": 0.006666666666666667
+    },
+    "abl25:squad read off (never defend)": {
+     "n": 300,
+     "win": 0.01,
+     "tMed": 32.7,
+     "star3": 0,
+     "over95": 0
+    },
+    "ablP:squad read off (never defend)": {
+     "n": 300,
+     "win": 0,
+     "tMed": 32.6,
+     "star3": null,
+     "over95": 0
+    },
+    "abl25:ring read off (rotate feeder)": {
+     "n": 300,
+     "win": 0.8433333333333334,
+     "tMed": 65.43333333333334,
+     "star3": 0.233201581027668,
+     "over95": 0.006666666666666667
+    },
+    "ablP:ring read off (rotate feeder)": {
+     "n": 300,
+     "win": 0.8533333333333334,
+     "tMed": 66.4,
+     "star3": 0.640625,
+     "over95": 0.006666666666666667
+    },
+    "abl25:FEVER read off (never pop)": {
+     "n": 300,
+     "win": 0.16333333333333333,
+     "tMed": 54,
+     "star3": 0.12244897959183673,
+     "over95": 0.19
+    },
+    "ablP:FEVER read off (never pop)": {
+     "n": 300,
+     "win": 0.2833333333333333,
+     "tMed": 64.9,
+     "star3": 0,
+     "over95": 0.36
+    },
+    "abl25:FEVER aim off (pop where it is)": {
+     "n": 300,
+     "win": 0.6133333333333333,
+     "tMed": 89.06666666666666,
+     "star3": 0.04891304347826087,
+     "over95": 0.3933333333333333
+    },
+    "ablP:FEVER aim off (pop where it is)": {
+     "n": 300,
+     "win": 0.67,
+     "tMed": 91.46666666666667,
+     "star3": 0.014925373134328358,
+     "over95": 0.41333333333333333
+    },
+    "abl25:front read off (x999 dig at 20 s whatever the line)": {
+     "n": 300,
+     "win": 0.41,
+     "tMed": 54.733333333333334,
+     "star3": 0.07317073170731707,
+     "over95": 0.013333333333333334
+    },
+    "ablP:front read off (x999 dig at 20 s whatever the line)": {
+     "n": 300,
+     "win": 0.32,
+     "tMed": 55.5,
+     "star3": 0.020833333333333332,
+     "over95": 0.07
+    },
+    "plan-perfect": {
+     "n": 300,
+     "win": 0.9466666666666667,
+     "tMed": 65.2,
+     "star3": 0.1267605633802817,
+     "over95": 0.0033333333333333335
+    },
+    "nothing": {
+     "n": 300,
+     "win": 0,
+     "tMed": 31.7,
+     "star3": null,
+     "over95": 0
+    },
+    "hold-x20": {
+     "n": 300,
+     "win": 0,
+     "tMed": 56,
+     "star3": null,
+     "over95": 0
+    },
+    "hold-centre": {
+     "n": 300,
+     "win": 0,
+     "tMed": 56,
+     "star3": null,
+     "over95": 0
+    },
+    "hold-centre-pop": {
+     "n": 300,
+     "win": 0,
+     "tMed": 56,
+     "star3": null,
+     "over95": 0
+    },
+    "hold-biggest": {
+     "n": 300,
+     "win": 0,
+     "tMed": 31.7,
+     "star3": null,
+     "over95": 0
+    },
+    "dig-first": {
+     "n": 300,
+     "win": 0.11666666666666667,
+     "tMed": 44.6,
+     "star3": 0,
+     "over95": 0.03666666666666667
+    },
+    "sweep-1": {
+     "n": 300,
+     "win": 0,
+     "tMed": 38.93333333333333,
+     "star3": null,
+     "over95": 0
+    },
+    "sweep-2": {
+     "n": 300,
+     "win": 0.016666666666666666,
+     "tMed": 38.03333333333333,
+     "star3": 0,
+     "over95": 0.006666666666666667
+    },
+    "sweep-4": {
+     "n": 300,
+     "win": 0.15333333333333332,
+     "tMed": 44.8,
+     "star3": 0.2608695652173913,
+     "over95": 0.006666666666666667
+    },
+    "biggest-open": {
+     "n": 300,
+     "win": 0,
+     "tMed": 32.36666666666667,
+     "star3": null,
+     "over95": 0
+    },
+    "reactive": {
+     "n": 300,
+     "win": 0,
+     "tMed": 43.2,
+     "star3": null,
+     "over95": 0.013333333333333334
+    },
+    "reactive-rings": {
+     "n": 300,
+     "win": 0.92,
+     "tMed": 64.93333333333334,
+     "star3": 0,
+     "over95": 0
+    },
+    "x20-fever-x999": {
+     "n": 300,
+     "win": 0,
+     "tMed": 56,
+     "star3": null,
+     "over95": 0
+    },
+    "x20-x99-fever-x999": {
+     "n": 300,
+     "win": 0.7,
+     "tMed": 61.63333333333333,
+     "star3": 0,
+     "over95": 0.006666666666666667
+    },
+    "glow-chaser": {
+     "n": 300,
+     "win": 0,
+     "tMed": 56,
+     "star3": null,
+     "over95": 0
+    },
+    "clock": {
+     "n": 300,
+     "win": 0.8533333333333334,
+     "tMed": 57.96666666666667,
+     "star3": 0.12890625,
+     "over95": 0
+    },
+    "author-schedule": {
+     "n": 300,
+     "win": 0.2966666666666667,
+     "tMed": 53.43333333333333,
+     "star3": 0,
+     "over95": 0.0033333333333333335
+    },
+    "tiny-noglow": {
+     "n": 300,
+     "win": 0.9166666666666666,
+     "tMed": 67.36666666666666,
+     "star3": 0,
+     "over95": 0.006666666666666667
+    },
+    "chase-dig-pop-def": {
+     "n": 300,
+     "win": 0.8166666666666667,
+     "tMed": 56,
+     "star3": 0.5714285714285714,
+     "over95": 0.006666666666666667
+    },
+    "chase-dig-pop-def-rings": {
+     "n": 300,
+     "win": 0.9333333333333333,
+     "tMed": 53.166666666666664,
+     "star3": 0.5892857142857143,
+     "over95": 0.006666666666666667
+    },
+    "h25@0.9": {
+     "n": 300,
+     "win": 0.8733333333333333,
+     "tMed": 65.1,
+     "star3": 0.13740458015267176,
+     "over95": 0
+    },
+    "h10@0.9": {
+     "n": 300,
+     "win": 0.9366666666666666,
+     "tMed": 64.06666666666666,
+     "star3": 0.2313167259786477,
+     "over95": 0.006666666666666667
+    },
+    "planner@0.9": {
+     "n": 100,
+     "win": 1,
+     "tMed": 53.53333333333333,
+     "star3": 0.52,
+     "over95": 0
+    },
+    "clock@0.9": {
+     "n": 300,
+     "win": 0.8766666666666667,
+     "tMed": 57.43333333333333,
+     "star3": 0.14068441064638784,
+     "over95": 0
+    },
+    "tiny-noglow@0.9": {
+     "n": 300,
+     "win": 0.9466666666666667,
+     "tMed": 66.1,
+     "star3": 0,
+     "over95": 0
+    },
+    "h25@1.1": {
+     "n": 300,
+     "win": 0.7533333333333333,
+     "tMed": 62.93333333333333,
+     "star3": 0.19911504424778761,
+     "over95": 0
+    },
+    "h10@1.1": {
+     "n": 300,
+     "win": 0.87,
+     "tMed": 62.96666666666667,
+     "star3": 0.2720306513409962,
+     "over95": 0.0033333333333333335
+    },
+    "planner@1.1": {
+     "n": 100,
+     "win": 1,
+     "tMed": 54.6,
+     "star3": 0.54,
+     "over95": 0
+    },
+    "clock@1.1": {
+     "n": 300,
+     "win": 0.7933333333333333,
+     "tMed": 59.03333333333333,
+     "star3": 0.11764705882352941,
+     "over95": 0
+    },
+    "tiny-noglow@1.1": {
+     "n": 300,
+     "win": 0.8566666666666667,
+     "tMed": 67.43333333333334,
+     "star3": 0,
+     "over95": 0.01
+    }
+   },
+   "front": {
+    "human": {
+     "wins": 520,
+     "n": 600,
+     "below": 0,
+     "belowP90": 0.34899052327976926,
+     "belowEnd": 0.021153846153846155,
+     "afterX99": 0.453,
+     "after10": 0.568,
+     "atEnd": 0.8959465169656152,
+     "still": 5,
+     "stillP90": 8,
+     "stillMax": 13,
+     "slide": 13.600000000000001,
+     "slideP10": 11.466666666666669,
+     "slideMin": 9.799999999999997,
+     "lossMin": 37,
+     "at30": 0.2992724071247761,
+     "at60": 0.672961122602692
+    },
+    "losses": {
+     "slideP10": 8.533333333333331,
+     "slideMin": 8.333333333333332,
+     "slide": 13.899999999999999
+    }
+   }
+  }
+ }
+}

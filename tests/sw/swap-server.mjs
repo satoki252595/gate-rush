@@ -15,8 +15,8 @@ const MIME = {
   '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.map': 'application/json',
 };
 
-export function startSwapServer({ port, v1, v2, v2b, start = 'v1', log = () => {}, onRequest = null }) {
-  const dirs = { v1: resolve(v1), v2: resolve(v2), ...(v2b ? { v2b: resolve(v2b) } : {}) };
+export function startSwapServer({ port, v1, v2, v2b, extra = {}, start = 'v1', log = () => {}, onRequest = null }) {
+  const dirs = { v1: resolve(v1), v2: resolve(v2), ...(v2b ? { v2b: resolve(v2b) } : {}), ...Object.fromEntries(Object.entries(extra).map(([k, d]) => [k, resolve(d)])) };
   let current = start;
   let indexHits = 0; // GET count of the HTML entry (exposed at /__hits)
   let stallMs = 0;

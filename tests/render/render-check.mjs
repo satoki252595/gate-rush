@@ -43,7 +43,12 @@ for (const [W, H, safeTop] of SIZES) {
   });
   const sx = m.stage.x;
   const cy = m.cannon.y / H;
-  ok(cy >= 0.68 && cy <= 0.74, `${tag}: cannon top at ${(100 * cy).toFixed(1)}% height (68-74%)`);
+  const [bLo, bHi] = H <= 600 ? [0.745, 0.785] : [0.68, 0.74]; // GDD 3.2: short pages seat the cannon lower
+  ok(cy >= bLo && cy <= bHi, `${tag}: cannon top at ${(100 * cy).toFixed(1)}% height (${100 * bLo}-${100 * bHi}%)`);
+  if (H <= 600) {
+    const par = await page.evaluate(() => window.__game.r.project(0, 0, -2.5).y / window.__game.H);
+    ok(1 - par <= 0.17 && 1 - par >= 0.14, `${tag}: fort band is ${(100 * (1 - par)).toFixed(1)}% of the page (14-17%)`);
+  }
   ok(m.rim.y >= Math.max(0.2 * H, safeTop + 0.17 * H), `${tag}: rim y ${m.rim.y.toFixed(0)} >= max(20%H, safeTop+17%H) = ${Math.max(0.2 * H, safeTop + 0.17 * H).toFixed(0)}`);
   ok(m.pills.length === 4, `${tag}: 4 lane pills visible (${m.pills.length})`);
   let ov = false;
@@ -72,12 +77,12 @@ for (const [W, H, safeTop] of SIZES) {
     await page.evaluate(() => { window.__game.r.fx.shake(0.3, 0.4); window.__game.r.fx.fovPunch(10, 0.5); window.__game.r.fx.dolly(0.08, 0.5); });
     let worst = 0;
     for (let k = 0; k < 12; k++) {
-      const e = await page.evaluate(() => { const g = window.__game, x = g.ses.s.cannon.x; const a = g.r.project(x - 0.85, 0.6, 0), b = g.r.project(x + 0.85, 0.6, 0), c = g.r.project(x, 1.9, 0); return { a: a.x, b: b.x, top: c.y, W: g.W, H: g.H, x }; });
+      const e = await page.evaluate(() => { const g = window.__game, x = g.ses.s.cannon.x; const a = g.r.project(x - 1.6, 0.26, 0), b = g.r.project(x + 1.6, 0.26, 0), c = g.r.project(x, 1.9, 0); return { a: a.x, b: b.x, top: c.y, W: g.W, H: g.H, x }; });
       worst = Math.max(worst, -e.a, e.b - e.W, -e.top);
       await sleep(40);
     }
     const st = await page.evaluate(() => window.__dbg.state());
-    ok(worst <= 0, `${tag}: cannon fully visible at x=${st.cannon} during shake/FOV/dolly (worst overflow ${worst.toFixed(1)} px)`);
+    ok(worst <= 0, `${tag}: cannon + FEVER ring (r 1.6 u) fully visible at x=${st.cannon} during shake/FOV/dolly (worst overflow ${worst.toFixed(1)} px)`);
     await page.screenshot({ path: `${OUT}/${tag}-extreme-${dir < 0 ? 'left' : 'right'}.png` });
     await touch('touchEnd', fx, fy);
   }
@@ -87,7 +92,7 @@ for (const [W, H, safeTop] of SIZES) {
   // pause screen buttons
   await page.evaluate(() => window.__dbg.pause());
   await sleep(400);
-  const btns = await page.evaluate(() => [...document.querySelectorAll('#screens button')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 12), x: r.x, y: r.y, w: r.width, h: r.height }; }));
+  const btns = await page.evaluate(() => [...document.querySelectorAll('#screens button:not(.gr-credits-link)')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 12), x: r.x, y: r.y, w: r.width, h: r.height }; }));
   await page.screenshot({ path: `${OUT}/${tag}-pause.png` });
   for (const b of btns) ok(b.w >= 47.5 && b.h >= 47.5 && b.y + b.h <= 0.8 * H + 0.5, `${tag}: pause button "${b.t}" ${b.w.toFixed(0)}x${b.h.toFixed(0)} bottom ${(100 * (b.y + b.h) / H).toFixed(0)}% (>=48, above 80%)`);
   ok(errors.length === 0, `${tag}: no page errors ${errors.join(' | ')}`);

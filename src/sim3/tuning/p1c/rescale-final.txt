@@ -1,0 +1,19 @@
+rescale check, Fr x1, seeds 300 (planner 100), fresh seeds 1000..
+--- stage 1
+planner            SCALE 1: 100% t  68.4s | SCALE 3:  99% t  68.5s | z -1.00 ok
+human 25% slips    SCALE 1:  89% t  81.8s | SCALE 3:  90% t  80.9s | z  0.26 ok
+human 10% slips    SCALE 1:  97% t  79.2s | SCALE 3:  98% t  77.5s | z  0.74 ok
+glow-chaser        SCALE 1:   0% t  40.1s | SCALE 3:   0% t  39.7s | z  0.00 ok
+biggest-open       SCALE 1:   0% t  33.2s | SCALE 3:   0% t  31.3s | z -1.00 ok
+--- stage 2
+planner            SCALE 1:  99% t  57.6s | SCALE 3: 100% t  60.5s | z  1.00 ok
+human 25% slips    SCALE 1:  75% t  76.7s | SCALE 3:  77% t  76.1s | z  0.76 ok
+human 10% slips    SCALE 1:  91% t  71.4s | SCALE 3:  94% t  71.0s | z  1.08 ok
+glow-chaser        SCALE 1:  16% t  42.6s | SCALE 3:  18% t  43.7s | z  0.76 ok
+biggest-open       SCALE 1:   1% t  40.2s | SCALE 3:   1% t  38.7s | z -0.82 ok
+--- stage 3
+planner            SCALE 1: 100% t  71.8s | SCALE 3: 100% t  65.1s | z  0.00 ok
+human 25% slips    SCALE 1:  87% t  80.2s | SCALE 3:  87% t  77.9s | z -0.24 ok
+human 10% slips    SCALE 1:  94% t  75.6s | SCALE 3:  95% t  74.6s | z  0.18 ok
+glow-chaser        SCALE 1:   0% t  40.4s | SCALE 3:   0% t  40.0s | z  0.00 ok
+biggest-open       SCALE 1:   1% t  32.2s | SCALE 3:   0% t  30.9s | z -1.42 ok

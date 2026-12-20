@@ -19,13 +19,25 @@ const PLATE_Y = 1.8;
 const PLATE_LAYER = 20; // renderOrder for plates (drawn after the scene, no depth test)
 
 const GLOW_VS = /* glsl */ `
-attribute vec3 aCol; attribute float aAlpha;
-varying vec2 vUv; varying vec3 vCol; varying float vA;
-void main(){ vUv = uv * 2.0 - 1.0; vCol = aCol; vA = aAlpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+attribute vec3 aCol; attribute float aAlpha; attribute float aShape;
+varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vS;
+void main(){ vUv = uv * 2.0 - 1.0; vCol = aCol; vA = aAlpha; vS = aShape; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const GLOW_FS = /* glsl */ `
 uniform float uTime;
-varying vec2 vUv; varying vec3 vCol; varying float vA;
+varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vS;
 void main(){
+  if (vS > 0.5) {
+    // threshold mat (gate doorway): rounded slab in the lane colour, bright rim, chevrons pointing up-field
+    vec2 q = abs(vUv) - vec2(0.82, 0.78);
+    float sd = length(max(q, 0.0)) - 0.16 + min(max(q.x, q.y), 0.0);
+    float body = 1.0 - smoothstep(-0.02, 0.03, sd);
+    float rim = body * smoothstep(-0.2, -0.06, sd);
+    float chev = step(0.55, fract(vUv.y * 1.6 - abs(vUv.x) * 0.9 - uTime * 0.8)) * (1.0 - smoothstep(0.55, 0.78, abs(vUv.x)));
+    float a = vA * body * (0.55 + 0.3 * rim + 0.25 * chev);
+    if (a < 0.004) discard;
+    gl_FragColor = vec4(mix(vCol, vec3(1.0), 0.35 * chev + 0.25 * rim), min(a, 0.9));
+    return;
+  }
   float r = length(vUv * vec2(1.0, 1.1));
   float a = vA * (1.0 - smoothstep(0.1, 1.0, r));
   a *= 0.85 + 0.15 * sin(uTime * 6.0 - r * 8.0);
@@ -39,6 +51,7 @@ export class GlowQuads {
   private readonly pos: THREE.BufferAttribute;
   private readonly colA: THREE.BufferAttribute;
   private readonly alA: THREE.BufferAttribute;
+  private readonly shA: THREE.BufferAttribute;
   private readonly c = new THREE.Color();
   constructor(n: number, time: THREE.IUniform) {
     const g = new THREE.BufferGeometry();
@@ -55,6 +68,8 @@ export class GlowQuads {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('aCol', this.colA);
     g.setAttribute('aAlpha', this.alA);
+    this.shA = new THREE.BufferAttribute(new Float32Array(n * 4), 1).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aShape', this.shA);
     g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: GLOW_VS, fragmentShader: GLOW_FS, transparent: true, depthWrite: false, uniforms: { uTime: time },
@@ -62,14 +77,14 @@ export class GlowQuads {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
   }
-  set(i: number, x: number, z: number, w: number, d: number, color: string, alpha: number): void {
+  set(i: number, x: number, z: number, w: number, d: number, color: string, alpha: number, shape = 0): void {
     const p = this.pos, y = 0.02;
     p.setXYZ(i * 4, x - w / 2, y, z - d / 2); p.setXYZ(i * 4 + 1, x + w / 2, y, z - d / 2);
     p.setXYZ(i * 4 + 2, x - w / 2, y, z + d / 2); p.setXYZ(i * 4 + 3, x + w / 2, y, z + d / 2);
     this.c.set(color);
-    for (let k = 0; k < 4; k++) { this.colA.setXYZ(i * 4 + k, this.c.r, this.c.g, this.c.b); this.alA.setX(i * 4 + k, alpha); }
+    for (let k = 0; k < 4; k++) { this.colA.setXYZ(i * 4 + k, this.c.r, this.c.g, this.c.b); this.alA.setX(i * 4 + k, alpha); this.shA.setX(i * 4 + k, shape); }
   }
-  commit(): void { this.pos.needsUpdate = true; this.colA.needsUpdate = true; this.alA.needsUpdate = true; }
+  commit(): void { this.pos.needsUpdate = true; this.colA.needsUpdate = true; this.alA.needsUpdate = true; this.shA.needsUpdate = true; }
 }
 
 /** n textured quads from the plate atlas in one draw, transformed on the CPU (cheap: 4 verts each). */
@@ -115,23 +130,37 @@ function model(parts: THREE.BufferGeometry[], shell: THREE.BufferGeometry[], wid
 }
 
 function frameModel(hw: number, frame: string, split: boolean): InstModel {
-  const frameSh = '#A9BDE0';
+  // stone-tinted so the arch stands out from the white snow floor (outline + snow caps carry the "snowy" read)
+  const frameC = new THREE.Color(frame).lerp(new THREE.Color('#8FA6D4'), 0.5).getStyle();
+  frame = frameC;
+  const frameSh = '#6F85B5';
   const px = hw + 0.2;
   const parts: THREE.BufferGeometry[] = [];
+  // C8: a real arch the soldiers run through: chunky snow-capped posts on stone feet, a thick semicircular
+  // arch carrying the numeral plate (drawn on top), a lintel peeking under the plate and a snow crown.
   for (const s of [-1, 1]) {
-    const post = xf(new THREE.CylinderGeometry(0.2, 0.25, 1.45, 9, 1), { p: [s * px, 0.72, 0] });
+    const foot = paint(roundBox(0.78, 0.2, 0.7, 2, 0.45), PAL.stoneA, PAL.stoneSh);
+    xf(foot, { p: [s * px, 0.1, 0] });
+    parts.push(foot);
+    const post = xf(new THREE.CylinderGeometry(0.3, 0.36, 1.9, 9, 1), { p: [s * px, 1.05, 0] });
     parts.push(paint(post, frame, frameSh));
-    const cap = xf(new THREE.SphereGeometry(0.31, 10, 6), { s: [1, 0.62, 1], p: [s * px, 1.52, 0] });
+    const cap = xf(new THREE.SphereGeometry(0.46, 10, 6), { s: [1, 0.62, 1], p: [s * px, 2.05, 0] });
     parts.push(paint(cap, PAL.white, '#C7D6EF'));
   }
   if (split) {
     const mid = xf(new THREE.CylinderGeometry(0.12, 0.14, 1.3, 7, 1), { p: [0, 0.65, 0] });
     parts.push(paint(mid, PAL.trap, '#1E0D2E'));
   }
-  const beam = xf(new THREE.CylinderGeometry(0.15, 0.15, 2 * px, 8, 1), { r: [0, 0, Math.PI / 2], p: [0, 1.36, 0] });
-  parts.push(paint(beam, frame, frameSh));
-  const lump = xf(new THREE.SphereGeometry(1, 14, 6), { s: [px * 0.92, 0.17, 0.24], p: [0, 1.5, 0] });
-  parts.push(paintBy(lump, () => [PAL.white, '#C7D6EF']));
+  const arch = xf(new THREE.TorusGeometry(px, 0.24, 7, 20, Math.PI), { s: [1, 0.42, 1], p: [0, 1.85, 0] });
+  parts.push(paint(arch, frame, frameSh));
+  const lintel = paint(roundBox(2 * px, 0.34, 0.5, 2, 0.4), frame, frameSh);
+  xf(lintel, { p: [0, 1.3, 0] });
+  parts.push(lintel);
+  for (let i = 0; i < 6; i++) {
+    const a = 0.3 + (i / 5) * (Math.PI - 0.6);
+    const lump = xf(new THREE.SphereGeometry(0.27 + (i % 2) * 0.05, 8, 5), { s: [1.15, 0.72, 1], p: [Math.cos(a) * px, 1.85 + Math.sin(a) * px * 0.42 + 0.13, 0] });
+    parts.push(paint(lump, PAL.white, '#C7D6EF'));
+  }
   return model(parts, parts, 2 * px);
 }
 
@@ -238,7 +267,7 @@ export class GateRow {
       } else {
         this.quads.set(4 + i, 0, -50, 0, 0, 0, 0, 0, this.labels[i].uv);
       }
-      this.glows.set(i, d.x, d.z - 0.1, 2 * this.o.hw + 0.5, 1.8, d.hot || d.fed ? PAL.hot0 : PAL.blueHi, d.dim ? 0 : d.fed ? 0.42 : 0.22);
+      this.glows.set(i, d.x, d.z + 0.05, 2 * this.o.hw + 0.3, 1.5, d.hot || d.fed ? PAL.hot0 : '#4F94FF', d.dim ? 0 : d.fed ? 0.85 : 0.55, 1);
     }
     this.frames.commit(4);
     this.slabs.commit(4);

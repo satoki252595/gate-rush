@@ -1,0 +1,76 @@
+[
+ {
+  "label": "best1",
+  "K": {
+   "FRONT_MODE": "diff",
+   "OVERRUN": 0.25,
+   "FRONT_FALL_MAX": 0.03,
+   "RED_CAP_D": 0.3,
+   "F0": 0.7078,
+   "FRONT_UP": 0.0311,
+   "FRONT_DOWN": 0.018,
+   "FRONT_KILL": 0.3896,
+   "RED_RAMP": 17,
+   "RED_RAMP0": 0.2862,
+   "SQ_BLEED": 0.0014
+  },
+  "fr": 0.836,
+  "P": {
+   "1": {
+    "R0": 25061,
+    "sortie": {
+     "first": [
+      11,
+      14
+     ],
+     "every": [
+      10,
+      14
+     ],
+     "squad": [
+      27,
+      43
+     ],
+     "warn": 3
+    }
+   }
+  }
+ },
+ {
+  "label": "best2",
+  "K": {
+   "FRONT_MODE": "diff",
+   "OVERRUN": 0.25,
+   "FRONT_FALL_MAX": 0.03,
+   "RED_CAP_D": 0.3,
+   "F0": 0.6428,
+   "FRONT_UP": 0.0261,
+   "FRONT_DOWN": 0.0141,
+   "FRONT_KILL": 0.3728,
+   "RED_RAMP": 15,
+   "RED_RAMP0": 0.2626,
+   "SQ_BLEED": 0.0021
+  },
+  "fr": 0.8846,
+  "P": {
+   "1": {
+    "R0": 25425,
+    "sortie": {
+     "first": [
+      11,
+      14
+     ],
+     "every": [
+      10,
+      14
+     ],
+     "squad": [
+      23,
+      39
+     ],
+     "warn": 3
+    }
+   }
+  }
+ }
+]

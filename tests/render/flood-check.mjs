@@ -64,9 +64,25 @@ for (const c of CASES) {
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, everyNthFrame: 1, maxWidth: VW * 2, maxHeight: VH * 2 });
   }
 
+  // R2 B7: per-frame log of the jackpot counter / SOLD OUT label (centre x, y) and the lane pills it must not touch
+  await page.evaluate(() => {
+    window.__jl = [];
+    const f = () => {
+      const e = document.querySelector('[data-jp]:not(.is-hidden)');
+      if (e) {
+        const i = e.querySelector('.gr-lab-in').getBoundingClientRect();
+        const pills = [...document.querySelectorAll('[data-pill]:not(.is-hidden) .gr-lab-in')].map((p) => p.getBoundingClientRect());
+        const hit = pills.some((p) => Math.min(i.right, p.right) - Math.max(i.left, p.left) > 1 && Math.min(i.bottom, p.bottom) - Math.max(i.top, p.top) > 1);
+        window.__jl.push({ sold: e.classList.contains('is-sold'), x: (i.left + i.right) / 2, y: (i.top + i.bottom) / 2, hit });
+      }
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
   // play: hold fire, steer onto the jackpot lane with the arrow keys
   await page.keyboard.down(' ');
-  let held = null, openAt = null, st = null, worst = -1e9;
+  let held = null, openAt = null, st = null, worst = -1e9, pushed = false;
+  const perf = { calls: 0, tris: 0, particles: 0, fpsMin: 999 };
   const t0 = Date.now();
   while (Date.now() - t0 < 25000) {
     st = await page.evaluate(() => {
@@ -75,9 +91,15 @@ for (const c of CASES) {
       const a = g.r.project(x - 0.85, 0.6, 0), b = g.r.project(x + 0.85, 0.6, 0), c = g.r.project(x, 1.9, 0);
       return { ...window.__dbg.state(), overflow: Math.max(-a.x, b.x - g.W, -c.y) };
     });
-    if (openAt != null) worst = Math.max(worst, st.overflow);
+    if (openAt != null) { worst = Math.max(worst, st.overflow); perf.calls = Math.max(perf.calls, st.render.calls); perf.tris = Math.max(perf.tris, st.render.tris); perf.particles = Math.max(perf.particles, st.render.instances.particles); perf.fpsMin = Math.min(perf.fpsMin, st.render.fps); }
     const fl = st.render && st.render.flood;
     if (openAt == null && fl && fl.M === c.M) openAt = Date.now() / 1000;
+    // R2 B7 stress (test setup only): 0.3 s after the opening, bring the other lanes' fronts up beside the jackpot plate so
+    // their count pills compete for the slot under it (the old placement made +N slide onto a pill and SOLD OUT hop)
+    if (openAt != null && !pushed && Date.now() / 1000 - openAt > 0.3) {
+      pushed = true;
+      await page.evaluate(() => { const s = window.__dbg.sim; const i = s.lanes.findIndex((L) => L.jp); s.lanes.forEach((L, k) => { if (k !== i) L.f = s.lanes[i].jp.z - 0.9 + k * 0.1; }); });
+    }
     if (openAt != null && Date.now() / 1000 - openAt > BURST_POST + 0.2) break;
     if (st.over) break;
     const target = Date.now() - t0 < c.warm * 1000 ? warmX : jpX;
@@ -95,11 +117,20 @@ for (const c of CASES) {
   if (cdp) await cdp.send('Page.stopScreencast').catch(() => {});
   st = await page.evaluate(() => window.__dbg.state());
   const fl = st.render.flood;
+  console.log(`${tag}: PERF during flood: peak draw calls ${perf.calls}, peak tris ${perf.tris}, peak particles ${perf.particles}, min render fps ${perf.fpsMin.toFixed(1)}`);
   console.log(`${tag}: opened=${openAt != null} flood=${JSON.stringify(fl)} quality=${st.render.quality} fps=${st.fps} jp charges left=${st.lanes[jp.lane].jp}`);
   ok(openAt != null, `${tag}: the jackpot opened in real play`);
   ok(fl.peak >= c.min, `${tag}: peak visible flood bodies ${fl.peak} (${fl.peakSim} sim + ${fl.peakFollowers} followers) >= ${c.min}`);
   ok(worst <= 0, `${tag}: cannon fully on screen through the jackpot camera punch (worst overflow ${worst.toFixed(1)} px)`);
   ok(fl.scaleMin >= fl.bodyScale * 0.99, `${tag}: flood bodies drawn at full soldier size (smallest instance scale ${fl.scaleMin} vs single blue soldier ${fl.bodyScale})`);
+  const jl = await page.evaluate(() => window.__jl);
+  const sold = jl.filter((r) => r.sold), cnt = jl.filter((r) => !r.sold);
+  ok(sold.length > 5, `${tag}: SOLD OUT stamp shown (${sold.length} frames)`);
+  if (sold.length > 5) {
+    const xs = sold.map((r) => r.x), ys = sold.map((r) => r.y);
+    ok(Math.max(...xs) - Math.min(...xs) <= 4 && Math.max(...ys) - Math.min(...ys) <= 4, `${tag}: SOLD OUT stamp does not drift sideways (x spread ${(Math.max(...xs) - Math.min(...xs)).toFixed(1)} px, y spread ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)} px)`);
+  }
+  ok(!jl.some((r) => r.hit), `${tag}: the +N counter / SOLD OUT never touches a lane pill (${jl.length} frames, ${jl.filter((r) => r.hit).length} touching)`);
   ok(errors.length === 0, `${tag}: no page errors ${errors.join(' | ')}`);
   summary.push({ case: tag, peak: fl.peak, sim: fl.peakSim, followers: fl.peakFollowers, scaleMin: fl.scaleMin, bodyScale: fl.bodyScale, quality: st.render.quality, fps: st.fps });
 

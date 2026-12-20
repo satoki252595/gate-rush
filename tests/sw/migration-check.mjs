@@ -9,6 +9,11 @@
 //   3. HTML network-first, offline shell, and the ~3 s timeout to the cached shell on a stalled network
 //   4. v2 -> v2b: a page in the middle of a stage (__dbg.mode 'play') is NOT reloaded; a page on the title is;
 //      the playing page updates as soon as it reaches a safe screen (stage select)
+//   5. the save (localStorage 'grs3', a known value written on the v1 page) survives v1 -> v2 and v2 -> v2b -> v2c
+//   6. music: cached on install (own cache, named after the audio content), served from cache offline (second visit works
+//      with sound) and NOT downloaded again by a deploy that did not touch audio
+//   7. slow ack: a v2 page whose main thread is blocked for 3.5 s while an update arrives (it answers far later than the
+//      worker's ack window) and that is mid-stage is not reloaded; it updates once it reaches a safe screen
 // Artefacts: <out>/<browser>-*.png and <browser>-log.json (out = --out, else $GR_QA_DIR/sw, else /tmp/gamebot-qa/v2/sw).
 // Exit code 1 on any failed assertion.
 import { chromium, webkit } from 'playwright';
@@ -77,13 +82,13 @@ async function mirror() {
 }
 
 /** a second v2 deploy: same files, different build id (cache name) and a visible marker in the HTML */
-function makeV2b(v2Dir, buildId) {
-  const dir = join(OUT, `${browserName}-v2b-dist`);
+function makeV2b(v2Dir, buildId, suffix = 'b') {
+  const dir = join(OUT, `${browserName}-v2${suffix}-dist`);
   rmSync(dir, { recursive: true, force: true });
   cpSync(v2Dir, dir, { recursive: true });
-  const sw = readFileSync(join(dir, 'sw.js'), 'utf8').replace(`const BUILD_ID = '${buildId}'`, `const BUILD_ID = '${buildId}b'`);
+  const sw = readFileSync(join(dir, 'sw.js'), 'utf8').replace(`const BUILD_ID = '${buildId}'`, `const BUILD_ID = '${buildId}${suffix}'`);
   writeFileSync(join(dir, 'sw.js'), sw);
-  const html = readFileSync(join(dir, 'index.html'), 'utf8').replace('name="gr-build" content="v2"', 'name="gr-build" content="v2b"');
+  const html = readFileSync(join(dir, 'index.html'), 'utf8').replace('name="gr-build" content="v2"', `name="gr-build" content="v2${suffix}"`);
   writeFileSync(join(dir, 'index.html'), html);
   return dir;
 }
@@ -110,7 +115,7 @@ async function waitFor(fn, ms, step = 150) {
   return -1;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const own = (keys) => keys.filter((k) => k !== OTHER);
+const own = (keys) => keys.filter((k) => k !== OTHER && k !== 'grmeta-v2-clients'); // (the worker's own client-id memo is not a build cache)
 
 async function main() {
   if (!args.includes('--skip-mirror')) await mirror();
@@ -145,8 +150,19 @@ async function main() {
   const expectedCache = 'snowline-' + buildId;
   const V2B_DIR = makeV2b(V2_DIR, buildId);
   const cacheB = expectedCache + 'b';
-
-  const server = await startSwapServer({ port, v1: V1_DIR, v2: V2_DIR, v2b: V2B_DIR, start: 'v1', log: (m) => note('server ' + m) });
+  const V2C_DIR = makeV2b(V2_DIR, buildId, 'c');
+  const audioId = distSw.match(/const AUDIO_ID = '([^']+)'/)?.[1];
+  const audioFiles = JSON.parse(distSw.match(/const AUDIO_FILES = (\[[^\]]*\])/)?.[1] || '[]');
+  check('build: dist/sw.js audio cache id + file list stamped (manifest + both BGMs)', !!audioId && audioId !== '__AUDIO_ID__' && audioFiles.includes('./audio/manifest.json') && audioFiles.includes('./audio/bgm-normal.m4a') && audioFiles.includes('./audio/bgm-pinch.m4a'), { audioId, n: audioFiles.length });
+  const audioCache = 'snowline-audio-' + audioId;
+  const audioReqs = []; // every request for audio that reached the server
+  const server = await startSwapServer({
+    port, v1: V1_DIR, v2: V2_DIR, v2b: V2B_DIR, extra: { v2c: V2C_DIR }, start: 'v1', log: (m) => note('server ' + m),
+    onRequest: ({ path, build }) => { if (/\/audio\/.*\.(m4a|json)/.test(path)) audioReqs.push({ path, build, t: Date.now() }); },
+  });
+  const SAVE = JSON.stringify({ v: 3, stars: [3, 2, 1, 0, 0], bestTime: [40, 55, 70, null, null], bestScore: [1234, 2345, 3456, 0, 0], mute: false, seenHints: {}, hats: [true, false, false, false, false], hat: 0, dailyBest: null, dailyStreak: null, audioHintSeen: true });
+  const saveKeep = (raw) => { try { const o = JSON.parse(raw); return JSON.stringify([o.stars, o.bestTime, o.bestScore, o.hats, o.hat]) === JSON.stringify([[3, 2, 1, 0, 0], [40, 55, 70, null, null], [1234, 2345, 3456, 0, 0], [true, false, false, false, false], 0]); } catch { return false; } };
+  const readSave = (p) => p.evaluate(() => localStorage.getItem('grs3'));
   const profile = mkdtempSync(join(tmpdir(), 'gr-sw-profile-'));
   const bt = browserName === 'webkit' ? webkit : chromium;
   const ctx = await bt.launchPersistentContext(profile, { viewport: { width: 420, height: 800 }, ...(browserName === 'chromium' ? { serviceWorkers: 'allow' } : {}) });
@@ -168,6 +184,8 @@ async function main() {
     // another project on the same origin (satoki252595.github.io/<other>/) has its own cache
     await A.evaluate(async (name) => { const c = await caches.open(name); await c.put(new Request('/other-project/data.json'), new Response('{"keep":true}')); }, OTHER);
     check(`other project's cache '${OTHER}' created`, (await state(A)).caches.includes(OTHER));
+    await A.evaluate((v) => localStorage.setItem('grs3', v), SAVE);
+    check("v1: known save written to localStorage['grs3']", (await readSave(A)) === SAVE);
     await A.screenshot({ path: join(OUT, `${browserName}-1-v1.png`) });
 
     // second tab left open on v1 across the swap
@@ -200,7 +218,12 @@ async function main() {
     await waitFor(async () => { const x = await state(A); return x.controlled && !x.caches.includes('gate-rush-v2') && x.caches.includes(expectedCache); }, 6000);
     s = await state(A);
     check("caches.keys() no longer contains 'gate-rush-v2'", !s.caches.includes('gate-rush-v2'), s.caches);
-    check('Gate Rush caches === [current build cache]', own(s.caches).length === 1 && own(s.caches)[0] === expectedCache, s.caches);
+    const audioReady = await waitFor(async () => (await state(A)).caches.includes(audioCache), 15000);
+    s = await state(A);
+    check('Gate Rush caches === [current build cache, audio cache]', own(s.caches).length === 2 && s.caches.includes(expectedCache) && s.caches.includes(audioCache), s.caches);
+    check('save survives v1 -> v2 (localStorage grs3: stars, scores, hats intact)', saveKeep(await readSave(A)) && saveKeep(await readSave(B)), await readSave(A));
+    const audioKeys = await A.evaluate(async (n) => (await (await caches.open(n)).keys()).map((r) => new URL(r.url).pathname.split('/').pop()).sort(), audioCache);
+    check('music is precached on install (own cache holds manifest + both BGMs + sfx)', audioReady >= 0 && audioKeys.includes('manifest.json') && audioKeys.includes('bgm-normal.m4a') && audioKeys.includes('bgm-pinch.m4a') && audioKeys.length === audioFiles.length, audioKeys);
     check(`other project's cache '${OTHER}' survives the v1 -> v2 activation`, s.caches.includes(OTHER), s.caches);
     check('page is v2 (title + gr-build meta)', kind(s.title) === 'v2' && s.meta === 'v2', { title: s.title, meta: s.meta });
     const ctl = await A.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return { active: r?.active?.scriptURL, state: r?.active?.state, waiting: !!r?.waiting, installing: !!r?.installing }; });
@@ -247,6 +270,18 @@ async function main() {
     check('offline: navigation still loads the cached v2 shell', offTitle && kind(offTitle) === 'v2', { offTitle, offErr });
     const offAssets = await A.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/assets/')).map((r) => r.name.split('/').pop()));
     check('offline: hashed JS asset loaded from cache', offAssets.length > 0, offAssets);
+    // second visit offline, with sound: the music comes from the cache (the server is unreachable)
+    const offAudio = await A.evaluate(async () => {
+      const out = {};
+      for (const f of ['manifest.json', 'bgm-normal.m4a', 'bgm-pinch.m4a', 'sfx/thud.m4a']) {
+        try { const r = await fetch('./audio/' + f); out[f] = r.ok ? (await r.arrayBuffer()).byteLength : -r.status; } catch (e) { out[f] = 'ERR ' + e; }
+      }
+      return out;
+    });
+    check('offline: manifest + both BGMs + an SFX are served from the cache', offAudio['manifest.json'] > 100 && offAudio['bgm-normal.m4a'] > 500000 && offAudio['bgm-pinch.m4a'] > 300000 && offAudio['sfx/thud.m4a'] > 1000, offAudio);
+    const decoded = await waitFor(async () => { const a = await A.evaluate(() => window.__dbg.audio()); return a.tracks?.normal?.decoded && a.tracks?.pinch?.decoded; }, 8000);
+    check('offline: the game itself loaded and decoded both BGMs (sound works on the second visit)', decoded >= 0, await A.evaluate(() => { const a = window.__dbg.audio(); return { normal: !!a.tracks?.normal?.decoded, pinch: !!a.tracks?.pinch?.decoded, status: a.status }; }));
+    check('offline: save still there', saveKeep(await readSave(A)));
     await A.screenshot({ path: join(OUT, `${browserName}-4-v2-offline.png`) });
     await ctx.setOffline(false);
 
@@ -261,6 +296,7 @@ async function main() {
     const sA0 = await state(A);
     check('v2b setup: A is playing stage 2 (v2, mode play)', sA0.mode === 'play' && sA0.meta === 'v2' && sA0.t > 0, { mode: sA0.mode, t: sA0.t, meta: sA0.meta });
     check('v2b setup: B is on the title (v2)', (await state(B)).mode === 'title');
+    const audioReqsBefore = audioReqs.length;
     note('swap -> v2b: ' + (await swap('v2b')).trim());
     await A.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => { r.update().catch(() => {}); }));
     const inst = await waitFor(async () => (await state(A)).caches.includes(cacheB), 10000);
@@ -276,12 +312,36 @@ async function main() {
     const msB2 = await waitFor(async () => { const x = await state(B); return x.meta === 'v2b' && x.marker === null; }, 8000);
     check('page on a safe screen (title) reloads itself into v2b', msB2 >= 0, { ms: msB2 });
     s = await state(A);
-    check(`other project's cache '${OTHER}' survives the v2 -> v2b activation; old build cache deleted`, s.caches.includes(OTHER) && !s.caches.includes(expectedCache) && own(s.caches).length === 1 && own(s.caches)[0] === cacheB, s.caches);
+    check(`other project's cache '${OTHER}' survives the v2 -> v2b activation; old build cache deleted; audio cache kept`, s.caches.includes(OTHER) && !s.caches.includes(expectedCache) && own(s.caches).length === 2 && s.caches.includes(cacheB) && s.caches.includes(audioCache), s.caches);
+    check('v2 -> v2b did not download the music again (audio cache is per audio content, not per build)', audioReqs.length === audioReqsBefore, audioReqs.slice(audioReqsBefore));
+    check('save survives v2 -> v2b', saveKeep(await readSave(A)) && saveKeep(await readSave(B)), await readSave(B));
     // the player leaves the stage for the stage select -> the pending update applies now
     await A.evaluate(() => window.__dbg.select());
     const msA2 = await waitFor(async () => { const x = await state(A); return x.meta === 'v2b' && x.marker === null; }, 8000);
     check('the playing page updates to v2b as soon as it reaches a safe screen (stage select)', msA2 >= 0, { ms: msA2 });
     await A.screenshot({ path: join(OUT, `${browserName}-6-v2b-after-select.png`) });
+
+    // ---- slow ack: v2b -> v2c while A is mid-stage and its main thread is blocked for 3.5 s (the ack window is 1.5 s) ----
+    await waitFor(async () => (await state(A)).mode === 'select' || (await state(A)).mode === 'title', 5000);
+    await A.evaluate(() => { window.__marker = 'A-before-slow'; window.__dbg.startStage(2); });
+    await sleep(1200);
+    const sS0 = await state(A);
+    check('slow-ack setup: A is playing stage 2 on v2b', sS0.mode === 'play' && sS0.meta === 'v2b' && sS0.t > 0, { mode: sS0.mode, meta: sS0.meta, t: sS0.t });
+    note('swap -> v2c: ' + (await swap('v2c')).trim());
+    const cacheC = expectedCache + 'c';
+    // fire the update check, then keep the page busy: the update message and the worker's wait time run while it cannot answer
+    await A.evaluate(() => { navigator.serviceWorker.getRegistration().then((r) => r.update().catch(() => {})); const t0 = performance.now(); while (performance.now() - t0 < 3500) { /* busy */ } });
+    const actC = await waitFor(async () => { const c = (await state(A)).caches; return c.includes(cacheC) && !c.includes(cacheB); }, 20000, 100);
+    check('slow-ack: v2c worker activated while the page was busy', actC >= 0, { ms: actC });
+    await sleep(2500);
+    const sS1 = await state(A);
+    check('slow-ack: a page that answers after the ack window while playing is NOT reloaded (same document, still play, still v2b)', sS1.marker === 'A-before-slow' && sS1.mode === 'play' && sS1.meta === 'v2b' && sS1.t > sS0.t, { marker: sS1.marker, mode: sS1.mode, meta: sS1.meta, t0: sS0.t, t1: sS1.t });
+    check('slow-ack: the late answer said "not safe" (update pending)', !!sS1.sw && sS1.sw.pending === true && sS1.sw.lastSafe === false, sS1.sw);
+    await A.evaluate(() => window.__dbg.select());
+    const msS = await waitFor(async () => { const x = await state(A); return x.meta === 'v2c' && x.marker === null; }, 8000);
+    check('slow-ack: the page updates to v2c when it reaches a safe screen', msS >= 0, { ms: msS });
+    check('save survives v2b -> v2c', saveKeep(await readSave(A)), await readSave(A));
+    check('audio still not downloaded again after three deploys', audioReqs.length === audioReqsBefore, audioReqs.slice(audioReqsBefore));
   } finally {
     await ctx.close().catch(() => undefined);
     server.close();

@@ -37,6 +37,10 @@ export interface HordeOpts {
   /** per lane: cells (rank * perRank + file, rank 0 = front) knocked out by a jackpot flood (flood.ts) */
   knock?: Uint8Array[];
   knockRanks?: number;
+  /** M3: per lane accumulated march phase (rad); when given the bob runs on it (rate follows the lane tempo) instead of the shader clock */
+  lanePh?: number[];
+  /** M3: per lane 0..1 white glint on the front ranks while the lane is RALLIED */
+  glint?: number[];
 }
 
 /** Partial front rank: which files (0..4) are filled when only k of 5 remain. */
@@ -53,7 +57,9 @@ export function layoutHorde(front: Crowd, back: Crowd, lanes: HordeLane[], drawn
     const lc = laneCentre(li);
     const ranks = Math.ceil(count / HORDE.perRank);
     const frontN = count - (ranks - 1) * HORDE.perRank;
-    const rate = f <= 6 ? 2 : 1; // the march doubles inside the sprint zone
+    const rate = o.lanePh ? 0 : f <= 6 ? 2 : 1; // the march doubles inside the sprint zone (with lanePh the phase carries it)
+    const lph = o.lanePh ? o.lanePh[li] : 0;
+    const gl = o.glint ? o.glint[li] : 0;
     const holes = o.holes[li];
     const regen = o.regen[li];
     const knock = o.knock ? o.knock[li] : null;
@@ -75,9 +81,9 @@ export function layoutHorde(front: Crowd, back: Crowd, lanes: HordeLane[], drawn
         }
         const z = zr + (j2 - 0.5) * 0.12;
         const s = HORDE.scale * (0.94 + j3 * 0.12);
-        let tint = r < 3 ? 0 : -(2 + Math.min(0.24, (r - 2) * 0.03));
+        let tint = r < 3 ? (gl > 0 && r < 4 ? -gl * (0.22 + 0.2 * hash(li + r, c, 5)) : 0) : -(2 + Math.min(0.24, (r - 2) * 0.03));
         const yaw = (j2 - 0.5) * 0.35;
-        const ph = r * 0.55 + c * 0.3 + j1 * 0.6;
+        const ph = r * 0.55 + c * 0.3 + j1 * 0.6 + lph;
         if (target === front) { if (nf < front.capacity) front.set(nf++, x, groundY(z), -ZK * z, s, ph, yaw, tint, 1, rate); }
         else if (nb < back.capacity) back.set(nb++, x, groundY(z), -ZK * z, s, ph, yaw, tint, 1, rate);
       }

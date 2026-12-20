@@ -8,7 +8,8 @@ import { ICON } from './icons';
 import type { SoundHub } from './sound';
 
 export type Tier = 0 | 1 | 2;
-export interface HudLane { tier: Tier; /** front distance: 1 = rim, 0 = breach */ frac: number; cleared: boolean }
+/** M3 tempo glyph of a lane: 0 none, 1 rushing (red double chevron), 2 sleeping (zzz); `ann` = it is the UPCOMING wave (blinks) */
+export interface HudLane { tier: Tier; /** front distance: 1 = rim, 0 = breach */ frac: number; cleared: boolean; tempo?: 0 | 1 | 2; ann?: boolean }
 export interface HudState {
   hearts: number; heartsMax: number; horde: number; hordeMax: number;
   lanes: HudLane[];
@@ -17,6 +18,9 @@ export interface HudState {
   /** cannon marker x in CSS px relative to #stage (preferred when given) */
   markerX?: number;
   sound: SoundState;
+  /** R2.2: another fort-band message (start / drag line) is shown: the silent-sound line waits (one fort-band message at a
+   *  time; the first tap that starts the stage also brings the sound back, and the "?" badge stays on the speaker) */
+  soundHintWait?: boolean;
 }
 export interface LaneColumn { x0: number; x1: number }
 export interface HudTheme { fog: string; accent: string }
@@ -40,7 +44,7 @@ export interface HudApi {
 const TIER_ICON = [ICON.chevron1, ICON.chevron2, ICON.skull];
 const TIER_NAME = ['あんぜん', 'ちゅうい', 'きけん'];
 
-interface Seg { el: HTMLElement; fill: HTMLElement; ico: HTMLElement; state: string; frac: number }
+interface Seg { el: HTMLElement; fill: HTMLElement; ico: HTMLElement; tm: HTMLElement; state: string; frac: number; tmKey: string }
 interface Pip { el: HTMLElement; f: HTMLElement; v: number }
 
 export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
@@ -75,18 +79,36 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
     // slim read-only gauge (QA C11): lane number 1-4 (the lose screen says 「2ばんが とっぱされた」), a thin track
     // whose fill is the front distance, and the tier glyph; no button chrome
     const s = h('div', 'gr-seg',
-      `<span class="gr-seg-num">${i + 1}</span><span class="gr-seg-track"><span class="gr-seg-fill"></span><span class="gr-seg-glow"></span></span><span class="gr-seg-ico"></span>`);
+      `<span class="gr-seg-num">${i + 1}</span><span class="gr-seg-track"><span class="gr-seg-fill"></span><span class="gr-seg-glow"></span></span><span class="gr-seg-ico"></span><span class="gr-seg-tm" data-tm=""></span>`);
     s.setAttribute('role', 'img');
     s.setAttribute('data-seg', String(i));
     clock.appendChild(s);
-    return { el: s, fill: s.querySelector('.gr-seg-fill') as HTMLElement, ico: s.querySelector('.gr-seg-ico') as HTMLElement, state: '', frac: -1 };
+    return { el: s, fill: s.querySelector('.gr-seg-fill') as HTMLElement, ico: s.querySelector('.gr-seg-ico') as HTMLElement, tm: s.querySelector('.gr-seg-tm') as HTMLElement, state: '', frac: -1, tmKey: '' };
   });
   const marker = h('div', 'gr-marker',
     `<svg viewBox="0 0 22 16" aria-hidden="true"><path d="M11 1.5L20.5 14.5H1.5z" fill="#2F7DFF" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 1.5L20.5 14.5H1.5z" fill="none" stroke="#14234B" stroke-width="1" stroke-linejoin="round" opacity=".7"/></svg>`);
   marker.setAttribute('data-hud', 'marker');
   clock.appendChild(marker);
 
-  el.append(hearts, horde, corner, clock);
+  // D11: while the stage runs silent (iOS interruption; a drag is not a gesture, so only a tap can bring the sound
+  // back) one line in the fort band says so. It is shown after 0.4 s of continuous 'off' (no flicker on short
+  // transitions), never when the player muted, and goes away as soon as audio runs. Not interactive (a tap anywhere
+  // unlocks audio through the input / #app pointerup hooks).
+  const hint = h('div', 'gr-snd-hint', 'タップで おとを もどす');
+  hint.setAttribute('data-hud', 'sound-hint');
+  hint.setAttribute('role', 'status');
+  let hintTimer: ReturnType<typeof setTimeout> | null = null;
+  let hintWait = false;
+  const syncHint = (s: string): void => {
+    if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+    if (s !== 'off' || hintWait) { hint.classList.remove('is-on'); return; }
+    hintTimer = setTimeout(() => { hintTimer = null; if (hub.state === 'off' && !hintWait) hint.classList.add('is-on'); }, 400);
+  };
+  hub.onChange(syncHint);
+  // R2.1: also from the state the HUD is built in (audio already 'off' before any change was announced)
+  syncHint(hub.state);
+
+  el.append(hearts, horde, corner, clock, hint);
 
   // ---- hearts ----
   let pips: Pip[] = [];
@@ -161,6 +183,9 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
 
   const api: HudApi = {
     update(s) {
+      // R2.2: the silent-sound line waits while another fort-band message is shown
+      const wait = !!s.soundHintWait;
+      if (wait !== hintWait) { hintWait = wait; syncHint(hub.state); }
       // hearts
       const max = clamp(Math.round(s.heartsMax || 5), 1, 8);
       if (max !== pipMax) buildHearts(max);
@@ -191,6 +216,15 @@ export function createHud(root: HTMLElement, hub: SoundHub): HudApi {
           seg.el.setAttribute('data-t', st);
           seg.ico.innerHTML = st === 'c' ? ICON.check : TIER_ICON[Number(st)];
           seg.el.setAttribute('aria-label', `${i + 1}ばん ${st === 'c' ? 'クリア' : TIER_NAME[Number(st)]}`);
+        }
+        // M3 tempo glyph (rush / zzz), blinking while it is the announced next wave
+        const tk = L.cleared || !L.tempo ? '' : `${L.tempo}${L.ann ? 'a' : ''}`;
+        if (tk !== seg.tmKey) {
+          seg.tmKey = tk;
+          seg.tm.setAttribute('data-tm', tk);
+          seg.tm.innerHTML = tk[0] === '1' ? ICON.rush : tk[0] === '2' ? '<b>z</b><b>z</b><b>z</b>' : '';
+          const nm = `${i + 1}ばん ${st === 'c' ? 'クリア' : TIER_NAME[Number(st)]}${tk[0] === '1' ? ' はやい' : tk[0] === '2' ? ' ねむい' : ''}`;
+          seg.el.setAttribute('aria-label', nm);
         }
         const f = L.cleared ? 0 : Math.round(clamp(L.frac, 0, 1) * 100) / 100;
         if (f !== seg.frac) { seg.frac = f; seg.fill.style.transform = `scaleX(${f})`; }

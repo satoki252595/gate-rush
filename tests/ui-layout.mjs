@@ -5,6 +5,8 @@
 //   - buttons do not overlap each other; key layout blocks do not overlap each other
 //   - every visible text >= 16 px (credits line excepted), titles >= 28 px, text not clipped by its card/button
 //   - lane-clock segments do not overlap; lane pills do not overlap; HUD items do not overlap
+//   - R2: a banner never covers a HUD item, result cards hide the HUD, star-condition lines stay inside the card,
+//     one tap on the lose card retries
 //   - callbacks fire synchronously inside the pointerup listener; the 150 ms double-tap guard holds
 // Exit code 1 on any failure.
 import fs from 'node:fs';
@@ -26,8 +28,15 @@ const STATES = [
   { id: 'win-final', q: 's=win&stars=3&stage=5&hat=4', wait: 1900 },
   { id: 'win-daily', q: 's=win&stars=2&daily=1&stage=2', wait: 1900 },
   { id: 'win-1star', q: 's=win&stars=1&next=1&stage=1', wait: 1900 },
+  // R2 A3: independent star conditions (clear / no damage / within par) with the reason under a missed star
+  { id: 'win-miss-dmg', q: 's=win&next=1&stage=3&cond=1,0,1&time=60', wait: 2300 },
+  { id: 'win-miss-par', q: 's=win&next=1&stage=2&cond=1,1,0&time=71.4', wait: 2300 },
+  { id: 'win-only-clear', q: 's=win&next=1&stage=5&cond=1,0,0&time=95', wait: 2300 },
+  { id: 'win-3-teaser', q: 's=win&next=1&stage=4&cond=1,1,1&time=60', wait: 2300 },
   { id: 'lose-near', q: 's=lose&left=12&lane=2' },
   { id: 'lose-all', q: 's=lose&left=46&lane=-1&stage=4' },
+  // R2 B6: the HUD (horde counter, hearts, buttons) is on when the lose card opens; the card must hide it
+  { id: 'lose-hud', q: 's=lose&left=9&lane=1&hud=1&stage=5', wait: 1200 },
   { id: 'resume', q: 's=resume' },
   { id: 'hud', q: 's=hud&tiers=0,1,2,3&fracs=1,.6,.3,0&hearts=3.5&max=6&horde=1234&sound=off' },
   { id: 'hud-8hearts', q: 's=hud&tiers=0,0,1,2&hearts=7.5&max=8&horde=12345' },
@@ -49,11 +58,76 @@ const BLOCKS = [
   '.gr-logo', '.gr-title-tap-in', '.gr-soundline', '.gr-title-row', '.gr-streak', '.gr-scr-snd',
   '.gr-sel-head', '.gr-daily-row', '.gr-sel-list', '.gr-hatrow',
   '.gr-pause-title', '.gr-pause-btns', '.gr-soundrow', '.gr-credits',
-  '.gr-col .gr-emblem', '.gr-win-title', '.gr-stars', '.gr-score', '.gr-win-line', '.gr-picks-wrap', '.gr-btnrow',
-  '.gr-emblem-wrap--lose .gr-emblem', '.gr-lose-title', '.gr-reason span', '.gr-left', '.gr-left-bar', '.gr-lose-btns',
+  '.gr-col .gr-emblem', '.gr-win-title', '.gr-stars', '.gr-starcaps', '.gr-scorerow', '.gr-score', '.gr-win-line', '.gr-picks-wrap', '.gr-btnrow',
+  '.gr-emblem-wrap--lose .gr-emblem', '.gr-lose-title', '.gr-reason span', '.gr-left', '.gr-left-bar', '.gr-beaten', '.gr-lose-btns',
   '.gr-resume-play', '.gr-resume-t', '.gr-toast',
   '.gr-hearts', '.gr-horde', '.gr-corner', '[data-hud="laneclock"]',
 ];
+
+/** R2.2: on the REAL game (index.html of the same server), stages 2-5 held for the first touch with audio off (no user
+ *  gesture yet, so the AudioContext is suspended), then just after the first touch: the start / drag line, the dig hint,
+ *  the silent-sound line and the ghost hand never overlap each other, and none of them covers the cannon, a gate plate
+ *  or the lane clock, at 375x549 / 402x714 / 440x796. The ghost box is the union of its press-and-drag path. */
+async function fortBand(browser, url) {
+  const fails = [];
+  for (const [w, h] of [[375, 549], [402, 714], [440, 796]]) {
+    const ctx = await browser.newContext({ deviceScaleFactor: 2, hasTouch: true, isMobile: true, viewport: { width: w, height: h } });
+    const page = await ctx.newPage();
+    await page.goto(`${url}/?fort-band`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__dbg && window.__dbg.mode === 'title', null, { timeout: 30000 });
+    await page.evaluate(() => localStorage.setItem('grs3', JSON.stringify({ v: 3, stars: [1, 1, 1, 1, 0], audioHintSeen: true, seenHints: {} })));
+    for (const id of [2, 3, 4, 5]) {
+      for (const phase of ['held', 'touched']) {
+        if (phase === 'held') {
+          await page.evaluate((n) => { localStorage.setItem('grs3', JSON.stringify({ v: 3, stars: [1, 1, 1, 1, 0], audioHintSeen: true, seenHints: {} })); window.__dbg.startStage(n, [], undefined, true); }, id);
+          await page.waitForTimeout(1800); // past the 1.4 s intro camera, the hint bubbles laid out
+        } else {
+          await page.keyboard.down(' '); await page.waitForTimeout(80); await page.keyboard.up(' ');
+          await page.waitForFunction(() => window.__dbg.state().t > 0.2, null, { timeout: 10000 }).catch(() => {});
+          // the key press was a user gesture (audio may run now): force the silent state, so the sound line is in the check
+          await page.evaluate(() => window.__game.audio.onHidden());
+          await page.waitForTimeout(900);
+        }
+        const boxes = {};
+        for (let k = 0; k < 6; k++) { // sample over the 2.6 s ghost cycle: hints are static, the ghost box grows to its path
+          const r = await page.evaluate(() => {
+            const vis = (e) => !!e && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' && Number(getComputedStyle(e).opacity) > 0.05;
+            const rect = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 ? [b.left, b.top, b.right, b.bottom] : null; };
+            const o = {};
+            for (const id2 of ['start', 'drag', 'dig']) { const e = document.querySelector(`[data-hint="${id2}"] .gr-hint-in`) || document.querySelector(`[data-hint="${id2}"]`); const p = e && e.closest('[data-hint]'); if (p && vis(p)) o[id2] = rect(e); }
+            const s = document.querySelector('[data-hud="sound-hint"]'); if (s && s.classList.contains('is-on')) o.sound = rect(s);
+            const g = document.querySelector('.gr-ghost'); const gh = g && g.querySelector('.gr-ghost-hand');
+            if (g && getComputedStyle(g).display !== 'none' && gh) o.ghost = rect(gh);
+            const c = window.__dbg.project('cannon'), cb = window.__dbg.project('cannonBase');
+            o.cannon = [c.x - 26, c.y - 10, c.x + 26, cb.y + 8];
+            const clock = document.querySelector('[data-hud="laneclock"]'); if (clock) o.clock = rect(clock);
+            for (let i = 0; i < 4; i++) { const q = window.__dbg.project('gate' + i); o['gate' + i] = [q.x - 30, q.y - 14, q.x + 30, q.y + 14]; }
+            return o;
+          });
+          for (const [k2, v] of Object.entries(r)) {
+            if (!v) continue;
+            if (!boxes[k2]) boxes[k2] = v.slice();
+            else if (k2 === 'ghost') boxes[k2] = [Math.min(boxes[k2][0], v[0]), Math.min(boxes[k2][1], v[1]), Math.max(boxes[k2][2], v[2]), Math.max(boxes[k2][3], v[3])];
+            else boxes[k2] = v;
+          }
+          await page.waitForTimeout(450);
+        }
+        const hit = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
+        const hints = ['start', 'drag', 'dig', 'sound', 'ghost'].filter((k2) => boxes[k2]);
+        for (let i = 0; i < hints.length; i++) for (let j = i + 1; j < hints.length; j++) {
+          if (hit(boxes[hints[i]], boxes[hints[j]])) fails.push(`${w}x${h} S${id} ${phase}: ${hints[i]} overlaps ${hints[j]} (${boxes[hints[i]].map(Math.round)} / ${boxes[hints[j]].map(Math.round)})`);
+        }
+        for (const k2 of hints.filter((x) => x !== 'ghost')) {
+          for (const o of ['cannon', 'clock', 'gate0', 'gate1', 'gate2', 'gate3']) if (boxes[o] && hit(boxes[k2], boxes[o])) fails.push(`${w}x${h} S${id} ${phase}: ${k2} covers ${o}`);
+        }
+        await page.screenshot({ path: path.join(OUT, `fortband-${w}x${h}-s${id}-${phase}.png`) });
+        console.log(`fort band ${w}x${h} S${id} ${phase}: ${hints.join(', ') || '-'}`);
+      }
+    }
+    await ctx.close();
+  }
+  return fails;
+}
 
 async function startServer() {
   if (process.env.UI_QA_URL) return { url: process.env.UI_QA_URL.replace(/\/$/, ''), close: async () => {} };
@@ -67,7 +141,7 @@ async function startServer() {
 function audit(blocks) {
   const W = innerWidth, H = innerHeight, fails = [];
   const SINGLE = '.gr-btn, .gr-ibtn, .gr-title-text, .gr-resume-t, .gr-title-tap-in, .gr-reason, .gr-left, .gr-score, .gr-win-line, '
-    + '.gr-picks-lbl, .gr-pick-name, .gr-stage-name, .gr-stage-meta, .gr-daily-txt, .gr-daily-side, .gr-hatcell, .gr-hatrow-lbl, '
+    + '.gr-picks-lbl, .gr-pick-name, .gr-stage-name, .gr-stage-next, .gr-starcap, .gr-beaten, .gr-stage-meta, .gr-daily-txt, .gr-daily-side, .gr-hatcell, .gr-hatrow-lbl, '
     + '.gr-toast, .gr-streak, .gr-title-row, .gr-logo-en, .gr-hud, .gr-lab-in, .gr-banner-in, .gr-pop, .gr-soundrow';
   const vis = (el) => {
     const r = el.getBoundingClientRect();
@@ -153,6 +227,27 @@ function audit(blocks) {
     if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.boxShadow !== 'none') fails.push(`lane clock ${i + 1}: segment has button chrome`);
     const tr = s.querySelector('.gr-seg-track');
     if (!tr || tr.getBoundingClientRect().height > 12) fails.push(`lane clock ${i + 1}: track missing or thicker than 12 px`);
+  });
+  // R2 rules: (1) a banner (FEVER! etc.) never covers a HUD item (sound / menu buttons, horde counter, hearts);
+  // (2) a result card hides the HUD completely (the lose emblem used to sit on the horde counter);
+  // (3) the star-condition lines are inside the card column and the page, one line each
+  const hudItems = ['sound', 'menu', 'horde', 'hearts'].map((n) => [n, document.querySelector('[data-hud="' + n + '"]')]);
+  document.querySelectorAll('[data-banner]').forEach((b) => {
+    const bi = b.querySelector('.gr-banner-in');
+    const br = bi && vis(bi);
+    if (!br) return;
+    for (const [n, e] of hudItems) { const hr = e && vis(e); if (hr && inter(br, hr) > 1) fails.push('banner covers the HUD ' + n); }
+  });
+  if (document.querySelector('[data-screen="win"], [data-screen="lose"]')) {
+    for (const [n, e] of hudItems) { const hr = e && vis(e); if (hr) fails.push('result screen open but HUD ' + n + ' is visible'); }
+    const hud = document.querySelector('.gr-hud');
+    if (hud && vis(hud)) fails.push('result screen open but the HUD layer is visible');
+  }
+  document.querySelectorAll('.gr-starcap').forEach((c) => {
+    const r = vis(c), col = c.closest('.gr-col');
+    if (!r || !col) return;
+    const cr = col.getBoundingClientRect();
+    if (r.left < cr.left - 1 || r.right > cr.right + 1 || r.left < 0 || r.right > W || r.bottom > 0.8 * H) fails.push('star caption outside the card: ' + c.textContent);
   });
   const reason = document.querySelector('.gr-reason span');
   if (reason && vis(reason) && /L\d/.test(reason.textContent)) fails.push(`lose reason uses lane codes: "${reason.textContent}"`);
@@ -262,6 +357,22 @@ async function behaviour(page, url) {
   e = await last();
   if (!e || e.name !== 'resume' || e.ev !== 'pointerup') fails.push(`pause resume: got ${JSON.stringify(e)}`);
 
+  // lose: tapping the card (not a button) retries - R2.1: only after the card's entrance (700 ms); an earlier tap is
+  // ignored. The stage-select button does not retry
+  await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
+  await page.waitForTimeout(250);
+  await page.touchscreen.tap(187, 60);
+  e = await last();
+  if (e && e.name === 'retry') fails.push(`lose card tap at 250 ms: expected nothing (not armed yet), got ${JSON.stringify(e)}`);
+  await page.waitForTimeout(700);
+  await page.touchscreen.tap(187, 60);
+  e = await last();
+  if (!e || e.name !== 'retry' || e.ev !== 'pointerup') fails.push(`lose card tap after the entrance: expected retry@pointerup, got ${JSON.stringify(e)}`);
+  await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
+  await page.waitForTimeout(250);
+  await tap('[data-screen="lose"] [data-action="select"]');
+  e = await last();
+  if (!e || e.name !== 'select') fails.push(`lose select button: expected select, got ${JSON.stringify(e)}`);
   // lose retry, resume overlay
   await page.goto(`${url}/dev/ui.html?s=lose&left=8`);
   await page.waitForTimeout(250);
@@ -307,6 +418,8 @@ try {
   if (!ONLY) {
     const bf = await behaviour(page, srv.url);
     for (const fl of bf) { report.push(`behaviour: ${fl}`); failCount++; }
+    const ff = await fortBand(browser, srv.url);
+    for (const fl of ff) { report.push(`fort band: ${fl}`); failCount++; }
   }
 } finally {
   await browser.close();

@@ -77,6 +77,12 @@ export class Cannon {
   private recoilT = 0;
   private hurtT = 0;
   private hat = -1;
+  /** R2 FEVER show: gold look (0..1), scale kick (0..1), meshes to tint, golden rings around the snowman */
+  private goldK = 0;
+  private popK = 0;
+  private spinT = 0;
+  private readonly goldMats: THREE.ShaderMaterial[] = [];
+  private readonly rings: THREE.Mesh[] = [];
   /** barrel tip in local space (for muzzle FX) */
   readonly muzzle = new THREE.Vector3();
 
@@ -116,6 +122,7 @@ export class Cannon {
     parts.push(paint(knot, PAL.red, PAL.redSh));
     const main = toonMesh(merge(parts), hull(parts), { outlineColor: PAL.navy, outlineWidth: 0.06, hi: 0.78 });
     this.body.add(main.group);
+    this.goldMats.push(main.mat);
 
     // ---- scarf tails (flap 2 Hz, faster while firing)
     const tails: THREE.BufferGeometry[] = [];
@@ -159,6 +166,20 @@ export class Cannon {
     bparts.push(paint(hole, '#0A1430', '#0A1430'));
     const btm = toonMesh(merge(bparts), hull([tube, lip, band, band2]), { outlineColor: PAL.navy, outlineWidth: 0.06, hi: 0.72 });
     this.barrel.add(btm.group);
+    this.goldMats.push(btm.mat);
+    // FEVER armour: two golden rings around the snowman (hidden until the FEVER show / FEVER state)
+    for (const [r, y, tube] of [[0.98, bc.y - 0.1, 0.075], [0.82, bc.y + 0.5, 0.055]] as const) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r, tube, 8, 36),
+        new THREE.MeshBasicMaterial({ color: PAL.goldHi, transparent: true, opacity: 0, depthWrite: false, fog: false }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, y, 0);
+      ring.renderOrder = 4;
+      ring.visible = false;
+      this.rings.push(ring);
+      this.body.add(ring);
+    }
     this.barrel.position.set(0, bc.y + 0.62, -0.34);
     this.barrel.rotation.x = -(56 * Math.PI) / 180;
     // hat slot: on the crown, in front of the barrel (camera side), tilted jauntily
@@ -198,6 +219,8 @@ export class Cannon {
   /** call on every shot event: mouth opens, recoil */
   shot(): void { this.shotT = 0.075; this.recoilT = 0.08; }
   hurt(): void { this.hurtT = 0.4; }
+  /** FEVER show (render/fever-show.ts): gold look 0..1 and a transient scale kick 0..1 */
+  setGold(k: number, pop = 0): void { this.goldK = k; this.popK = pop; }
 
   setHat(i: number): void {
     if (i === this.hat) return;
@@ -242,8 +265,19 @@ export class Cannon {
     // recoil: barrel kicks back along its axis, body squashes (easeOutBack-ish)
     this.recoilT = Math.max(0, this.recoilT - dt);
     const k = this.recoilT > 0 ? Math.sin((this.recoilT / 0.08) * Math.PI) : 0;
-    this.barrel.scale.set(1, 1 - 0.1 * k, 1);
-    this.body.scale.set(1 + 0.03 * k, 1 - 0.05 * k, 1 + 0.03 * k);
+    // gold: a bigger barrel, golden body tint, spinning rings; popK is the entry kick of the FEVER show
+    const gk = this.goldK, pk = this.popK;
+    this.barrel.scale.set(1 + 0.3 * gk + 0.25 * pk, 1 - 0.1 * k + 0.22 * gk + 0.25 * pk, 1 + 0.3 * gk + 0.25 * pk);
+    this.body.scale.set(1 + 0.03 * k + 0.22 * pk, 1 - 0.05 * k + 0.22 * pk, 1 + 0.03 * k + 0.22 * pk);
+    for (const m of this.goldMats) (m.uniforms.uMatTint.value as THREE.Vector4).set(1, 0.8, 0.22, (m === this.goldMats[1] ? 0.7 : 0.38) * gk + 0.25 * pk);
+    this.spinT += dt;
+    this.rings.forEach((r, i) => {
+      r.visible = gk > 0.01;
+      (r.material as THREE.MeshBasicMaterial).opacity = Math.min(1, gk * 1.1) * (0.8 + 0.2 * Math.sin(this.spinT * 9 + i * 2));
+      r.rotation.x = Math.PI / 2 + 0.16 * Math.sin(this.spinT * 6 + i * 2.1);
+      r.rotation.y = 0.16 * Math.cos(this.spinT * 6 + i * 2.1);
+      r.scale.setScalar(1 + 0.3 * pk * (i + 1));
+    });
     for (const m of this.flapMats) m.uniforms.uFlapFreq.value = Math.PI * 2 * (s.firing ? 4 : 2);
     // ring
     const u = this.ringMat.uniforms;

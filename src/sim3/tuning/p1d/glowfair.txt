@@ -1,0 +1,3 @@
+stage 1: best reading plan 87% [idle|s30|def:always|rotate|pop:plug] vs best glow-ignoring plan 71% [ignore|s30|def:always|rotate|pop:plug] -> 16 points (fresh 300 seeds; picked on 100)
+stage 2: best reading plan 87% [idle|s30|def:always|topup|pop:plug] vs best glow-ignoring plan 67% [ignore|s30|def:always|rotate|pop:plug] -> 20 points (fresh 300 seeds; picked on 100)
+stage 3: best reading plan 89% [idle|s30|def:always|topup|pop:plug] vs best glow-ignoring plan 70% [ignore|s30|def:always|rotate|pop:plug] -> 20 points (fresh 300 seeds; picked on 100)

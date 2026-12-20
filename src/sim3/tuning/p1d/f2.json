@@ -1,0 +1,35 @@
+[
+ {
+  "label": "kill0.5 ease.2 Fr x1.1",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.03,
+   "FRONT_DOWN": 0.012,
+   "FRONT_KILL": 0.5,
+   "CASTLE_EASE": 0.2
+  },
+  "fr": 1.1
+ },
+ {
+  "label": "kill0.5 ease.2 Fr x1.25",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.03,
+   "FRONT_DOWN": 0.012,
+   "FRONT_KILL": 0.5,
+   "CASTLE_EASE": 0.2
+  },
+  "fr": 1.25
+ },
+ {
+  "label": "kill0.5 ease.2 Fr x1.4",
+  "K": {
+   "F0": 0.6,
+   "FRONT_UP": 0.03,
+   "FRONT_DOWN": 0.012,
+   "FRONT_KILL": 0.5,
+   "CASTLE_EASE": 0.2
+  },
+  "fr": 1.4
+ }
+]

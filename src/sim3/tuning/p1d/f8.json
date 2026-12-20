@@ -1,0 +1,46 @@
+[
+ {
+  "label": "ratio up0.014 dn0.014 k0.3 F0 0.6",
+  "K": {
+   "FRONT_MODE": "ratio",
+   "F0": 0.6,
+   "FRONT_UP": 0.014,
+   "FRONT_DOWN": 0.014,
+   "FRONT_KILL": 0.3,
+   "OVERRUN": 0.25
+  }
+ },
+ {
+  "label": "ratio up0.02 dn0.014 k0.35 F0 0.6",
+  "K": {
+   "FRONT_MODE": "ratio",
+   "F0": 0.6,
+   "FRONT_UP": 0.02,
+   "FRONT_DOWN": 0.014,
+   "FRONT_KILL": 0.35,
+   "OVERRUN": 0.25
+  }
+ },
+ {
+  "label": "ratio up0.02 dn0.016 k0.4 F0 0.62",
+  "K": {
+   "FRONT_MODE": "ratio",
+   "F0": 0.62,
+   "FRONT_UP": 0.02,
+   "FRONT_DOWN": 0.016,
+   "FRONT_KILL": 0.4,
+   "OVERRUN": 0.25
+  }
+ },
+ {
+  "label": "ratio up0.025 dn0.014 k0.3 F0 0.6",
+  "K": {
+   "FRONT_MODE": "ratio",
+   "F0": 0.6,
+   "FRONT_UP": 0.025,
+   "FRONT_DOWN": 0.014,
+   "FRONT_KILL": 0.3,
+   "OVERRUN": 0.25
+  }
+ }
+]

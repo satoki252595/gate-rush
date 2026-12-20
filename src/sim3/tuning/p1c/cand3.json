@@ -1,0 +1,80 @@
+{
+ "note": "P1c candidate 3: cand2 + S1 Fr 665, S2 Fr 610, S2 goldStar 0.31",
+ "P": {
+  "1": {
+   "Fr": 665,
+   "R0": 26000,
+   "glow": {
+    "first": [
+     3,
+     8
+    ],
+    "len": 3,
+    "tele": 3,
+    "gap": [
+     1.5,
+     4
+    ],
+    "mult": 4,
+    "open": true
+   },
+   "goldStar": 0.3
+  },
+  "2": {
+   "Fr": 610,
+   "R0": 21600,
+   "glow": {
+    "first": [
+     3,
+     8
+    ],
+    "len": 3,
+    "tele": 3,
+    "gap": [
+     1.5,
+     4
+    ],
+    "mult": 4,
+    "open": true
+   },
+   "swing": {
+    "every": 12
+   },
+   "sortie": {
+    "first": [
+     12,
+     15
+    ],
+    "every": [
+     6,
+     9
+    ],
+    "squad": [
+     20,
+     36
+    ],
+    "warn": 3
+   },
+   "goldStar": 0.31
+  },
+  "3": {
+   "Fr": 650,
+   "R0": 18000,
+   "glow": {
+    "first": [
+     3,
+     8
+    ],
+    "len": 3,
+    "tele": 3,
+    "gap": [
+     1.5,
+     4
+    ],
+    "mult": 4,
+    "open": true
+   },
+   "goldStar": 0.3
+  }
+ }
+}

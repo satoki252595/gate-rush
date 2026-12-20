@@ -1,10 +1,13 @@
 # Credits
 
-Third-party audio used by Gate Rush: Snow Line (ゆきのとりで). Every item is CC0 or CC BY. The licence was checked on
-the source page on 2026-12-17, and the statement found there is quoted below. The game shows the CC BY items (title,
-author, licence) on the pause menu through `audio.credits()`, which reads `public/audio/manifest.json`, with a link to
-the full credits page `public/credits.html` (served as `./credits.html`: sources, licence links, changes made).
-Keep `public/credits.html` in step with this file when a track or sample changes.
+Third-party audio used by ゲートラッシュ (Gate Rush). Every item is CC0 or CC BY. The licence was checked on the
+source page on 2026-12-17, and the statement found there is quoted below. In the game, the title screen's クレジット
+button opens `credits.html` (`public/credits.html`) inside the game, with a もどる button back to the title; the page
+lists every item below with its title, author, source, licence link and the changes made, and is also reachable on its
+own at `credits.html` next to the game. Keep `public/credits.html` in step with this file when a track or sample
+changes (`tests/credits.test.ts` checks the page against the audio manifest, `public/audio/manifest.json`: every
+item with its title, author, links and licence, and the same notes on what was changed). The list of
+every shipped file with its origin and licence is `LICENSES.md` (`tools/release/licenses.mjs`).
 
 ## Music
 
@@ -57,7 +60,7 @@ Licence statements found:
 ## Visual art
 
 All visual art is original and was made for this project. The 3D models, textures, effects and screens are built in
-code (`src/render/`, `src/ui/`). The title diorama (`public/art/title-diorama.jpg`), the win and lose emblems
-(`public/art/emblem-win.jpg`, `public/art/emblem-lose.jpg`) and the app icons (`public/icons/`) are rendered
-in-engine from the same models by `dev/art.ts` + `dev/art.shoot.mjs` (reproducible). No third-party images or fonts are
-shipped and no AI-generated pictures are used. The v1 key art, emblems and icons were removed.
+code (`src/game3/render/`, the screens in `index.html`). The app icons (`public/icons/`) and the social card
+(`public/social-card.jpg`) are rendered in-engine from the same models by `tools/release/shoot-icons.mjs`
+(reproducible). No third-party images or fonts are shipped (the page uses the device's fonts) and no AI-generated
+pictures are used. The earlier versions' key art, emblems and icons are no longer shipped.

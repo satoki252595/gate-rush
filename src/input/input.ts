@@ -20,6 +20,23 @@ export interface InputConfig {
   ready: () => boolean;
   pageH: () => number;
   pageW: () => number;
+  /** steering range |targetX| <= xMax (default the v2 sim K.X_MAX); the v3 game passes its own (5.2) */
+  xMax?: number;
+  /** v3: a new FEVER flick is accepted in the SAME touch once ready() has gone false and true again since the last
+   *  flick (a held thumb pops every FEVER); default false = the live rule, one flick per touch */
+  rearmFlick?: boolean;
+  /** v3 telemetry: a flick-shaped stroke that was not accepted (FEVER not ready, or already used), at most once / 400 ms */
+  onFlickReject?: () => void;
+  /** v3 (P2d): the flick shape, dy > flickRatio * |dx| (default 2, the live rule; v3 passes 1.2: a right thumb flicks
+   *  down AND sideways) */
+  flickRatio?: number;
+  /** v3 (P2d): ring tap radius around the cannon in CSS px (default STEER.RING_R) */
+  ringR?: number;
+  /** v3 (P2d): a tap that starts inside one of these page rects (the FEVER gauge, the FEVER chip) pops like the ring */
+  tapPopRects?: () => { left: number; top: number; right: number; bottom: number }[];
+  /** v3 (P2d): while FEVER is ready, a fast stroke with a big vertical part that is NOT a valid flick (upward, or too
+   *  sideways) - the game answers it (the flick ghost shakes); at most once / 500 ms */
+  onFlickMiss?: () => void;
 }
 
 export interface InputFrame { touch: boolean; x: number; flick: boolean }
@@ -63,6 +80,10 @@ export const STEER = {
   FLICK_PX: 48,
   FLICK_MS: 250,
   EDGE_PX: 16,
+  /** a touch that has delivered no event for this long is presumed lost (its up/cancel never came): a new primary
+   *  pointerdown takes over. A live finger, even a resting one, is never primary while another is down (iOS marks
+   *  the second finger non-primary), so this only ever frees a dead pointer. */
+  STALE_MS: 1000,
 } as const;
 
 export class InputController {
@@ -83,6 +104,9 @@ export class InputController {
   onGesture: (() => void) | null = null;
   private cfg: InputConfig | null = null;
   private pid: number | null = null;
+  /** time of the last event of the active pointer; a pointer silent for STALE_MS (or one that lost its capture) is stale */
+  private lastEvT = 0;
+  private captureLost = false;
   private steer = false;
   private startX = 0;
   private startY = 0;
@@ -93,6 +117,11 @@ export class InputController {
   private ringCandidate = false;
   private flickPending = false;
   private flickUsed = false;
+  private missT = -1e9;
+  /** rearmFlick: ready() has been false since the last accepted flick */
+  private flickArm = false;
+  private rejT = -1e9;
+  private acceptT = -1e9;
   private hist: { t: number; x: number; y: number }[] = [];
   // rest detection (time based)
   private anchorX = 0;
@@ -115,13 +144,26 @@ export class InputController {
     this.viewW = host.viewW ?? (() => window.innerWidth);
     const opt = { passive: false } as AddEventListenerOptions;
     el.addEventListener('pointerdown', (e) => this.onDown(e as PointerEvent), opt);
+    // wide screens (a tablet in landscape, a desktop window): the game is a centred portrait column; a touch in the
+    // side margins steers too (the thumbs rest there), exactly like a touch on the column
+    win.addEventListener('pointerdown', (e) => {
+      const t = e.target as Node | null;
+      if (typeof el.contains === 'function' && !(t && el.contains(t))) this.onDown(e as PointerEvent);
+    }, opt);
     win.addEventListener('pointermove', (e) => this.onMove(e as PointerEvent), opt);
     win.addEventListener('pointerup', (e) => this.onUp(e as PointerEvent), opt);
     win.addEventListener('pointercancel', (e) => this.onUp(e as PointerEvent, true), opt);
+    // the capture of the active pointer was dropped (element removed, browser took the touch ...): if its end event
+    // never comes either, the next primary pointerdown may take over at once. Steering continues meanwhile.
+    win.addEventListener('lostpointercapture', (e) => { if ((e as PointerEvent).pointerId === this.pid) this.captureLost = true; });
     for (const g of ['gesturestart', 'gesturechange', 'gestureend']) doc.addEventListener(g, (e) => e.preventDefault(), opt);
     doc.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
     doc.addEventListener('dblclick', (e) => e.preventDefault(), opt);
-    doc.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, opt);
+    // (a scrollable sheet, e.g. the credits, marks its scroller with data-scroll: its own touch scrolling must work)
+    doc.addEventListener('touchmove', (e) => {
+      const t = e.target as Element | null;
+      if (e.cancelable && !(t && t.closest && t.closest('[data-scroll]'))) e.preventDefault();
+    }, opt);
     win.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent, true));
     win.addEventListener('keyup', (e) => this.onKey(e as KeyboardEvent, false));
   }
@@ -135,7 +177,7 @@ export class InputController {
   setTravel(travelPerU: number): void { if (this.cfg) this.cfg.travelPerU = travelPerU; }
 
   release(): void {
-    this.down = false; this.pid = null; this.steer = false; this.flickPending = false; this.hist.length = 0; this.keyFire = false;
+    this.down = false; this.pid = null; this.captureLost = false; this.steer = false; this.flickPending = false; this.hist.length = 0; this.keyFire = false;
     this.ringCandidate = false; this.moveDir = 0; this.steps.length = 0;
   }
 
@@ -151,10 +193,18 @@ export class InputController {
   private onDown(e: PointerEvent): void {
     this.gesture();
     if (!this.enabled || !this.cfg || this.isUi(e)) return;
-    if (this.pid !== null) return; // extra touches ignored
+    if (this.pid !== null) {
+      // extra touches are ignored while the first one is live; a stale one (no event for STALE_MS, or its capture
+      // was lost) is dropped when a new PRIMARY pointer goes down, so a lost pointerup cannot kill steering
+      const stale = this.captureLost || this.now() - this.lastEvT > STEER.STALE_MS;
+      if (!(stale && e.isPrimary !== false)) return;
+      this.release();
+    }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     this.pid = e.pointerId;
+    this.captureLost = false;
+    this.lastEvT = this.now();
     try { (e.target as Element | null)?.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
     const now = this.now();
     this.down = true;
@@ -177,7 +227,9 @@ export class InputController {
     if (this.cfg.ready()) {
       const c = this.cfg.cannonPx();
       const r = this.el.getBoundingClientRect();
-      if (Math.hypot(e.clientX - r.left - c.x, e.clientY - r.top - c.y) <= STEER.RING_R) this.ringCandidate = true;
+      if (Math.hypot(e.clientX - r.left - c.x, e.clientY - r.top - c.y) <= (this.cfg.ringR ?? STEER.RING_R)) this.ringCandidate = true;
+      // v3: a tap on the FEVER gauge or chip pops too
+      for (const q of this.cfg.tapPopRects?.() ?? []) if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) this.ringCandidate = true;
     }
     if (!this.touchedOnce) { this.touchedOnce = true; this.onFirstTouch?.(); }
   }
@@ -186,6 +238,7 @@ export class InputController {
     if (e.pointerId !== this.pid || !this.cfg) return;
     e.preventDefault();
     const now = this.now();
+    this.lastEvT = now;
     let list: ArrayLike<PointerEvent> = [];
     try { list = e.getCoalescedEvents?.() ?? []; } catch { list = []; }
     for (let i = 0; i < list.length; i++) this.sample(list[i].clientX, list[i].clientY, now);
@@ -203,7 +256,7 @@ export class InputController {
     this.lastX = x;
     this.lastY = y;
     this.lastTouchY = y;
-    if (this.steer && dx !== 0) this.targetX = clamp(this.targetX + dx / cfg.travelPerU, -K.X_MAX, K.X_MAX);
+    if (this.steer && dx !== 0) { const xm = cfg.xMax ?? K.X_MAX; this.targetX = clamp(this.targetX + dx / cfg.travelPerU, -xm, xm); }
     // motion steps (rest detection for the assist)
     const step = x - this.anchorX;
     if (Math.abs(step) >= STEER.MOVE_PX) {
@@ -239,14 +292,26 @@ export class InputController {
     if ((!lh || now - lh.t > STEER.FLICK_MS) && y - prevY >= 0.75 * STEER.FLICK_PX) this.hist.push({ t: now - 17, x: prevX, y: prevY });
     this.hist.push({ t: now, x, y });
     while (this.hist.length > 2 && now - this.hist[0].t > STEER.FLICK_MS + 10) this.hist.shift();
-    if (!this.flickUsed && cfg.ready()) {
-      for (const h of this.hist) {
-        if (now - h.t > STEER.FLICK_MS) continue;
-        const fy = y - h.y, fx = x - h.x;
-        if (fy >= STEER.FLICK_PX && fy > 2 * Math.abs(fx)) {
-          this.flickPending = true; this.flickUsed = true; this.onFever?.();
-          break;
-        }
+    let flickShape = false, miss = false;
+    const ratio = cfg.flickRatio ?? 2;
+    for (const h of this.hist) {
+      if (now - h.t > STEER.FLICK_MS) continue;
+      const fy = y - h.y, fx = x - h.x;
+      if (fy >= STEER.FLICK_PX && fy > ratio * Math.abs(fx)) { flickShape = true; break; }
+      // (v3) a fast stroke with a big vertical part that is not a flick: up, or down but too sideways
+      if (Math.abs(fy) >= STEER.FLICK_PX && (fy < 0 || fy <= ratio * Math.abs(fx)) && Math.abs(fy) >= 0.5 * Math.abs(fx)) miss = true;
+    }
+    if (!flickShape && miss && cfg.onFlickMiss && !this.flickUsed && cfg.ready() && now - this.missT > 500) {
+      this.missT = now;
+      try { cfg.onFlickMiss(); } catch { /* feedback only */ }
+    }
+    if (flickShape) {
+      if (!this.flickUsed && cfg.ready()) {
+        this.flickPending = true; this.flickUsed = true; this.flickArm = false; this.acceptT = now; this.onFever?.();
+      } else if (cfg.onFlickReject && now - this.rejT > 400 && now - this.acceptT > STEER.FLICK_MS + 150) {
+        // (the rest of an accepted stroke is not a refused flick)
+        this.rejT = now;
+        try { cfg.onFlickReject(); } catch { /* telemetry only */ }
       }
     }
   }
@@ -262,6 +327,7 @@ export class InputController {
     }
     this.down = false;
     this.pid = null;
+    this.captureLost = false;
     this.ringCandidate = false;
     this.hist.length = 0;
   }
@@ -288,7 +354,7 @@ export class InputController {
     // keyboard (desktop testing): arrows / A-D steer at 9 u/s, space fires
     const kl = this.keys.has('arrowleft') || this.keys.has('a');
     const kr = this.keys.has('arrowright') || this.keys.has('d');
-    if (kl || kr) this.targetX = clamp(this.targetX + (kr ? 1 : -1) * 9 * dt, -K.X_MAX, K.X_MAX);
+    if (kl || kr) { const xm = cfg?.xMax ?? K.X_MAX; this.targetX = clamp(this.targetX + (kr ? 1 : -1) * 9 * dt, -xm, xm); }
     const keyTouch = this.keyFire || kl || kr;
     // lane assist: only while a finger that has really moved rests, and only along its last direction
     if (cfg && this.down && this.steer && cfg.stageId !== 4 && this.tapMoved && this.moveDir !== 0 && this.now() - this.lastMoveT >= this.restWindow()) {
@@ -297,6 +363,12 @@ export class InputController {
       if (cfg.stageId === 3 && cfg.split) c += cfg.split[lane] * STEER.S3_HALF;
       const d = c - this.targetX;
       if (Math.abs(d) <= STEER.ASSIST_BAND && Math.sign(d) === this.moveDir) this.targetX += d * (1 - Math.exp(-dt / STEER.ASSIST_TAU));
+    }
+    // rearm (v3): once FEVER has been spent (ready false) and is ready again, the held thumb may flick again; the old
+    // stroke's samples are dropped so one stroke never fires twice
+    if (cfg && cfg.rearmFlick && this.flickUsed) {
+      if (!cfg.ready()) this.flickArm = true;
+      else if (this.flickArm) { this.flickUsed = false; this.flickArm = false; this.hist = this.hist.slice(-1); }
     }
     const flick = this.flickPending;
     this.flickPending = false;

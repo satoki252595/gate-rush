@@ -3,6 +3,38 @@
 The balance contract (`src/sim/sim.js`, `src/sim/stages.js`) started as a byte-identical copy of the proven reference sim.
 v2 r1 changed it on purpose (balance QA: the casual wall on S3/S4 and Snowpack picks that made the player weaker); every
 change is listed under "Balance changes (v2 r1)" below. The bot CI (`npm run test:bots`) is 59/59 green on the new numbers.
+R2 changed it again (tension: reading the board must beat fixed and random patterns); see "Balance changes (R2)". Since R2
+`npm test` also runs the tension gates (`npm run test:tension`, GDD 12.2).
+
+## R2.2 follow-ups (re-check of R2.1)
+| Where | Before | R2.2 | Why |
+|---|---|---|---|
+| fort-band hints (`controller.ts`, `hud.ts`) | start line, dig bubble, silent-sound line and ghost hand placed independently | one fort-band message at a time: while the start / drag line or the ghost hand is shown the silent-sound line waits (the first tap that starts the stage also brings the sound back; the "?" badge stays); the dig hint starts at the first touch; field hints (dig, stand, regen, div) never drop into the fort band; a visible silent-sound line is reserved on the label slot board | on the SE the dig bubble sat on 「タッチで スタート」 and the ghost hand; with audio suspended the sound line covered 「スタート」. ui-layout now asserts no pairwise overlap (held and after the first touch, audio off, 3 phone sizes) |
+| line-break caption | 「とっぱ!」 11 px under the heart, on the lane pill while it held | 16 px, above the heart; the heart starts above the lane's count pill and holds at 1.05x | the game's minimum text size is 16 px; the caption sat on the pill |
+| pause / hidden-tab overlay during a held stage | a backdrop tap or Space / arrows / A / D counted as the first touch | the input is disabled while paused or hidden | after つづける the stage ran with no finger down |
+| tests | hold-check probed a pulsing opacity with fixed waits; starcap guarded 11 px | hold-check waits on game state and covers stage cards, つぎへ, もういちど, the lose card, pause やりなおす, the pause backdrop and the Daily card in Chromium and WebKit; starcap guards 16 px | flaky under load; the guard did not match the claim |
+
+## R2.1 follow-ups (director's re-check of R2)
+| Where | Before | R2.1 | Why |
+|---|---|---|---|
+| `controller.ts` begin() | only stage 1 held the sim until the first touch | every stage, every attempt (retry, next, Daily): no ticks, no tempo clock, no auto-fire until the first touch; hand + 「タッチで スタート」 (S2-S5) while held; the opening-rush cue on the intro clock, so it also plays while held | on S2 the clock started 0.55 s after the stage tap and a player who looked first met a rushing lane at the line after ~7 s (late starters 3 s / 5 s: S2 60 / 44 % in the sim). The sim and its gates are unchanged (bots start at t = 0); `__dbg.startStage` keeps the old behaviour on S2-S5 for tests that run a stage untouched |
+| `sim.js` line-crossing cost | 1 heart per lane crossing (8 s per lane) | additionally at most once per second across lanes (`K.LS_ENTRY_GAP`) | in RAGE several lanes crossed on the same tick and took up to 4 of 5 hearts at once. Tension gates all pass; competent S4 / S5 win 99 / 90 % and lose >= 1 heart in 81 / 73 % of runs |
+| line break (`controller.ts` lineFly, `labels.ts` fly) | flying -1 heart only | the flying -1 heart holds ~0.6 s at the lane with a 「とっぱ!」 caption (clamped on the page), then flies to the hearts | a first-time player did not connect the lost heart with the line; a separate lane pop ran off the page on lane 4 or found no free slot next to the pill (Pro Max device runs) |
+| lose card | tap anywhere retried after 150 ms | after the card's entrance (700 ms), and only for a press that began after that; もういちど button unchanged | a player still tapping when the card appeared restarted before reading it |
+| stage select next star | pre-R2 saves read as "clear only" | a cleared stage without the clear bit (= its stars came from a save made before R2, other star meanings) shows no goal until replayed; stars never go down | an old 2-star stage showed 「★ ノーダメージ」 |
+| silent-stage hint | only switched on by a later status change | also initialised from the state the HUD is built in | it never showed when audio was already off when the HUD was built |
+| win-card star captions | (re-check: ~7 px) | unchanged: 16 CSS px measured at all four sizes (`tests/render/starcap-size.mjs`) | the 7 px was read off a downscaled contact sheet |
+
+## Balance changes (R2)
+| Where | Before | R2 | Why / evidence (100 seeds per cell, `src/sim/tension.js`; bot CI 59/59) |
+|---|---|---|---|
+| `sim.js` + `stages.js` S2-S5 | one march speed for every lane, identical board every run | per-run lane TEMPO waves (one lane x3.5 / x2.8, one asleep), announced 3 s early on the lane clock; LAST STAND line at 8 u (S5 7.5) with a hold-to-rally comeback (x3 shove); S4/S5: a front crossing the line costs 1 heart (GDD 5.13) | R1 review: a random lane every 0.5-2 s won S2 64-76 % / S3 18-59 %, fixed rotations won S3-S5 ~100 %, the competent player never lost a heart, the slower player won S3 21 % / S4 15 %. Now: hopper <= 12 % S2, <= 6 % S3-S5 (every pick); reviewer rotations <= 6 %; casual 87 / 81 / 87 / 74 % (was 83 / 69 / 61 / 49); slower S3 53 / S4 48 %; competent S4 99 % / S5 90-94 % with >= 1 heart lost in 81 / 73 % of runs. Chosen over two other prototypes by measurement (R2 evidence `proto/SELECTION.md`) |
+| `controller.ts` | sim seed = stageId*1000+17 every attempt | a fresh seed per attempt (Daily: date seed; `__dbg.startStage` pins the old seed) | otherwise the tempo schedule would be the same every retry and could be memorised |
+| `sim.js` K.FEVER_DUR | 7.0 s | 6.0 s | rallies made FEVER carry more damage: FEVER share 30 % on S3/S4 (> 28 % cap) |
+| `stages.js` S5 tr | 72 s | 69 s | the S5 duration row (competent mean win time, slowest win) |
+| `stages.js` par | 52 / 58 / 64 / 68 / 84 s | 56 / 60 / 68 / 65 / 80 s | = the skilled (MID) model's median win time, so the time star is a goal a skilled player meets about half the time (was 0-18 % on S1-S3); 3 stars for MID 67 / 56 / 40 / 6 / 13 % (S4/S5 need a no-damage run); casual 0-2 % (`src/sim/stars.js`, 200 seeds) |
+| `sim.js` result() stars | 1 clear, 2 par, 3 par + no bleed + every jackpot charge | one star each for clear / no bleed / within par (`starConds`) | the same no-damage win gave 1 or 3 stars with no reason shown |
+| Known gaps | | | hub-L4 rotation (not in the R1 review) wins S5 15-20 %; G6 S5 sits at 90 % on seeds 0-99 (94 % on 300 held-out seeds); "rand-urgent" (random weighted by the lane clock = reading the board) wins 93-98 % |
 
 ## Balance changes (v2 r1)
 | Where | Before | v2 r1 | Why / evidence (casual = `src/sim/human.js`, 100 seeds; CI 59/59 after every change) |
@@ -64,7 +96,49 @@ a longer FEVER shifts its timeline into the S5 boss-lane trap (L3 front below th
 | 5.10 / 13.5 pause menu credits | One line per composer + one line for sampled SFX | The full source list overflowed the pause buttons on the 375x549 page |
 | 14.4 SFX all synthesised | Synth SFX layered with Kenney CC0 samples (boom, thud, snow crunch, jingles) and a CC BY 4.0 crowd cheer | Director override: "layer CC0 samples where a synth sounds weak" |
 
+## Robustness (v2 r2)
+| GDD | v2 r2 | Why |
+|---|---|---|
+| 3.3 extra touches ignored while a touch is down | Still ignored while the first touch is live; a new PRIMARY pointerdown takes over a stale pointer (no event for 1 s, or its `lostpointercapture`). A touch in the side margins of a wide window steers too | A lost pointerup/pointercancel left steering dead until the pause menu |
+| 5.10 / 13.5 pause-menu credits link opens credits.html | Opens an in-game scrollable sheet inside the pause screen (generated from `audio/manifest.json` + the credits.html text); `credits.html` stays as a standalone page whose back link uses `history.back()` when opened from the game | A new tab's back link started a second game instance |
+| 14.5 honest "?" badge | Plus a one-line hint 「タップで おとを もどす」 in the fort band while the stage runs silent (not when the player muted) | A drag is not an iOS user gesture; the player must know a tap brings the sound back |
+| PWA: v2 pages never reloaded mid-stage; 500 ms ack window | Worker remembers v2 pages (hello + answers) and never navigates them, however late; unknown silent pages are navigated after 1.5 s (v1). Music (about 3 MB) is precached in its own cache named after the audio content, so a deploy without audio changes does not re-download it and the second visit works offline with sound. `cache.put` failures never fail a response | A busy page could answer late and be reloaded mid-stage; music was fetched again every session and was not available offline |
+| Portrait only: 「たてにしてね」 overlay on every landscape touch device | Only when the window is shorter than 600 px (phones). Tablets (touch, landscape, height >= 600) play in the centred 480 px portrait column | The overlay also blocked an iPad held in landscape |
+
+## R2 show (FEVER show, result screens, stars UI, jackpot labels)
+| GDD | R2 | Why |
+|---|---|---|
+| 11.1 FEVER start: stinger on the next beat | Stinger + music lift on the flash frame; 0.2 s crossfade into the pinch track and a 700 Hz -> open low-pass sweep (`AudioEngine.feverLift`) | A start up to 0.47 s late felt like a lag; the owner wants an immediate lift |
+| 11.1 FEVER golden bodies only for bodies that passed a gate | Every soldier is gold while FEVER lasts (eased in 0.12 s / out 0.45 s), the snowman gets rings, gold tint and a bigger barrel | FEVER did not read on the stream; now the whole field changes |
+| 11.1 FEVER start: no screen wash | Gold edge wash + white-gold flash, 0.8 s, zero over the lanes after 0.8 s; reduced motion: no flash, no wash, no hit-stop, no FOV punch (gold look still fades in) | The moment players remember; hard rule: lanes and plates readable again by 0.8 s |
+| 3.4 banners sit in the band between lane clock and first plate | A banner never leaves that band through its top edge and the FEVER banner hugs the top of the band (smaller, 46 px) | The FEVER banner covered the wall-HP numerals on 375x549; tests/ui-layout.mjs and tests/render/fever-show-check.mjs assert it never touches the sound / menu / horde / hearts items |
+| 5.10 stars: clear / within par / par + no bleed + every jackpot charge | Three independent stars: clear, no damage, within par (sim ec0dd79); the win card names each condition, stage cards show the next star; `grs3.starBits` keeps the best run's bits | The same no-damage win gave 1 or 3 stars with no reason shown |
+| 8 / 13.5 result screens drawn over the live HUD | Win and lose hide the HUD; lose card: one tap anywhere retries (the stage-select button and speaker excepted), bar shrinks to what is left, 「88% たおした」 | The lose emblem sat on the horde counter; the retry loop should be one tap |
+| 11.3 jackpot counter / SOLD OUT after the lane pills | Placed on the slot board right after the plates, before pills and wall pills | Late in a burst the lane-3/4 pills took the spot under the plate, so +999 slid onto a pill and SOLD OUT hopped 0.8 lane widths sideways (R1 REPORT) |
+
 ## Things deliberately left as the GDD says, with evidence
 - GDD 12.4-1 (steering not in the sim): a thumb-travel + lane-assist bot (`src/sim/thumb-bot.js`) is printed as an info block in the bot CI. Stage 3 is sensitive to thumb speed (50 % at 12 u/s, 83 % at 20 u/s). Real-touch play: the scripted player won S3 in Chromium (62.7 s) and on the SE3 simulator without a Snowpack pick (64.9 s), and lost it once on SE3 with the Rapid pick active (+12 % enemy mass) while its control loop was stalling for screenshots (near miss, 11 % left). Re-tuned in v2 r1 (S3/S4, above): thumb12 S3 50 -> 100 %, S4 77 -> 100 %.
 - GDD 12.4-3 (RAGE overlaps par on S4/S5): unchanged; RAGE is telegraphed (horn, いかり! banner, red vignette).
 - The title screen keeps v1's generated key art (director: reusable). It shows a wheeled cannon and armoured soldiers, which do not match v2's snowman-fort style; replacing it with an in-engine render is a possible follow-up.
+
+## C8 look pass (camera solver contract, art)
+| GDD | v2 | Why |
+|---|---|---|
+| 3.2 (a)/(b): cannon top 68-74 % everywhere, width = +-6.6 u at 2 %..98 % | Cannon top 74.5-78.5 % when H <= 600; new constraint: FEVER ring edge (+-7.2 u at z = 0) inside 0.5 %..99.5 %. Table updated (SE: D 37.5, zt 6.10, 25.8 px/u at the cannon, parapet 84 % so the fort band is 16 % not 21 %, rim 30 % not 23 %; every other row ~4 % smaller scale) | Reviewer evidence: the FEVER ring was clipped at x = +-5.6; the SE fort band wasted a fifth of the page. Measured with tests/camera.test.ts and render-check (cannon + ring fully visible at both extremes on 375x549 and 440x796) |
+| 3.4: bottom 25 % thumb band | ~16 % on short pages (cannon mound still clears the 70 px thumb circle at 88 %) | Same |
+| 13.1 blue soldier faces forward (-Z) | Blue faces tip up and look at the camera (+Z), cap pushed back | Seen from behind the eyes were never visible; 20-30 px soldiers need the eyes on the visible face |
+| 13.1 gate = posts + beam | Posts + arch + lintel + snow crown, stone-tinted frame; floor glow becomes a threshold mat | The plate hid the posts; gates read as a sign row, not arches |
+| 13.2 courtyard emblem (fort) | Removed (kept the brick deck) | It sat at the page bottom, half behind the Safari toolbar |
+
+## R2 tension (M3) presentation
+| Item | What the player sees / hears | Notes |
+|---|---|---|
+| Opening wave (controller) | S2-S5 open with one lane already rushing (the sim announces only later waves); 1.5 s in, after the intro camera, the same horn + 「はやいぞ!」 pop as an announced wave | A calm opening (every lane x1 until the first announced wave) was measured and rejected: casual S3/S4 81/87 -> 56/42 %, slower 53/48 -> 24/12 % (the sleeping lanes are what give a reader time for the rusher) |
+| Tempo glyph (HUD) | Lane-clock segment: bold red double chevron (rush, tmAct >= 1.6) or "zzz" (sleep, < 0.6) above the bar; the UPCOMING wave blinks during the 3 s announcement | Thresholds in `events.ts` (RUSH_AT / SLEEP_AT); horn + drum roll `tempo_horn` once per wave if a lane newly rushes, `tempo_go` when it lands |
+| Tempo in the world | Rushing slab: march bob ~2x, 2.2x dust, white speed streaks; sleeping: slow bob, drifting "z" particles; floor down-chevrons ahead of the lane that will rush (3 s) | Bob phase accumulated per lane on the CPU (`horde.ts lanePh`) so tempo changes never scramble the phase. Arrows are hidden when the front is within ~7 u of the gate row (clock, pill and 「はやいぞ!」 carry the cue instead) |
+| 「はやいぞ!」 | First newly-rushing announcement of each stage, popped over that lane's front on the slot board | x clamped on screen (lane 4 sits at the edge) |
+| LAST STAND line | Dashed floor decal at `ls.line` (blue idle, pulsing red in last stand, gold rallied, cracked/dim when broken) + curb posts only in the 0.1 u lane gaps | Floor decal, no depth write: walls, plates and soldiers always draw over it |
+| Rally ring | Ring around the lane pill: empty red track in last stand, fills gold with held fire, solid gold + glint + 「はねかえせ!」 + chime when RALLIED | Not shown for a lane with un-dug walls (it cannot rally); the hint 「うちつづけて!」 is one-time (seenHints `stand`) |
+| Entry cost (S4/S5) | Segment breaks (snow burst, shake, thud + alarm), red -1 heart flies from the break to the hearts; the existing heart-lost feedback plays on the same tick; segment stays cracked until the sim re-arms (front > line + 1). One-time hint 「せんを こえると ♥-1」 (`line`) | The flying heart is an icon-only transient, not a label slot, so it can cross plates for 0.9 s |
+| Events / debug | `tempoAnnounce`, `tempoChange`, `lastStandEnter/Exit`, `rallied`, `lineBreak`; `__dbg.state()` lanes carry tempo, tempoShow, lastStand, rally, rallied, broken | tests/m3-presentation.test.ts; evidence: tests/render/m3-evidence.mjs |
+| Reduced motion | No line-pulse, no arrow scroll/blink, no break shake | CSS animations already collapse under the media query |
