@@ -1013,13 +1013,13 @@ export class Game {
       // (P2e B2) the stars arrive one by one (with their sound); the way forward is always the first, blue button
       // (U1 A5) it says where it goes: "つぎは ステージ2"; (U1 A6) after the last stage an ending note takes its place
       const next = ses.stageId < LAST_STAGE ? `<button class="btn blue big" id="r-next" data-ui>つぎは ステージ${ses.stageId + 1}</button>` : '';
-      const ending = ses.stageId === LAST_STAGE ? '<div class="ending"><b>ぜんぶの とりでを おとした!</b><small>つぎの とりでは いま つくってるよ。 またね!</small></div>' : '';
+      const ending = ses.stageId === LAST_STAGE ? '<div class="ending"><b>ぜんぶの とりでを おとした!</b><small>つぎの とりでは じゅんびちゅう!</small></div>' : '';
       const pips = (n: number) => `<b class="meter" data-steps="${n}">${[0, 1, 2].map((k) => `<u class="${k < n ? 'on' : ''}"></u>`).join('')}</b>`;
       // (U1 A6) the win feels like a win: the title pops, the gunner cheers beside it, confetti falls over the card, each
       // star lands in turn with its sound (STAR_MS apart) - and one tap lands them all (finishCard)
       card.innerHTML = `<div class="res-head"><i class="gunner" aria-hidden="true">${GUNNER_SVG}</i><div class="res-title">しょうり!</div></div><div class="stars">${rows.map(([got, t, why, steps], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}" style="--i:${i}"><i>★</i><span><b class="ttl">${t}${steps !== undefined ? pips(steps) : ''}</b><small>${why}</small></span></div>`).join('')}</div>
-        ${ending}<div class="row">${next}<button class="btn" id="r-retry" data-ui>もういちど</button></div>
-        <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
+        ${ending}<div class="row${next ? '' : ' pair'}">${next}<button class="btn" id="r-retry" data-ui>もういちど</button>${next ? '' : '<button class="btn white" id="r-sel" data-ui>ステージ</button>'}</div>
+        ${next ? '<button class="btn white small" id="r-sel" data-ui>ステージ</button>' : ''}`;
       card.classList.add('seq');
       this.cardStars = rows.map(([got]) => got);
       rows.forEach(([got], i) => { if (got) this.cardTimers.push(window.setTimeout(() => { if (this.mode === 'result' && !card.classList.contains('skip')) this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }); }, STAR_T0 + i * STAR_MS + 140)); });

@@ -310,7 +310,10 @@
   @keyframes confFall{0%{transform:translate(0,0) rotate(0);opacity:1}85%{opacity:1}100%{transform:translate(var(--sx),calc(100vh + 30px)) rotate(var(--r));opacity:0}}
   .ending{width:100%;padding:8px 10px 9px;border-radius:14px;background:#FFF6D6 linear-gradient(#FFF9E3,#FFE9A8);border:2.5px solid #F5B400;text-align:center;word-break:keep-all;line-height:1.25;
     animation:starIn .4s ease-out both;animation-delay:calc(320ms + 3 * 380ms)}
-  .ending b{display:block;font-size:20px;font-weight:900;color:#8A4B00}
+  .ending b{display:block;font-size:19px;font-weight:900;color:#8A4B00}
+  /* (U1 A6) the last stage's card: no "next" - もういちど and ステージ side by side under the ending note */
+  .row.pair{flex-wrap:nowrap;width:100%}
+  #app .card .row.pair .btn{min-width:0;flex:1 1 0;padding:6px 8px;font-size:19px;white-space:nowrap}
   .ending small{display:block;font-size:16px;font-weight:800;color:#4A5A86;margin-top:2px}
   .res-title.lose{color:#FFD0C8;-webkit-text-stroke-color:#5A0A0E}
   /* (R1.1 A1) three rows of one height (the tallest one's), each: the star, a title line, a second line */
@@ -341,6 +344,22 @@
   @media (max-width: 345px){ #scr-result{padding:8px} #scr-result .card{width:100%} #app .stars .star{padding-left:6px;padding-right:6px;gap:6px} }
   #app.short .card .btn{min-height:46px;padding:6px 18px}
   #app.short .card .btn.big{font-size:22px}
+  /* (U1) very short pages (a phone held sideways after "このまま あそぶ", 390 px): the win card fits - the gunner and the title
+     smaller, slim rows, the two big buttons side by side (text stays >= 16 px) */
+  @media (max-height: 440px){
+    #app.short #scr-result{padding:6px}
+    #app.short .card{padding:6px 10px 8px;gap:4px}
+    #app.short .res-title{font-size:26px;-webkit-text-stroke-width:6px}
+    #app.short .gunner,#app.short .gunner svg{width:38px;height:38px}
+    #app.short .stars{gap:3px}
+    #app.short .star{padding:2px 8px}
+    #app.short .star i{font-size:22px}
+    #app.short .card .row{flex-wrap:nowrap;gap:8px}
+    #app.short .card .btn,#app.short .card .btn.big{min-width:0;min-height:40px;font-size:18px;padding:4px 14px}
+    #app.short .card .btn.small{min-height:38px;font-size:16px}
+    #app.short .ending{padding:4px 8px}
+    #app.short .ending b{font-size:17px}
+  }
   .star .meter{display:flex;gap:4px;flex:none}
   .star .meter u{display:block;width:10px;height:10px;border-radius:50%;background:#C9D3EA;border:1.5px solid #14234B;text-decoration:none}
   .star .meter u.on{background:#F5B400}
