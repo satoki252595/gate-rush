@@ -189,6 +189,24 @@ for (const size of SIZES) {
         await sleep(700); await shot(page, size, `a6-s${st}-win-1.75s`, rec);
         await sleep(800); await shot(page, size, `a6-s${st}-win-2.55s`, rec);
         await sleep(1700); await shot(page, size, `a6-s${st}-card`, rec, { buttons: await S(page, () => [...document.querySelectorAll('#rcard button')].map((b) => b.textContent)) });
+        if (st === 1) {
+          // tap-through: a tap during the castle beat brings the card at once; a tap on the card lands every star
+          await S(page, () => window.__dbg.startStage(1, 1203, false));
+          await ffUntil(page, 1, 'plan', '(g, s, v) => v.red.total / v.red.start < 0.05', 200);
+          await S(page, () => window.__dbg.autoplay(true, 'plan'));
+          await until(page, () => { const g = window.__dbg.game; return g.ses && g.ses.over; }, 30000);
+          await S(page, () => window.__dbg.autoplay(false));
+          await sleep(400);
+          const t0 = Date.now();
+          await page.mouse.click(W / 2, H * 0.45);
+          const cardMs = await until(page, () => document.getElementById('scr-result').classList.contains('on'), 3000);
+          await sleep(120);
+          await page.mouse.click(W / 2, 30);
+          await sleep(120);
+          const landed = await S(page, () => ({ skip: document.getElementById('rcard').classList.contains('skip'), rows: [...document.querySelectorAll('#rcard .star')].map((e) => +getComputedStyle(e).opacity) }));
+          rec.notes.tapThrough = { cardAfterTapMs: cardMs, sinceWinMs: 400 + (Date.now() - t0), ...landed };
+          await shot(page, size, 'a6-s1-tap-through', rec);
+        }
       }
     }
   } catch (e) {

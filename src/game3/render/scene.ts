@@ -230,7 +230,7 @@ export class Scene3 {
     this.sqAt.fill(-99); this.flagK.fill(0); this.hornAt.fill(-99); this.emitAt.fill(-99); this.popAcc.fill(0); this.popNext.fill(0);
     this.flickWas.fill(false);
     for (const cp of this.chipPos) cp[3] = 0;
-    this.feverAcc = 0; this.feverNext = 0; this.feverGold = false;
+    this.feverAcc = 0; this.feverNext = 0; this.feverGold = false; this.feverWas = false; this.popHold = 0;
     this.dangerK = 0; this.zHist.length = 0;
     for (const el of Array.from(this.labels.children)) el.remove();
     this.mouthEl.fill(null); this.seizedEl.fill(null); this.popEl.fill(null); this.feverEl = null; this.swapEl = null;
@@ -353,10 +353,13 @@ export class Scene3 {
     if (this.feverNow) { this.feverAcc += n; this.feverGold = this.feverGold || gold; return; }
     this.popAcc[c] += n;
     this.popGold[c] = this.popGold[c] || gold;
-    if (big) this.popNext[c] = 0;
+    if (big) this.popNext[c] = this.popHold; // (a jackpot shows at once - but never under FEVER's last sum)
   }
   /** U1 A5: FEVER's summed pop (bodies since the last one), when the next may show, whether gold was in it */
   private feverAcc = 0;
+  private feverWas = false;
+  /** U1 A5: the gates' own pops wait until then (FEVER's last summed pop is still up) */
+  private popHold = 0;
   private feverNext = 0;
   private feverGold = false;
   /** U1 A5: the gate the game's gold arrow stands over (-1 none): its pop rises above the arrow, never under it */
@@ -366,6 +369,18 @@ export class Scene3 {
   private flushPops(now: number): void {
     const ys = POST_H + 2.0;
     const gxs = CORR_X.map((gx) => this.projectPx(new THREE.Vector3(gx, ys, L.GATE_Z)).x);
+    // (U1 A5) the hand-over: FEVER starting takes the gates' own pops off (what they had gathered goes into the sum);
+    // FEVER ending lets the sum's last pop finish before the gates' own pops come back
+    if (this.feverNow !== this.feverWas) {
+      this.feverWas = this.feverNow;
+      const tail = !this.feverNow && (!!this.feverEl || this.feverAcc > 0);
+      if (!this.feverNow) this.feverNext = Math.min(this.feverNext, now); // (what FEVER still gathered shows now)
+      for (let c = 0; c < 3; c++) {
+        if (this.feverNow) { this.feverAcc += this.popAcc[c]; this.feverGold = this.feverGold || this.popGold[c]; this.popAcc[c] = 0; this.popGold[c] = false; this.popEl[c]?.remove(); this.popEl[c] = null; }
+        else if (tail) this.popNext[c] = Math.max(this.popNext[c], now + 0.65);
+      }
+      this.popHold = tail ? now + 0.65 : 0;
+    }
     if (this.feverAcc > 0 && now >= this.feverNext) this.feverPop(now, gxs);
     for (let c = 0; c < 3; c++) {
       if (this.popAcc[c] <= 0 || now < this.popNext[c]) continue;
@@ -564,7 +579,8 @@ export class Scene3 {
     // the cart stands in a neighbouring corridor (it may be stacked down to the cart's height there)
     let cap = Math.min((1.5 * g.w) / 1.04, 2 * (g.cx - 4), 2 * (this.pageW - 4 - g.cx));
     for (const n of [c - 1, c + 1]) if (n >= 0 && n < 3) { const s = this.cartSpanPx(n); cap = Math.min(cap, 2 * ((n < c ? g.cx - s.r : s.l - g.cx) - 4) / 1.04); }
-    cap = Math.max(40, Math.floor(cap));
+    // (U1 B3: the floor is lower than any real gate's 1.5 widths, so it can never push a tag past its cap)
+    cap = Math.max(28, Math.floor(cap));
     const sp = el.firstElementChild as HTMLElement | null;
     // (re-fitted when its text changes or its room changes by 3 px or more - not on every shake of the camera)
     const last = +(el.dataset.cap || 0);
@@ -586,15 +602,15 @@ export class Scene3 {
         let line = 0; for (const r of rg.getClientRects()) line = Math.max(line, r.width);
         const cs = getComputedStyle(sp);
         const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
-        return line > 0 ? Math.ceil(line + extra + 2) : 0;
+        return line > 0 ? line + extra : 0;
       };
       let need = fit();
       if (arch && el.offsetHeight > cartTop - 4 - (boardBottom + 2)) { el.classList.add('tight'); need = fit(); }
-      // (U1 B3) a word that cannot wrap narrower than the cap (a short, wide window such as 480 x 390): the slim form,
-      // then smaller type until the tag keeps its 1.5 gate widths (only ever on such windows; phones keep 16 px)
-      if (need > cap) { el.classList.add('tight'); need = fit(); }
-      for (let fs = 15; need > cap && fs >= 11; fs--) { sp.style.fontSize = fs + 'px'; need = fit(); }
-      if (need > 0) el.style.width = Math.min(cap, need) + 'px';
+      // (U1 B3) a word that cannot wrap narrower than the cap (a short, wide window): the slim form, then smaller type
+      // until the tag keeps its 1.5 gate widths (only on such a window: the text overflows the cap; phones keep 16 px)
+      if (need > cap + 0.5) { el.classList.add('tight'); need = fit(); }
+      for (let fs = 15; need > cap + 0.5 && fs >= 11; fs--) { sp.style.fontSize = fs + 'px'; need = fit(); }
+      if (need > 0) el.style.width = Math.min(cap, Math.ceil(need + 2)) + 'px';
     }
     const wd = el.offsetWidth, ht = el.offsetHeight;
     if (!wd || !ht) { el.style.visibility = 'hidden'; this.tagBox.delete(el); return; } // not laid out yet: placed next frame
