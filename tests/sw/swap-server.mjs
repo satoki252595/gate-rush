@@ -3,6 +3,7 @@
 //   GET /__swap?to=v1|v2|v2b   switches the served directory (/__which reports the current one)
 //   GET /__stall?ms=N          delays every HTML response by N ms (0 = off): a "lie-fi" network for the SW timeout
 //   GET /__hits                GET count of the HTML entry
+//   GET /__stallaudio?ms=N     (U1) delays every /audio/ response by N ms (0 = off): a slow music download
 // Mimics GitHub Pages: Cache-Control: max-age=600, ETag-less.
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -15,11 +16,12 @@ const MIME = {
   '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.map': 'application/json',
 };
 
-export function startSwapServer({ port, v1, v2, v2b, extra = {}, start = 'v1', log = () => {}, onRequest = null }) {
+export function startSwapServer({ port, v1, v2, v2b, extra = {}, start = 'v1', log = () => {}, onRequest = null, audioNoStore = false }) {
   const dirs = { v1: resolve(v1), v2: resolve(v2), ...(v2b ? { v2b: resolve(v2b) } : {}), ...Object.fromEntries(Object.entries(extra).map(([k, d]) => [k, resolve(d)])) };
   let current = start;
   let indexHits = 0; // GET count of the HTML entry (exposed at /__hits)
   let stallMs = 0;
+  let audioStallMs = 0;
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (onRequest && !u.pathname.startsWith('/__')) try { onRequest({ path: u.pathname + u.search, build: current }); } catch { /* ignore */ }
@@ -34,6 +36,10 @@ export function startSwapServer({ port, v1, v2, v2b, extra = {}, start = 'v1', l
       stallMs = Math.max(0, Number(u.searchParams.get('ms')) || 0); log(`stall html ${stallMs} ms`);
       res.writeHead(200, { 'cache-control': 'no-store' }); return res.end(`stall ${stallMs}\n`);
     }
+    if (u.pathname === '/__stallaudio') {
+      audioStallMs = Math.max(0, Number(u.searchParams.get('ms')) || 0); log(`stall audio ${audioStallMs} ms`);
+      res.writeHead(200, { 'cache-control': 'no-store' }); return res.end(`stall audio ${audioStallMs}\n`);
+    }
     if (u.pathname === '/__hits') { res.writeHead(200, { 'cache-control': 'no-store' }); return res.end(String(indexHits)); }
     if (u.pathname === '/gate-rush/' || u.pathname === '/gate-rush/index.html') indexHits++;
     if (u.pathname === '/__which') { res.writeHead(200, { 'cache-control': 'no-store' }); return res.end(current); }
@@ -46,6 +52,7 @@ export function startSwapServer({ port, v1, v2, v2b, extra = {}, start = 'v1', l
     const file = normalize(join(root, rel));
     if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403); return res.end(); }
     if (stallMs > 0 && extname(file).toLowerCase() === '.html') await new Promise((r) => setTimeout(r, stallMs));
+    if (audioStallMs > 0 && rel.startsWith('audio/')) await new Promise((r) => setTimeout(r, audioStallMs));
     try {
       const st = await stat(file);
       if (!st.isFile()) throw new Error('nf');
@@ -53,7 +60,9 @@ export function startSwapServer({ port, v1, v2, v2b, extra = {}, start = 'v1', l
       res.writeHead(200, {
         'content-type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
         'content-length': body.length,
-        'cache-control': 'max-age=600',
+        // (U1: audioNoStore - the audio is never kept in the browser's HTTP cache, so a rehearsal's slow audio download
+        // really goes to the network; everything else as Pages sends it)
+        'cache-control': audioNoStore && rel.startsWith('audio/') ? 'no-store' : 'max-age=600',
         'last-modified': st.mtime.toUTCString(),
         'x-served-build': current,
       });

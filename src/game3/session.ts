@@ -1,6 +1,7 @@
 // One attempt of a v3 stage: the sim state (src/sim3 via the bridge, contract src/sim3/API.md), stepped at 30 Hz, the
 // sim's own events of every tick, plus what the picture needs that the sim does not keep: the launch x of every body in
-// flight (so the stream is drawn from where the cannon was) and the stage 2 swing warning (2 s before the arches swap).
+// flight (so the stream is drawn from where the cannon was) and the stage 2 swing warning (U1: 3 s before the arches swap,
+// was 2 s - the swap cue over the arches fills during those 3 s).
 import { createStage, step, view, result, meterFull, members, redTotal, HZ, STAGES, type SimState3, type SimInput3, type Result3, type StageParams3, type K3, type SimEvent, type SimView } from './sim3-bridge.js';
 
 export type Ev = SimEvent | { type: 'swingWarn'; t: number } | { type: 'spill'; t: number; c: number; n: number };
@@ -58,7 +59,7 @@ export class Session3 {
     let spill = s.st.bounced - bounced0 - bouncedEv;
     if (swung && spill > 0) for (let c = 0; c < 2 && spill > 0; c++) if (s.q[c] === s.gt[s.type[c]].cap) { out.push({ type: 'spill', t: s.t, c, n: spill }); spill = 0; }
     if (s.p.swing && !s.over) {
-      const warn = 2 * HZ, left = s.swingNext - s.tick;
+      const warn = 3 * HZ, left = s.swingNext - s.tick;
       if (left <= warn && swing0 > warn) out.push({ type: 'swingWarn', t: s.t });
     }
   }

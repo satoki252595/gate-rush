@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const base = process.argv[2] || 'http://localhost:5181/dev/stages.html';
-const out = process.argv[3] || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/render/phase2';
+const out = process.argv[3] || (process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2') + '/render/phase2';
 const filter = process.argv[4] || '';
 fs.mkdirSync(out, { recursive: true });
 

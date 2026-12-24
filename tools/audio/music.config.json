@@ -1,6 +1,6 @@
 {
   "_doc": "Input for tools/audio/build-music.mjs. src paths are relative to srcDir (env AUDIO_SRC_DIR overrides). loopStartBeat counts beats from firstBeat (the first detected beat in the source, seconds); loopBeats must be a whole number of bars. Measure bpm/firstBeat with tools/audio/analyze.mjs. gainDb is the per-track trim the engine applies on top of the master mix (to balance the two tracks after the shared compressor).",
-  "srcDir": "/tmp/gamebot-qa/v2/audio/src",
+  "srcDir": ".scratch/gamebot-qa/v2/audio/src",
   "outDir": "public/audio",
   "manifest": "public/audio/manifest.json",
   "sampleRate": 44100,

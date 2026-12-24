@@ -8,7 +8,7 @@ import { Scene3 } from './render/scene';
 import { lostCanvases, repaintLost, newHealRound, blankCanvases, canvasCount, canvasList, setBlankBirth } from './render/canvases';
 import { Session3, freshSeed, type Ev } from './session';
 import { CX, HZ, DT, brainAct, newMem, HUMAN_PLAN, NEWCOMER_PLAN, BRAIN_DEFAULT, STAGES, meterFull, type SimView, type BrainMem } from './sim3-bridge.js';
-import { MISSES_FOR_TAP_CUE, CUE_TAP, CUE_TAP_NOW, FLICK_TO_TAP_S, SQUAD_POINTER_UNTIL, HORN_TAG_FIRST, HORN_TAG_LATER, drag } from './lessons';
+import { MISSES_FOR_TAP_CUE, CUE_TAP, CUE_TAP_NOW, FLICK_TO_TAP_S, FLICK_OVER_SQUAD_S, SQUAD_POINTER_UNTIL, FEVER_STEP_UNTIL, HORN_TAG_FIRST, HORN_TAG_LATER, drag } from './lessons';
 import { pickLesson, doneNow, doneChip, nudgeText, gaugeParts, maxPlacement, LINE_MIN_S, CAP_STUCK_S, NUDGE_AFTER_S, NUDGE_S, THUMB_UP_S, CUE_THUMB, CHIP_S, LINES, type Lesson, type LessonKey, type Done, type Ghost } from './lessons';
 import { fmt } from './view';
 import * as store from './storage3';
@@ -33,6 +33,11 @@ export const STAGE_INFO: Record<number, { name: string; sub: string; ready: bool
   5: { name: '???', sub: 'じゅんびちゅう', ready: false },
 };
 const LAST_STAGE = 3;
+/** U1 A6: the win card's rows land one by one: the first STAR_T0 ms after the card, then every STAR_MS */
+const STAR_T0 = 320, STAR_MS = 380;
+/** U1 A6: the gunner (the snowman on the cart: blue cap, red-and-white scarf, stick arms with red mittens) cheering beside
+ *  the win card's title - the same figure as the one in the picture, drawn flat */
+const GUNNER_SVG = '<svg viewBox="0 0 64 64"><g class="arms" fill="none" stroke-linecap="round"><path d="M17 36 L6 19" stroke="#14234B" stroke-width="5.5"/><path d="M47 36 L58 19" stroke="#14234B" stroke-width="5.5"/><path d="M17 36 L6 19" stroke="#8A5527" stroke-width="2.8"/><path d="M47 36 L58 19" stroke="#8A5527" stroke-width="2.8"/></g><circle cx="5.5" cy="17" r="4.6" fill="#DC2626" stroke="#14234B" stroke-width="2"/><circle cx="58.5" cy="17" r="4.6" fill="#DC2626" stroke="#14234B" stroke-width="2"/><circle cx="32" cy="50" r="13" fill="#fff" stroke="#14234B" stroke-width="2.5"/><circle cx="32" cy="47" r="1.6" fill="#14234B"/><circle cx="32" cy="53" r="1.6" fill="#14234B"/><circle cx="32" cy="27" r="13" fill="#fff" stroke="#14234B" stroke-width="2.5"/><path d="M25 30.5 q2.5 -3.2 5 0 M34 30.5 q2.5 -3.2 5 0" stroke="#14234B" stroke-width="2.3" fill="none" stroke-linecap="round"/><path d="M27 33.5 q5 6.5 10 0 z" fill="#14234B"/><path d="M29.5 36 q2.5 1.6 5 0" fill="#FF6B7A"/><circle cx="22.5" cy="33" r="2.2" fill="#FF9AA8"/><circle cx="41.5" cy="33" r="2.2" fill="#FF9AA8"/><path d="M19 38 q13 6 26 0 l0.5 5 q-13.5 6 -27 0z" fill="#DC2626" stroke="#14234B" stroke-width="2" stroke-linejoin="round"/><path d="M26 40.6 l1.8 4.8 M32 41.6 l0 5 M38 40.6 l-1.8 4.8" stroke="#fff" stroke-width="2"/><path d="M19.5 24 a12.5 12.5 0 0 1 25 0 z" fill="#2563EB" stroke="#14234B" stroke-width="2.5" stroke-linejoin="round"/><rect x="18" y="21.5" width="28" height="5" rx="2.5" fill="#fff" stroke="#14234B" stroke-width="2"/><circle cx="32" cy="10.5" r="3.6" fill="#fff" stroke="#14234B" stroke-width="2"/></svg>';
 
 interface Tele {
   wallTicks: number; fullTicks: number; switches: number; lastCorr: number;
@@ -40,6 +45,8 @@ interface Tele {
   /** P2g A1: seconds the cannon waited in an announced corridor it moved to after the horn, and how many horns it did */
   hornWaitS: number;
   hornMoves: number;
+  /** U1 B2: the counted horns heard (from the run's second) */
+  hornsHeard: number;
   pops: { t: number; aim: number; blasted: number }[];
   /** P2b: flick-shaped strokes the game did not accept (FEVER not ready / already used) */
   rejectedFlicks: number;
@@ -152,6 +159,12 @@ export class Game {
   private sentBack = false;
   /** inside a debug fast-forward (the thumb counts as held, the finger is the cannon) */
   private ffing = false;
+  /** U1 A1: the FEVER step of a real stage (a full meter while the save holds fewer than FEVER_STEP_UNTIL pops): the meter
+   *  full since (sim s, -1 not full), and the hand it shows (null while a squad's pointer keeps the band first) */
+  private fstepSince = -1;
+  private fstepGhost: Ghost = null;
+  /** U1 A2: a gate was taken in this run already (the first one says what it cost: the second star) */
+  private takenRun = false;
   private gpCls = ['', '', ''];
   /** debug stage overrides of the current attempt (kept for retry / next) */
   params: Record<string, unknown> | undefined;
@@ -199,12 +212,18 @@ export class Game {
   }
 
   private freshTele(): Tele {
-    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, missedFlicks: 0, maxCapS: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0, hornWaitS: 0, hornMoves: 0 };
+    return { wallTicks: 0, fullTicks: 0, switches: 0, lastCorr: -1, horns: [], pops: [], rejectedFlicks: 0, missedFlicks: 0, maxCapS: 0, front30: null, front60: null, readySince: -1, maxReadyIdleS: 0, maxSquadStandS: 0, hornWaitS: 0, hornMoves: 0, hornsHeard: 0 };
   }
 
   // ------------------------------------------------------------------ screens
   private screen(id: string | null): void {
-    if (id !== 'result') { for (const t of this.cardTimers) clearTimeout(t); this.cardTimers = []; }
+    if (id !== 'result') {
+      for (const t of this.cardTimers) clearTimeout(t);
+      this.cardTimers = [];
+      // (U1.1 A1) the win's confetti goes with its card: its 3.4 s clean-up timer was one of the card timers cleared just
+      // above, so a card left early kept the box switched on - and the next loss card showed a victory shower
+      const cf = $('confetti'); cf.classList.remove('on'); cf.textContent = '';
+    }
     for (const s of ['title', 'select', 'pause', 'hidden', 'result', 'credits']) $('scr-' + s).classList.toggle('on', id === s);
     this.scr = id;
     // (R1) a new build may take this page over now (title, select) or soon after (a result card); never in a stage
@@ -225,6 +244,7 @@ export class Game {
     $('hint').classList.remove('on');
     this.hudOn(false);
     this.screen('title');
+    this.stageEl.dataset.look = String(this.scene.stageId === 0 ? 1 : this.scene.stageId);
   }
   showSelect(): void {
     this.endRunTelemetry('quit');
@@ -300,6 +320,16 @@ export class Game {
     $('b-pretry').addEventListener('click', () => { this.unlockAudio(); this.audio.setPaused(false); this.begin(this.stageId, undefined, true, this.params); });
     $('b-psel').addEventListener('click', () => { this.unlockAudio(); this.audio.setPaused(false); this.showSelect(); });
     $('scr-hidden').addEventListener('pointerup', () => this.resume());
+    // (U1 A6) the win moment can be tapped through at once: a tap during the castle beat brings the card now; a tap on the
+    // card while its stars are still coming lands them all (the buttons keep their own 300 ms guard)
+    this.stageEl.addEventListener('pointerdown', () => {
+      if (this.mode === 'play' && this.ses && this.ses.over && !this.endShown && this.endAt > 0 && performance.now() - this.endAt > 250) { this.endShown = true; this.showResult(); }
+    });
+    $('scr-result').addEventListener('pointerdown', (e) => {
+      const card = $('rcard');
+      if (!card.classList.contains('seq') || (e.target as HTMLElement).closest('button')) return;
+      this.finishCard();
+    });
     this.soundIcon();
   }
   /** every audio unlock (a gesture) - and the canvas check after it: a rejected AudioContext.resume() is what made
@@ -388,9 +418,10 @@ export class Game {
     const pp = stageId === 0 && !params && !(STAGES as Record<number, unknown>)[0] ? this.practiceParams ?? undefined : params;
     this.ses = new Session3(stageId, seed ?? freshSeed(stageId), pp ? { params: pp } : {});
     this.params = params;
-    document.documentElement.style.setProperty('--page', ['#79B6E6', '#79B6E6', '#B5708C', '#5C9FD8'][stageId] || '#79B6E6');
+    document.documentElement.style.setProperty('--page', ['#79B6E6', '#79B6E6', '#B5708C', '#152B5A'][stageId] || '#79B6E6');
     this.scene.goldMult = this.ses.s.p.glow ? this.ses.s.p.glow.mult : 3;
     this.scene.setStage(stageId);
+    this.stageEl.dataset.look = String(stageId === 0 ? 1 : stageId); // (U1 A4: stage 3's night vignette)
     this.input.configure({
       travelPerU: this.scene.travelPerU(), stageId: 4 /* v2 lane assist off: the sim has its own corridor assist */,
       // (never while holding: the touch that only means 'go on' after a pause or the hidden screen must not pop FEVER)
@@ -430,6 +461,7 @@ export class Game {
     // the player without the dig line)
     const freshLessons = stageId === 0 && this.save.practice <= 0;
     if (!freshLessons) for (const k of ['aim', 'dig', 'glow', 'squad', 'aimFever', 'fever', 'stall'] as LessonKey[]) if (this.save.seen['l_' + k]) this.lessonDone[k] = true;
+    this.fstepSince = -1; this.fstepGhost = null; this.takenRun = false;
     this.atBig = false; this.hornLineRun = false; this.sentBack = false; this.hornsRun = 0; this.hornWait = new HornWait(); this.oneShot = null; this.scene.mouthText = HORN_TAG_FIRST; this.scene.reticleCalm = false;
     this.capSince = -1; this.capG = -1; this.prevMg = [0, 0, 0]; this.stallArmedG = -1; this.stallPlugs0 = 0;
     this.shown = {}; this.base = { traded: 0, pops: 0 }; this.feverBaseSet = false; this.aimTravel = 0; this.lastTargetX = this.input.targetX;
@@ -512,8 +544,9 @@ export class Game {
     // loss tip 'wait'; a cannon that was there already and never moves is a stall, not a wait)
     // (R1) from the run's SECOND horn: the first horn's tag says only "てきが くる!", not yet when to go
     this.hornWait.tick(s.annC, v.cannon.corridor, DT);
-    this.tele.hornWaitS = this.hornWait.waitS; this.tele.hornMoves = this.hornWait.horns;
+    this.tele.hornWaitS = this.hornWait.waitS; this.tele.hornMoves = this.hornWait.horns; this.tele.hornsHeard = this.hornWait.heard;
     if (this.stageId === 0) this.teach(s, v);
+    else if (this.realFever(s, v)) { /* the FEVER step holds the band */ }
     else if (this.realPointer(v)) { /* the squad line holds the band */ }
     else if (!this.capTipRun && this.capSince >= 0 && s.t - this.capSince >= CAP_STUCK_S) {
       // real stages: the same stall line as a first-times tip, at most once a run and twice a save
@@ -524,6 +557,34 @@ export class Game {
     this.prevMg = s.mg.slice();
   }
 
+  /** U1 A1: on a real stage, a full meter while the save holds fewer than FEVER_STEP_UNTIL pops gets the practice's FEVER
+   *  step: the line "したに はじいて FEVER", the flick hand with its big arrow from beside the cart down onto the bar (the
+   *  bar bounces), the aim ring faint; FLICK_TO_TAP_S without a pop -> "ここを タップ!" with the hand tapping the bar. A
+   *  standing squad keeps its pointer for the first FLICK_OVER_SQUAD_S of the full meter (FEVER clears it too, then the
+   *  flick). Returns true while it holds the line band. */
+  private realFever(s: Session3['s'], v: SimView): boolean {
+    const on = this.save.pops < FEVER_STEP_UNTIL && v.fever.ready && !v.fever.active && !s.over;
+    if (!on) {
+      if (this.fstepSince >= 0 || this.fstepGhost) {
+        this.fstepSince = -1; this.fstepGhost = null; this.scene.reticleCalm = false;
+        if (this.lineKey === LINES.fever || this.lineKey === CUE_TAP_NOW) this.tip('', 0);
+      }
+      return false;
+    }
+    if (this.fstepSince < 0) this.fstepSince = s.t;
+    const readyS = s.t - this.fstepSince;
+    if (this.squadPointerC(v) >= 0 && readyS < FLICK_OVER_SQUAD_S) { this.fstepGhost = null; this.scene.reticleCalm = false; return false; }
+    // (a first-time tip it cuts short was not read: not counted as seen, as for the squad pointer)
+    if (this.oneShot && performance.now() - this.oneShot.at < 1500) { this.save.seen[this.oneShot.key] = false; store.writeSave3(this.save); }
+    this.oneShot = null;
+    if (this.pointerLine) { this.pointerLine = false; }
+    const tap = readyS >= FLICK_TO_TAP_S;
+    this.showLine(tap ? CUE_TAP_NOW : LINES.fever);
+    this.fstepGhost = tap ? { kind: 'tap' } : { kind: 'flick' };
+    this.arrowC = -1;
+    this.scene.reticleCalm = true;
+    return true;
+  }
   /** R1: on a real stage, the squad pointer: the line and the arrow over the gate of a standing squad the cart is not in
    *  (until three answered squads in a save). Returns true while it holds the line band. */
   private pointerLine = false;
@@ -543,6 +604,7 @@ export class Game {
   private oneShot: { key: string; at: number } | null = null;
   private showOnce(key: string, text: string, secs: number): boolean {
     if (this.stageId !== 0 && this.ses && this.squadPointerC(this.ses.view()) >= 0) return false;
+    if (this.fstepGhost) return false; // (U1) the FEVER step holds the band: the tip comes at its next chance
     this.save.seen[key] = true; store.writeSave3(this.save);
     this.tip(text, secs);
     this.oneShot = { key, at: performance.now() };
@@ -762,7 +824,13 @@ export class Game {
           this.hornGhostC = e.c; this.hornGhostUntil = performance.now() + 3200; this.ghostT = 0; this.hornLineRun = true;
         }
         break;
-      case 'seized': a.sfx('line_break'); this.banner('warn', 'ゲートを とられた!', 1700); break;
+      case 'seized':
+        a.sfx('line_break');
+        // (U1 A2) the run's first taken gate says what it cost, in the moment: the gate is the enemy's now (its flag on the
+        // arch, scene.ts) and the second star ("ゲートを まもった") is gone - the star in the banner falls and goes grey
+        if (!this.takenRun) { this.takenRun = true; this.banner('taken', 'ゲートを とられた!', 2600, 2); if (!this.save.seen.taken) { this.save.seen.taken = true; store.writeSave3(this.save); } }
+        else this.banner('warn', 'ゲートを とられた!', 1700);
+        break;
       case 'squadClear':
         if (e.by === 'stream') a.sfx('lane_clear');
         // (R1) squads answered with the stream, counted in the save (the squad pointer stays until three)
@@ -770,8 +838,10 @@ export class Game {
         // (P2f A0) the squad the player was told to answer is gone: send them back to feeding the gates, once a run
         if (e.by === 'stream' && !this.sentBack && (this.stageId === 0 ? !!this.shown.squad : this.hornLineRun)) {
           this.sentBack = true;
-          this.banner('ok', 'できた! ゲートへ もどろう', 1600, 1);
-          this.chipText = 'できた! ゲートへ もどろう'; this.chipUntil = ses.s.t + 2;
+          // (U1 A5) the chip is one short word over the middle tower; where to go now is said in the line band
+          this.banner('ok', 'できた!', 1600, 1);
+          this.chipText = 'できた!'; this.chipUntil = ses.s.t + 2;
+          if (this.stageId !== 0) this.tip('ゲートへ もどろう', 2);
         }
         break;
       case 'glowFlicker':
@@ -783,14 +853,15 @@ export class Game {
         // ready must be impossible to miss without looking down: a short rising chime, the ring pulses, the top chip
         a.sfx('rally');
         this.readyBeep = 0;
-        if (!this.save.seen.fever && this.stageId !== 0) { this.tip('したに はじいて FEVER!', 2.8); }
+        // (U1 A1: on a real stage the FEVER step - coach() / realFever() - teaches it until the save holds FEVER_STEP_UNTIL pops)
         break;
       case 'feverPop':
         a.sfx('fever_start');
         a.feverLift();
         this.flashK = 0.55;
         this.banner('fever', 'FEVER!', 1500);
-        if (!this.save.seen.fever) { this.save.seen.fever = true; store.writeSave3(this.save); }
+        // (U1 A1) every pop counts in the save (the FEVER step of the real stages stops at FEVER_STEP_UNTIL)
+        this.save.seen.fever = true; if (this.save.pops < 99) this.save.pops++; store.writeSave3(this.save);
         this.tele.pops.push({ t: +e.t.toFixed(2), aim: e.c, blasted: e.blast });
         break;
       case 'stomp': a.sfx('giant_stomp'); break;
@@ -818,7 +889,7 @@ export class Game {
    *  higher priority replaces the one showing; an equal or lower one waits (at most 2 waiting, each for at most 2 s). */
   private bannerQ: { kind: string; text: string; dur: number; prio: number; at: number }[] = [];
   private bannerCur: { el: HTMLElement; until: number; prio: number; text: string } | null = null;
-  private banner(kind: string, text: string, dur: number, prio = kind === 'fever' || kind === 'win' || kind === 'lose' ? 3 : kind === 'warn' ? 2 : 1): void {
+  private banner(kind: string, text: string, dur: number, prio = kind === 'fever' || kind === 'win' || kind === 'lose' ? 3 : kind === 'warn' || kind === 'taken' ? 2 : 1): void {
     if (this.scene.quiet) return;
     const now = performance.now();
     const cur = this.bannerCur;
@@ -843,7 +914,10 @@ export class Game {
     slot.textContent = '';
     const el = document.createElement('div');
     el.className = 'banner ' + kind;
-    el.innerHTML = `<span>${text}</span>`;
+    // (U1 A2) the first taken gate of a run: a second line - the star of "ゲートを まもった" falls out of the banner
+    // (U1 A5) a "できた! ..." chip is compact: "できた!" with what it was about in small type under it
+    const ok = kind === 'ok' ? /^(できた!)\s+(.+)$/.exec(text) : null;
+    el.innerHTML = kind === 'taken' ? `<span>${text}<em><b class="lost">★</b>が ひとつ へった…</em></span>` : ok ? `<span>${ok[1]}<small>${ok[2]}</small></span>` : `<span>${text}</span>`;
     slot.appendChild(el);
     this.bannerCur = { el, until: now + dur, prio, text };
     el.animate([
@@ -908,7 +982,7 @@ export class Game {
     const st = ses.s.st, r = ses.result();
     const s = ses.s;
     const bigOpen = s.plug0[2] <= 0 || s.plug[2] === 0;
-    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare, bigOpen, maxCapS: this.tele.maxCapS, hornWaitS: this.tele.hornWaitS, horns: this.tele.hornMoves });
+    return lossTipKey({ dug: st.dug[0] + st.dug[1] + st.dug[2], maxReadyIdleS: this.tele.maxReadyIdleS, maxSquadStandS: this.tele.maxSquadStandS, goldShare: r.goldShare, bigOpen, maxCapS: this.tele.maxCapS, hornWaitS: this.tele.hornWaitS, horns: this.tele.hornMoves, hornsHeard: this.tele.hornsHeard });
   }
 
   private showResult(): void {
@@ -924,6 +998,8 @@ export class Game {
     for (const t of this.cardTimers) clearTimeout(t);
     this.cardTimers = [];
     card.classList.add('settling');
+    card.classList.remove('seq', 'skip');
+    { const cf = $('confetti'); cf.classList.remove('on'); cf.textContent = ''; } // (U1.1 A1) only a win's own confetti
     this.cardTimers.push(window.setTimeout(() => card.classList.remove('settling'), 300));
     if (r.win) {
       const rows: [boolean, string, string, number?][] = [
@@ -942,12 +1018,21 @@ export class Game {
       }
       else rows.push([false, 'ゴールドラッシュ', 'ステージ1 から']);
       // (P2e B2) the stars arrive one by one (with their sound); the way forward is always the first, blue button
-      const next = ses.stageId === 0 ? '<button class="btn blue big" id="r-next" data-ui>つぎは ステージ1</button>' : ses.stageId < LAST_STAGE ? '<button class="btn blue big" id="r-next" data-ui>つぎへ</button>' : '';
+      // (U1 A5) it says where it goes: "つぎは ステージ2"; (U1 A6) after the last stage an ending note takes its place
+      const next = ses.stageId < LAST_STAGE ? `<button class="btn blue big" id="r-next" data-ui>つぎは ステージ${ses.stageId + 1}</button>` : '';
+      // (U1.1 B1) the same word as the card's first row ("しろを おとした") and the title ("しろを おとせ!")
+      const ending = ses.stageId === LAST_STAGE ? '<div class="ending"><b>ぜんぶの しろを おとした!</b><small>つぎの しろは じゅんびちゅう!</small></div>' : '';
       const pips = (n: number) => `<b class="meter" data-steps="${n}">${[0, 1, 2].map((k) => `<u class="${k < n ? 'on' : ''}"></u>`).join('')}</b>`;
-      card.innerHTML = `<div class="res-title">しょうり!</div><div class="stars">${rows.map(([got, t, why, steps], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}" style="--i:${i}"><i>★</i><span><b class="ttl">${t}${steps !== undefined ? pips(steps) : ''}</b><small>${why}</small></span></div>`).join('')}</div>
-        <div class="row">${next}<button class="btn" id="r-retry" data-ui>もういちど</button></div>
-        <button class="btn white small" id="r-sel" data-ui>ステージ</button>`;
-      rows.forEach(([got], i) => { if (got) this.cardTimers.push(window.setTimeout(() => { if (this.mode === 'result') this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }); }, 250 + i * 280)); });
+      // (U1 A6) the win feels like a win: the title pops, the gunner cheers beside it, confetti falls over the card, each
+      // star lands in turn with its sound (STAR_MS apart) - and one tap lands them all (finishCard)
+      card.innerHTML = `<div class="res-head"><i class="gunner" aria-hidden="true">${GUNNER_SVG}</i><div class="res-title">しょうり!</div></div><div class="stars">${rows.map(([got, t, why, steps], i) => `<div class="star${got ? ' got' : ''}" data-star="${i + 1}" style="--i:${i}"><i>★</i><span><b class="ttl">${t}${steps !== undefined ? pips(steps) : ''}</b><small>${why}</small></span></div>`).join('')}</div>
+        ${ending}<div class="row${next ? '' : ' pair'}">${next}<button class="btn" id="r-retry" data-ui>もういちど</button>${next ? '' : '<button class="btn white" id="r-sel" data-ui>ステージ</button>'}</div>
+        ${next ? '<button class="btn white small" id="r-sel" data-ui>ステージ</button>' : ''}`;
+      card.classList.add('seq');
+      this.cardStars = rows.map(([got]) => got);
+      rows.forEach(([got], i) => { if (got) this.cardTimers.push(window.setTimeout(() => { if (this.mode === 'result' && !card.classList.contains('skip')) this.audio.sfx('star_pop', { star: (i + 1) as 1 | 2 | 3 }); }, STAR_T0 + i * STAR_MS + 140)); });
+      this.cardTimers.push(window.setTimeout(() => card.classList.remove('seq'), STAR_T0 + rows.length * STAR_MS + 400));
+      this.confetti();
     } else {
       // the loss teaches (P2b 4): how far the player got as a bar, and ONE thing to try next time
       const got = defeatedShare(r.kills, r.margin);
@@ -963,6 +1048,31 @@ export class Game {
     $('r-sel').addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.showSelect(); });
     document.getElementById('r-next')?.addEventListener('click', () => { this.unlockAudio(); this.audio.sfx('ui_tap'); this.begin(ses.stageId + 1, undefined, true, this.params); });
     this.screen('result');
+  }
+
+  /** U1 A6: the stars of the win card on show (got or not), for finishCard */
+  private cardStars: boolean[] = [];
+  /** U1 A6: a tap on the card while its stars are coming: every star lands now, with one sound (the best one) */
+  private finishCard(): void {
+    const card = $('rcard');
+    card.classList.add('skip');
+    card.classList.remove('seq');
+    const best = this.cardStars.lastIndexOf(true);
+    if (best >= 0 && this.mode === 'result') this.audio.sfx('star_pop', { star: (best + 1) as 1 | 2 | 3 });
+  }
+  /** U1 A6: confetti over the win card (DOM, 2.8 s, never takes a tap) */
+  private confetti(): void {
+    const box = $('confetti');
+    box.textContent = '';
+    const cols = ['#FFD84A', '#38BDF8', '#A78BFA', '#FFFFFF', '#2563EB', '#FB7185', '#34D399'];
+    for (let i = 0; i < 46; i++) {
+      const p = document.createElement('i');
+      const w = 7 + Math.random() * 6;
+      p.style.cssText = `left:${(Math.random() * 100).toFixed(1)}%;width:${w.toFixed(0)}px;height:${(w * (0.45 + Math.random() * 0.5)).toFixed(0)}px;background:${cols[i % cols.length]};animation-delay:${(Math.random() * 0.7).toFixed(2)}s;animation-duration:${(1.9 + Math.random() * 0.9).toFixed(2)}s;--sx:${((Math.random() - 0.5) * 80).toFixed(0)}px;--r:${(360 + Math.random() * 540).toFixed(0)}deg`;
+      box.appendChild(p);
+    }
+    box.classList.add('on');
+    this.cardTimers.push(window.setTimeout(() => { box.classList.remove('on'); box.textContent = ''; }, 3400));
   }
 
   // ------------------------------------------------------------------ frame
@@ -1018,7 +1128,7 @@ export class Game {
     const nowMs = performance.now();
     const tapCue = nowMs < this.tapCueUntil && ready;
     const hornC = nowMs < this.hornGhostUntil && this.hornGhostC >= 0 && this.ses && this.scene.cannonCorridor() !== this.hornGhostC ? this.hornGhostC : -1;
-    const mode: Ghost = tapCue ? { kind: 'tap' } : missK > 0 && ready ? { kind: 'flick' } : this.stageId === 0 ? this.ghostMode : hornC >= 0 ? { kind: 'drag', c: hornC } : this.ghostC >= 0 ? { kind: 'drag', c: this.ghostC } : null;
+    const mode: Ghost = tapCue ? { kind: 'tap' } : missK > 0 && ready ? { kind: 'flick' } : this.stageId === 0 ? this.ghostMode : this.fstepGhost && ready ? this.fstepGhost : hornC >= 0 ? { kind: 'drag', c: hornC } : this.ghostC >= 0 ? { kind: 'drag', c: this.ghostC } : null;
     const on = !!mode && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
     el.classList.toggle('fk', on && !!mode && mode.kind === 'flick');
@@ -1113,6 +1223,7 @@ export class Game {
     const g = this.arrowC;
     const on = g >= 0 && this.mode === 'play' && !!this.ses && !this.ses.over && !this.holding;
     el.classList.toggle('on', on);
+    this.scene.arrowC = on ? g : -1; // (U1 A5) that gate's "+N" rises above the arrow
     if (!on) return;
     // (R1.1 A3) every arrow stands above its gate's arch and points down at the plate (as the squad pointer's did):
     // never down in the mouth, where the gate's tags are

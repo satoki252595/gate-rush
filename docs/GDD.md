@@ -230,7 +230,7 @@ Daily uses the proven sim with a date-selected configuration: stage = 1 + (YYYYM
 Why: with one march speed for all lanes and an identical board every run, even time-sharing held every front. A random
 lane every 0.5-2 s with FEVER won S2 64-76 % and S3 18-59 %, fixed rotations won S3-S5 ~100 % on the stage they fitted,
 the competent player never lost a heart, and a slower player won S3 21 % / S4 15 %. Three mechanism families were
-prototyped and measured (lane raids, lane-specific enemies, this one; `/tmp/gamebot-qa/v2/r2/proto/SELECTION.md` in the
+prototyped and measured (lane raids, lane-specific enemies, this one; `.scratch/gamebot-qa/v2/r2/proto/SELECTION.md` in the
 R2 evidence); only this one met every R2 gate without breaking the 59 CI rows.
 Every attempt gets a fresh sim seed (controller), so the schedule below cannot be memorised; the Daily keeps its date seed.
 - TEMPO WAVES (S2-S5, `p.tempo`): a separate mulberry32 stream (seed ^ 0x5bd1e995; the body-jitter stream is untouched)
@@ -389,7 +389,7 @@ R2 tension gates (`npm run test:tension`, `src/sim/tension.js`, part of `npm tes
 | noisy-competent | W 100%, 54 s, 1.1 stars | W 100%, 57 s, 2.7 stars | W 87%, 63 s, 1.9 stars | W 90%, 65 s, 2.7 stars | W 83%, 79 s, 2.0 stars | PASS (rule 4) |
 | lookahead search | W 100%, 51 s | W 100%, 52 s | W 97%, 60 s | W 60%, 67 s | W 100%, 72 s | info (not an upper bound) |
 
-v2 r1 (S3 vr 0.41 / tr 70, S4 vr 0.42; the table above is the v4 baseline): rows that moved: idle S3 L 32.0 s, S4 L 31.3 s (still < 35 s, 100% left); wiggle S3/S4 L 39 s, 84% / 79%; always-safe S3 L 50 s, 45%, S4 L 48 s, 42%; competent hy30 S3 W 100% 63 s, S4 W 100% 63 s 3 stars (was 87%); hysteresis variants S3 61-63 s, S4 63-64 s, all 100%; noisy-competent S3 W 100% 64 s, S4 W 100% 64 s; slowest loss S3 79.4 s, S4 78.9 s; lookahead S3 83%, S4 77%; thumb model thumb12 S3 100% (was 50%), S4 100% (was 77%). Every lazy row is still 0% wins with >= 25% left; 59/59 checks pass. Full output: `npm run test:bots` (`/tmp/gate-rush-bot-ci.txt`).
+v2 r1 (S3 vr 0.41 / tr 70, S4 vr 0.42; the table above is the v4 baseline): rows that moved: idle S3 L 32.0 s, S4 L 31.3 s (still < 35 s, 100% left); wiggle S3/S4 L 39 s, 84% / 79%; always-safe S3 L 50 s, 45%, S4 L 48 s, 42%; competent hy30 S3 W 100% 63 s, S4 W 100% 63 s 3 stars (was 87%); hysteresis variants S3 61-63 s, S4 63-64 s, all 100%; noisy-competent S3 W 100% 64 s, S4 W 100% 64 s; slowest loss S3 79.4 s, S4 78.9 s; lookahead S3 83%, S4 77%; thumb model thumb12 S3 100% (was 50%), S4 100% (was 77%). Every lazy row is still 0% wins with >= 25% left; 59/59 checks pass. Full output: `npm run test:bots` (`.scratch/gate-rush-bot-ci.txt`).
 
 Peak entities (max over all bots and seeds): live blue 586 (S2) / 241 (S3) / 189 (S4) / 164 (S1) / 140 (S5), cap 1800; red drawn 113 (S1) / 84 / 83 / 82 / 76, cap 160. FEVER share (competent) 16-27%, cap 28%. Slowest loss 83.7 s (S4), slowest win 93.9 s (noisy, S5).
 
@@ -444,7 +444,7 @@ Environment (above the rim and beside the arena; the arena fills the width so sc
 Lane-clock bar styling: rounded 4-segment bar in the stage's fog colour at alpha 0.55 with a dark outline.
 
 ### 13.3 Reference mock-up (build the title and stage-1 play frames first)
-Before coding the full renderer, produce a static 375x549 frame (PNG in `design/`) of stage 1 at t=14 s using this bible and attach it to the repo. It must show: HUD row, lane-clock bar with one amber segment, four lanes with red slabs and numbers, gates with numerals, cannon with scarf and face, lit lane stripe and beam, fort band. This is the art contract; the engineer matches it.
+Before coding the full renderer, produce a static 375x549 frame (PNG in `design/`; since U1 kept outside git, made by `dev/ref-frame.shoot.mjs`) of stage 1 at t=14 s using this bible and attach it to the repo. It must show: HUD row, lane-clock bar with one amber segment, four lanes with red slabs and numbers, gates with numerals, cannon with scarf and face, lit lane stripe and beam, fort band. This is the art contract; the engineer matches it.
 
 ### 13.4 ASCII layout, 375x549 minimum page (px from top; % in brackets)
 

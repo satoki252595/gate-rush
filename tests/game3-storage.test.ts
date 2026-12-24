@@ -1,6 +1,7 @@
 // v3 saves: a NEW key (the live v2 save `grs3` is never touched), tolerant parsing, unlocks, best stars / times.
 import { describe, it, expect } from 'vitest';
-import { SAVE_KEY_V3, TELEMETRY_KEY_V3, SAVE_KEY_V2, defaultSave3, parseSave3, unlocked, recordResult, loadSave3, writeSave3, v2Mute, _resetMem } from '../src/game3/storage3';
+import { SAVE_KEY_V3, TELEMETRY_KEY_V3, SAVE_KEY_V2, defaultSave3, parseSave3, unlocked, recordResult, loadSave3, writeSave3, v2Mute, popsOf, _resetMem } from '../src/game3/storage3';
+import { readFileSync } from 'node:fs';
 import { SAVE_KEY } from '../src/game/storage';
 
 describe('v3 saves', () => {
@@ -135,6 +136,71 @@ describe('R1.1 B5: storage reads go straight to localStorage', () => {
     (globalThis as unknown as { window: unknown }).window = { get localStorage() { throw new Error('SecurityError'); } };
     expect(loadSave3()).toEqual(defaultSave3());
     expect(() => writeSave3(defaultSave3())).not.toThrow();
+    delete (globalThis as { window?: unknown }).window;
+    _resetMem();
+  });
+});
+
+describe('U1: the saves on live phones (build 2037494cd37b) keep working', () => {
+  // the fixture is what the live build itself wrote to localStorage (tests/sw/capture-save.mjs on the live build: the
+  // practice and stage 1 won by its scripted player, the speaker muted through the real button)
+  const fx = JSON.parse(readFileSync(new URL('./fixtures/save-2037494cd37b.json', import.meta.url), 'utf8')) as Record<string, string>;
+  const raw = fx['gr-v3-save'];
+  const live = JSON.parse(raw) as Record<string, unknown>;
+  function fakeWindow(init: Record<string, string>) {
+    _resetMem();
+    const data: Record<string, string> = { ...init };
+    const ls = { getItem: (k: string) => (k in data ? data[k] : null), setItem: (k: string, v: string) => { data[k] = v; }, removeItem: (k: string) => { delete data[k]; } };
+    (globalThis as unknown as { window: unknown }).window = { localStorage: ls };
+    return data;
+  }
+  it('the fixture is a save of the live build', () => {
+    expect(fx.build).toBe('2037494cd37b');
+    expect(live.v).toBe(1);
+    expect('pops' in live).toBe(false); // (the live build has no FEVER count)
+  });
+  it('loads with nothing lost: stars, times, the practice, mute, every seen tip, the answered squads', () => {
+    const data = fakeWindow({ [SAVE_KEY_V3]: raw, [TELEMETRY_KEY_V3]: fx['gr-v3-telemetry'] });
+    const d = loadSave3();
+    expect(d.v).toBe(1);
+    expect(d.stars).toEqual(live.stars);
+    expect(d.bestTime).toEqual(live.bestTime);
+    expect(d.mute).toBe(true);
+    expect(d.practice).toBe(live.practice);
+    expect(d.answered).toBe(live.answered);
+    expect(d.seen).toEqual(live.seen);
+    // a player who fired FEVER (the practice's FEVER lesson is in the save) counts at least one pop
+    expect(d.pops).toBeGreaterThanOrEqual(1);
+    expect(unlocked(d, 2)).toBe(true); // stage 2 stays open
+    expect(data[SAVE_KEY_V3]).toBe(raw); // loading writes nothing
+    delete (globalThis as { window?: unknown }).window;
+  });
+  it('written back by this build, it keeps every field the live build reads (a rollback loads it as it is)', () => {
+    fakeWindow({ [SAVE_KEY_V3]: raw });
+    const d = loadSave3();
+    d.stars[1] = 2; // (a stage 2 win in this build)
+    writeSave3(d);
+    const back = JSON.parse((globalThis as unknown as { window: { localStorage: { getItem(k: string): string } } }).window.localStorage.getItem(SAVE_KEY_V3)) as Record<string, unknown>;
+    expect(back.v).toBe(1);
+    for (const k of Object.keys(live)) expect(typeof back[k], k).toBe(typeof live[k]);
+    // the live build's parser is this one without `pops`: what it reads back is the same save
+    const again = parseSave3(JSON.stringify({ ...back, pops: undefined }));
+    expect({ ...again, pops: 0 }).toEqual({ ...d, pops: 0 });
+    delete (globalThis as { window?: unknown }).window;
+    _resetMem();
+  });
+  it('the FEVER count of an old save comes from what it holds: the kept runs\' pops, at least one after a FEVER lesson', () => {
+    expect(popsOf({})).toBe(0);
+    expect(popsOf({ l_fever: true })).toBe(1);
+    expect(popsOf({ fever: true }, 7)).toBe(7);
+    expect(popsOf({}, 250)).toBe(99);
+    const tele = JSON.stringify([{ pops: [{ t: 20, aim: 2, blasted: 1 }, { t: 41, aim: 0, blasted: -1 }] }, { pops: [{ t: 33, aim: 2, blasted: 2 }] }, { pops: [] }]);
+    fakeWindow({ [SAVE_KEY_V3]: raw, [TELEMETRY_KEY_V3]: tele });
+    expect(loadSave3().pops).toBe(3);
+    // a save that has the field keeps it as it is
+    fakeWindow({ [SAVE_KEY_V3]: JSON.stringify({ ...live, pops: 1 }), [TELEMETRY_KEY_V3]: tele });
+    expect(loadSave3().pops).toBe(1);
+    expect(parseSave3(JSON.stringify({ ...live, pops: 'x' })).pops).toBe(1); // (a broken field: derived again)
     delete (globalThis as { window?: unknown }).window;
     _resetMem();
   });

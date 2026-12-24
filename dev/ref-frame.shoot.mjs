@@ -1,13 +1,13 @@
 // Screenshot the GDD 13.3 reference frame with Playwright (Chromium).
 // usage: node dev/ref-frame.shoot.mjs [baseUrl] [outDir] [tag]
-//   baseUrl default http://localhost:5181/dev/ref-frame.html, outDir default /tmp/gamebot-qa/v2/render
+//   baseUrl default http://localhost:5181/dev/ref-frame.html, outDir default .scratch/gamebot-qa/v2/render
 // Writes ref-frame-375x549.png, ref-frame-402x714.png, ref-frame-t0-375x549.png (+ QA extras) to outDir.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const base = process.argv[2] || 'http://localhost:5181/dev/ref-frame.html';
-const out = process.argv[3] || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/render';
+const out = process.argv[3] || (process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2') + '/render';
 const tag = process.argv[4] || '';
 const extras = process.argv.includes('--extras');
 fs.mkdirSync(out, { recursive: true });

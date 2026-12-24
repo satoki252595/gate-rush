@@ -45,7 +45,7 @@ new credit to `/CREDITS.md`.
 **Recommended swap**, which cuts the bars, fixes the seam and the loudness, and writes the manifest for you (needs
 ffmpeg):
 
-1. Put the source file in its own empty folder under `/tmp/gamebot-qa/v2/audio/src/` (or set `AUDIO_SRC_DIR`).
+1. Put the source file in its own empty folder under `.scratch/gamebot-qa/v2/audio/src/` (or set `AUDIO_SRC_DIR`).
 2. `node tools/audio/analyze.mjs <file> <bpm>` prints the fitted BPM, the first beat, a per-bar energy table and the
    best loop windows. Add `--ssm a,b` to print a bar self-similarity map that shows where the piece repeats itself.
    `node tools/audio/keyinfo.mjs <file>` estimates the key, which goes into the `key` field.
@@ -62,10 +62,10 @@ ffmpeg):
    - updates `manifest.json`.
 5. `node tools/audio/render-proof.mjs` renders 60 s of each track through the real master chain in headless Chromium
    and WebKit, plus a game-like minute and a seam / crossfade click check, and measures everything with ffmpeg. The
-   WAVs and logs go to `/tmp/gamebot-qa/v2/audio/`. The music should measure -17 to -15 LUFS. If it doesn't, adjust
+   WAVs and logs go to `.scratch/gamebot-qa/v2/audio/`. The music should measure -17 to -15 LUFS. If it doesn't, adjust
    `gainDb`.
 
 To change the SFX sample layers, edit `tools/audio/sfx.config.json`, then run `node tools/audio/build-sfx.mjs`.
 
 Rules: use only CC0 or CC BY sources, and verify the licence on the source page. No WAV masters go in git (keep them in
-`/tmp/gamebot-qa/v2/audio/src/`). Keep each BGM file at roughly 1-2 MB and the whole `sfx/` folder under 600 KB.
+`.scratch/gamebot-qa/v2/audio/src/`). Keep each BGM file at roughly 1-2 MB and the whole `sfx/` folder under 600 KB.

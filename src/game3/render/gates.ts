@@ -526,3 +526,47 @@ export class Plugs {
     this.cracks.instanceMatrix.needsUpdate = true;
   }
 }
+
+// ------------------------------------------------------------------------------------------------
+/** U1 A2: a TAKEN gate flies the enemy's flag on its arch - a red pennant with a white band on a dark pole, leaning back
+ *  toward the camera so it reads from above. One per CORRIDOR (the squad that took it stands in the corridor's mouth, as
+ *  the bars). Hidden until the gate is seized; scene.ts plants it (a pop) and lowers it when the gate is won back. */
+export function buildTakenFlags(): THREE.Group[] {
+  const out: THREE.Group[] = [];
+  for (let c = 0; c < 3; c++) {
+    const parts: THREE.BufferGeometry[] = [];
+    const shell: THREE.BufferGeometry[] = [];
+    const pole = xf(new THREE.CylinderGeometry(0.07, 0.085, 1.9, 6), { p: [0, 0.95, 0] });
+    parts.push(paint(pole, '#5E2A06', '#2E1503')); shell.push(pole);
+    const knob = xf(new THREE.SphereGeometry(0.14, 8, 6), { p: [0, 1.95, 0] });
+    parts.push(paint(knob, COL.gold, '#B7791F', 0.3)); shell.push(knob);
+    // the cloth: a swallow-tailed pennant flying to the right of the pole
+    const cloth = new THREE.BoxGeometry(1.3, 0.8, 0.07, 8, 4, 1);
+    const pos = cloth.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const u = (pos.getX(i) + 0.65) / 1.3; // 0 at the pole, 1 at the tail
+      let y = pos.getY(i);
+      if (u > 0.72 && Math.abs(y) < 0.12) pos.setX(i, pos.getX(i) - (u - 0.72) * 0.9); // the notch of the swallow tail
+      y *= 1 - 0.22 * u;
+      pos.setY(i, y);
+      pos.setZ(i, pos.getZ(i) + Math.sin(u * Math.PI * 1.6) * 0.08 * u); // a wave in the cloth
+    }
+    cloth.computeVertexNormals();
+    xf(cloth, { p: [0.72, 1.48, 0] });
+    // (a dark cloth with a gold band: a red one vanished against the red horde behind the gate)
+    paintBy(cloth, (p) => (Math.abs(p.y - 1.48) < 0.12 ? ['#FFD84A', '#B7791F'] : ['#3B0D16', '#1E050A']));
+    parts.push(cloth); shell.push(cloth);
+    const tm = toonMesh(merge(parts), hull(shell), { outlineColor: COL.navy, outlineWidth: 0.05, hi: 0.8 });
+    const g = new THREE.Group();
+    const lean = new THREE.Group();
+    lean.rotation.x = -0.55; // (leans back, up-field: it stands up on the screen instead of shrinking to a stub)
+    lean.add(tm.group);
+    g.add(lean);
+    g.position.set(CORR_X[c], 0.3 + POST_H + 1.62 + 0.28, GATE_Z);
+    lean.scale.setScalar(1.45);
+    g.visible = false;
+    g.userData.cloth = tm.group;
+    out.push(g);
+  }
+  return out;
+}

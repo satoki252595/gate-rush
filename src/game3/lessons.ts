@@ -12,6 +12,10 @@ export const FLICK_TO_TAP_S = 4;
 export const CUE_TAP_NOW = 'ここを タップ!';
 /** R1: a standing squad gets its pointer (line + arrow) until the player has answered this many squads in a save */
 export const SQUAD_POINTER_UNTIL = 3;
+/** U1: on the real stages, a full meter gets the FEVER step (the flick hand with its big arrow, the bar bouncing, the line
+ *  "したに はじいて FEVER"; after FLICK_TO_TAP_S the tap on the bar) until the save holds this many FEVER pops in total
+ *  (any stage, the practice included) - a player who skipped the practice is shown, one who knows is left alone */
+export const FEVER_STEP_UNTIL = 3;
 /** the horn's tag over its gate (P2g A1): a run's first horn only warns; the later ones say when to shoot. (R1.1) short
  *  words: two lines of at most four kana fit 1.5 gate widths on a 320 px page */
 export const HORN_TAG_FIRST = 'てきが くる!';

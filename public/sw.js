@@ -33,6 +33,10 @@ const ACK_MS = 1500;
 /** network-first HTML falls back to the cached page after this long */
 const HTML_TIMEOUT_MS = 3000;
 
+// (U1 B4) the install waits for the shell only: the music and the sfx (11 files, about 2.9 MB) never hold back the update
+// of the game itself. They fill in after the activation (fillAudio: started on activation and again by every page's hello,
+// whose message event keeps the worker alive while it runs), and each file is also cached on its first use (audioFirst).
+// A deploy that does not touch the audio keeps the player's audio cache as it is (same AUDIO_ID: nothing to download).
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -40,18 +44,31 @@ self.addEventListener('install', (event) => {
       .then((c) => Promise.all(PRECACHE.map((u) => c.add(new Request(abs(u), { cache: 'reload' })).catch(() => undefined))))
       .then(() => self.skipWaiting()),
   );
-  // the audio: only what the audio cache does not hold yet; a failure (offline, quota) must not fail the install, the
-  // files are then cached on first use
-  if (AUDIO_FILES.length) event.waitUntil(precacheAudio().catch(() => undefined));
 });
 
-async function precacheAudio() {
-  const c = await caches.open(AUDIO_CACHE);
-  for (const f of AUDIO_FILES) {
-    const url = abs(f);
-    if (await c.match(url)) continue;
-    try { await c.add(new Request(url, { cache: 'reload' })); } catch (_) { /* later, on use */ }
+let audioFill = null;
+/** fetch what the audio cache does not hold yet (one run at a time); once it holds every file, older Gate Rush audio
+ *  caches (another AUDIO_ID: the audio changed) are removed - until then they are kept as the offline fallback */
+function fillAudio() {
+  if (!AUDIO_FILES.length) return Promise.resolve();
+  if (!audioFill) {
+    audioFill = (async () => {
+      const c = await caches.open(AUDIO_CACHE);
+      let all = true;
+      for (const f of AUDIO_FILES) {
+        const url = abs(f);
+        try {
+          if (await c.match(url)) continue;
+          await c.add(new Request(url, { cache: 'reload' }));
+        } catch (_) { all = false; /* offline or quota: later, on use or at the next hello */ }
+      }
+      if (all) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith('gaterush-audio-') && k !== AUDIO_CACHE).map((k) => caches.delete(k)));
+      }
+    })().catch(() => undefined).finally(() => { audioFill = null; });
   }
+  return audioFill;
 }
 
 async function loadKnownIds() {
@@ -72,6 +89,8 @@ self.addEventListener('message', (event) => {
   if (d && d.type === 'gr-sw-build' && event.ports && event.ports[0]) { try { event.ports[0].postMessage({ type: 'gr-sw-build', build: BUILD_ID }); } catch (_) { /* ignore */ } return; }
   if (d && d.type === 'gr-sw-hello' && event.source && event.source.id) {
     event.waitUntil(loadKnownIds().then((ids) => { if (!ids.has(event.source.id)) { ids.add(event.source.id); return saveKnownIds(ids); } return undefined; }));
+    // (U1 B4) a page is open: the audio fills in now if it is not complete (the message keeps the worker alive)
+    if (self.registration.active && self.registration.active.state === 'activated') event.waitUntil(fillAudio());
   }
 });
 
@@ -110,16 +129,19 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       // remove the older Gate Rush caches only (other projects' caches stay); the audio cache of the SAME audio content
-      // and the page-id memo survive
+      // and the page-id memo survive. (U1 B4) An older audio cache (the audio changed) is kept until this build's audio
+      // cache is complete (fillAudio removes it then): it is the offline fallback meanwhile.
       const keys = await caches.keys();
       const stale = keys.filter((k) => isOwnCache(k) && k !== CACHE && k !== AUDIO_CACHE);
-      await Promise.all(stale.map((k) => caches.delete(k)));
+      await Promise.all(stale.filter((k) => !k.startsWith('gaterush-audio-')).map((k) => caches.delete(k)));
       await self.clients.claim();
       // only an upgrade (an older Gate Rush build cache existed) updates open pages; a first install does not.
       // This runs once per worker activation, so it cannot loop.
       if (stale.some((k) => !k.startsWith('gaterush-audio-'))) await updateClients();
     })(),
   );
+  // (U1 B4) the audio fills in after the activation, without holding it (the pages' hellos keep it going)
+  fillAudio();
 });
 
 /** Store a response; a failed put (quota, private mode) must never fail the response itself. */
@@ -138,10 +160,12 @@ function htmlKey(url) {
   return u.href === SCOPE || u.href === abs('./index.html') ? abs('./index.html') : u.href;
 }
 
+/** (U1 B4) guarded like every other cache read: a cache that cannot be read is a miss */
 async function cachedHTML(key) {
   return (
-    (await caches.match(key, { cacheName: CACHE })) ||
-    (key === abs('./index.html') ? (await caches.match(abs('./'), { cacheName: CACHE })) : undefined)
+    (await cachedOrNull(key, { cacheName: CACHE })) ||
+    (key === abs('./index.html') ? (await cachedOrNull(abs('./'), { cacheName: CACHE })) : null) ||
+    undefined
   );
 }
 
@@ -192,11 +216,22 @@ async function staleWhileRevalidate(event, req) {
   return (await net) || Response.error();
 }
 
-/** the audio manifest asks for no-cache (fetch(..., {cache:'no-cache'})): match it without its query/vary */
+/** the audio manifest asks for no-cache (fetch(..., {cache:'no-cache'})): match it without its query/vary. (U1 B4) Not in
+ *  this build's audio cache yet and no network: an older Gate Rush audio cache still holding the file answers */
 async function audioFirst(req) {
-  const hit = await cachedOrNull(req.url, { cacheName: AUDIO_CACHE, ignoreSearch: true, ignoreVary: true });
+  const o = { ignoreSearch: true, ignoreVary: true };
+  const hit = await cachedOrNull(req.url, { cacheName: AUDIO_CACHE, ...o });
   if (hit) return hit;
-  return put(new Request(req.url), await fetch(req), AUDIO_CACHE);
+  try {
+    // (U1) revalidated with the server, never taken from the HTTP cache as it is: after a deploy that changed the music,
+    // the browser's HTTP cache (Pages: max-age=600) may still hold the OLD file under the same URL for 10 minutes
+    return await put(new Request(req.url), await fetch(new Request(req.url, { cache: 'no-cache', credentials: req.credentials })), AUDIO_CACHE);
+  } catch (err) {
+    let keys = [];
+    try { keys = (await caches.keys()).filter((k) => k.startsWith('gaterush-audio-') && k !== AUDIO_CACHE); } catch (_) { /* none */ }
+    for (const k of keys) { const old = await cachedOrNull(req.url, { cacheName: k, ...o }); if (old) return old; }
+    throw err;
+  }
 }
 
 self.addEventListener('fetch', (event) => {

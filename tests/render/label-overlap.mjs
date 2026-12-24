@@ -24,7 +24,7 @@ const [W, H] = SIZE.split('x').map(Number);
 const STAGES = arg('stages', '1,2,3,4,5').split(',').map(Number);
 const EVERY = Number(arg('every', 0.5));
 const PAR = Number(arg('par', 3));
-const OUT = arg('out', path.join(process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2', 'label-overlap', SIZE));
+const OUT = arg('out', path.join(process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2', 'label-overlap', SIZE));
 const MAX_BAD_SHOTS = 4;
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

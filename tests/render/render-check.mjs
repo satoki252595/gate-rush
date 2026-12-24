@@ -1,13 +1,13 @@
 // GDD 3.2 render test + 3.4 thumb occlusion + 13.5 button rules, on the REAL built game in Chromium.
 //   npm run build && npx vite preview --port 4173 &   then   node tests/render/render-check.mjs [--url http://localhost:4173/]
 // Sizes: 375x549 (iPhone SE Safari), 375x667, 402x714 (iPhone 17 Safari), 402x714 with safeTop 59 (PWA), 440x796.
-// Saves screenshots with the occlusion overlay to /tmp/gamebot-qa/v2/render/ and exits 1 on any failed assertion.
+// Saves screenshots with the occlusion overlay to .scratch/gamebot-qa/v2/render/ and exits 1 on any failed assertion.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4173/');
-const OUT = arg('out', (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/render'); // evidence root: GR_QA_DIR
+const OUT = arg('out', (process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2') + '/render'); // evidence root: GR_QA_DIR
 fs.mkdirSync(OUT, { recursive: true });
 const SIZES = [[375, 549, 0], [375, 667, 0], [402, 714, 0], [402, 714, 59], [440, 796, 0]];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

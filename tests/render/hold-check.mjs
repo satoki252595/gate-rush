@@ -16,7 +16,7 @@ const URL = arg('url', 'http://localhost:4173/');
 const SIZE = arg('size', '375x549');
 const BROWSERS = arg('browser', 'both') === 'both' ? ['chromium', 'webkit'] : [arg('browser', 'chromium')];
 const HOLD_MS = Number(arg('hold', 2500));
-const OUT0 = arg('out', path.join(process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2', 'hold', SIZE));
+const OUT0 = arg('out', path.join(process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2', 'hold', SIZE));
 const [VW, VH] = SIZE.split('x').map(Number);
 let fails = 0;
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fails++; };

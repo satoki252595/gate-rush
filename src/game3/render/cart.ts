@@ -258,6 +258,7 @@ export class Cart {
     this.faceTex.offset.set((i % 2) * 0.5, i < 2 ? 0.5 : 0);
   }
 
+  private cheerT = 0;
   shot(): void { this.recoil = 0.1; this.sqV -= 2.6; this.shoutT = 0.22; this.flashU.value = 1; }
 
   update(dt: number, o: { firing: boolean; meter: number; ready: boolean; fever: boolean; feverK: number; cheer: boolean; gold: number }): void {
@@ -282,7 +283,15 @@ export class Cart {
     this.barrel.position.z = 0.15 + k * 0.2;
     this.flashU.value = Math.max(0, this.flashU.value - dt * 9);
     this.flash.scale.setScalar(0.7 + this.flashU.value * 0.5);
-    this.gunner.position.y = Math.max(0, -this.sqX) * 0.4 + (o.cheer ? Math.abs(Math.sin(performance.now() / 160)) * 0.25 : 0);
+    // (U1 A6) the win: the gunner jumps high (a squash on each landing), spins once, then keeps hopping and wiggling
+    this.cheerT = o.cheer ? this.cheerT + dt : 0;
+    const ct = this.cheerT;
+    const hop = o.cheer ? Math.abs(Math.sin(ct * 6.5)) : 0;
+    this.gunner.position.y = Math.max(0, -this.sqX) * 0.4 + hop * 0.62;
+    const land = o.cheer && hop < 0.25 ? (0.25 - hop) * 0.6 : 0;
+    this.gunner.scale.set(1 + land, 1 - land, 1 + land);
+    this.gunner.rotation.y = o.cheer ? (ct < 1.1 ? (1 - Math.pow(1 - ct / 1.1, 3)) * Math.PI * 2 : 0) : 0;
+    this.gunner.rotation.z = o.cheer ? Math.sin(ct * 9) * 0.16 : 0;
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 2.5 + Math.random() * 2;
     this.shoutT = Math.max(0, this.shoutT - dt);

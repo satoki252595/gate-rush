@@ -1,6 +1,6 @@
 // R2 M3 presentation evidence on the REAL built game (Chromium, CDP screencast -> 10 fps PNG sequences + contact sheets).
 //   npx vite build --outDir <dir> && npx vite preview --outDir <dir> --port 4361 --host 127.0.0.1 &
-//   node tests/render/m3-evidence.mjs --url http://localhost:4361/ --out /tmp/gamebot-qa/v2/r2/m3ui/evidence [--size 375x549]
+//   node tests/render/m3-evidence.mjs --url http://localhost:4361/ --out .scratch/gamebot-qa/v2/r2/m3ui/evidence [--size 375x549]
 // Scenarios (stage started with __dbg.startStage(id, [], seed), pinned seed, steered with Space + arrow keys):
 //   tempo   S3: from 0.5 s before the first wave announcement to 2 s after the wave takes effect (no forced state)
 //   rally   S3: lane 1's front is MOVED to the line (test setup, flagged), the cannon is on another lane until the lane
@@ -14,7 +14,7 @@ import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4361/');
-const OUT = arg('out', '/tmp/gamebot-qa/v2/r2/m3ui/evidence');
+const OUT = arg('out', '.scratch/gamebot-qa/v2/r2/m3ui/evidence');
 const [VW, VH] = arg('size', '375x549').split('x').map(Number);
 const ONLY = arg('only', 'tempo,rally,break,shots').split(',');
 fs.mkdirSync(OUT, { recursive: true });

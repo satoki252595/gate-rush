@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loudness / seam / SFX-peak proof through the REAL master chain (src/audio/core.ts) in headless browsers.
 // Starts (or reuses) `vite --port 5183`, opens dev/audio.html, calls window.__audioProof (OfflineAudioContext renders),
-// writes WAVs + logs to /tmp/gamebot-qa/v2/audio/ (OUT env overrides) and measures them with ffmpeg ebur128.
+// writes WAVs + logs to .scratch/gamebot-qa/v2/audio/ (OUT env overrides) and measures them with ffmpeg ebur128.
 // usage: node tools/audio/render-proof.mjs [chromium|webkit|all]   (default all; webkit is skipped if it cannot decode AAC)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { chromium, webkit } from 'playwright';
 import { decode, ebur128 } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const OUT = process.env.OUT || (process.env.GR_QA_DIR || '/tmp/gamebot-qa/v2') + '/audio';
+const OUT = process.env.OUT || (process.env.GR_QA_DIR || '.scratch/gamebot-qa/v2') + '/audio';
 const PORT = 5183;
 const URL_ = `http://localhost:${PORT}/dev/audio.html`;
 const which = process.argv[2] || 'all';

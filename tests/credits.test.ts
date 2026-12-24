@@ -47,3 +47,15 @@ describe('credits sheet', () => {
     expect(html).toContain('a&amp;b');
   });
 });
+
+describe('U1 B6: the three.js licence', () => {
+  it('credits.html reproduces the MIT permission notice of the shipped three.js word for word', () => {
+    const lic = readFileSync(new URL('../node_modules/three/LICENSE', import.meta.url), 'utf8').replace(/\s+/g, ' ').trim();
+    const box = /<div class="item lic" id="three-license"[^>]*>([\s\S]*?)<\/div>/.exec(readFileSync(new URL('../public/credits.html', import.meta.url), 'utf8'));
+    expect(box).not.toBeNull();
+    const text = (box as RegExpExecArray)[1].replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    expect(text).toBe(lic);
+    expect(text).toContain('Permission is hereby granted, free of charge');
+    expect(text).toContain('The above copyright notice and this permission notice shall be included');
+  });
+});

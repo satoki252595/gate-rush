@@ -1,0 +1,16 @@
+{
+ "build": "2037494cd37b",
+ "written": "2026-12-20T05:55:08.839Z",
+ "runs": {
+  "practice": {
+   "over": true,
+   "win": true
+  },
+  "stage1": {
+   "over": true,
+   "win": true
+  }
+ },
+ "gr-v3-save": "{\"v\":1,\"stars\":[3,0,0,0,0],\"bestTime\":[54.266666666666666,null,null,null,null],\"mute\":true,\"seen\":{\"l_aim\":true,\"aim\":true,\"l_dig\":true,\"dug\":true,\"l_glow\":true,\"glow\":true,\"goldHit\":true,\"l_fever\":true,\"fever\":true,\"l_aimFever\":true,\"l_squad\":true,\"horn\":true,\"ghostRun\":true},\"practice\":2,\"answered\":0}",
+ "gr-v3-telemetry": "[{\"stage\":0,\"seed\":1203,\"at\":\"2026-12-20T05:55:03.059Z\",\"result\":\"win\",\"reason\":\"clear\",\"duration\":29.8,\"stars\":3,\"margin\":0,\"goldShare\":0.411,\"wallBandS\":0,\"fullQueueS\":0,\"corridorSwitches\":0,\"horns\":[],\"pops\":[],\"sorties\":1,\"seized\":0,\"peakA\":60122,\"glows\":4,\"overrunShare\":0,\"front30\":null,\"front60\":null,\"frontEnd\":0.961,\"rejectedFlicks\":0,\"missedFlicks\":0,\"maxCapS\":0.2,\"lossTip\":null},{\"stage\":1,\"seed\":1203,\"at\":\"2026-12-20T05:55:05.236Z\",\"result\":\"win\",\"reason\":\"clear\",\"duration\":54.27,\"stars\":3,\"margin\":0,\"goldShare\":0.3,\"wallBandS\":0,\"fullQueueS\":0,\"corridorSwitches\":0,\"horns\":[],\"pops\":[],\"sorties\":3,\"seized\":0,\"peakA\":86441,\"glows\":9,\"overrunShare\":0,\"front30\":0.714,\"front60\":null,\"frontEnd\":0.897,\"rejectedFlicks\":0,\"missedFlicks\":0,\"maxCapS\":0,\"lossTip\":null}]"
+}

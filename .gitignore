@@ -10,3 +10,5 @@ qa-out/
 src/sim/last-ci-output.txt
 src/sim/results.json
 /.scratch/
+# (U1 B7) the reference-frame PNGs are made by dev/ref-frame.shoot.mjs and kept outside the repository
+/design/*.png

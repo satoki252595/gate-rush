@@ -1,7 +1,7 @@
 // D13 jackpot flood check on the REAL built game in Chromium (director override 2: x20 = 20 visible soldiers,
 // x99 = about 99, x999 = 20 golden knights leading >= 600 soldiers).
 //   npx vite build --outDir <dir> && npx vite preview --outDir <dir> --port 4194 &
-//   node tests/render/flood-check.mjs [--url http://localhost:4194/] [--out /tmp/gamebot-qa/v2/r1/art] [--size 402x714]
+//   node tests/render/flood-check.mjs [--url http://localhost:4194/] [--out .scratch/gamebot-qa/v2/r1/art] [--size 402x714]
 // For each case it starts the stage with __dbg.startStage(n), (test setup only) zeroes the jackpot lane's snow-wall
 // hp so the jackpot is reachable at once, then PLAYS: holds Space to fire and steers with the arrow keys onto the
 // jackpot lane until the real sim opens the jackpot. It reads GameRenderer.stats().flood through
@@ -13,7 +13,7 @@ import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const URL = arg('url', 'http://localhost:4194/');
-const OUT = arg('out', '/tmp/gamebot-qa/v2/r1/art');
+const OUT = arg('out', '.scratch/gamebot-qa/v2/r1/art');
 const [VW, VH] = arg('size', '402x714').split('x').map(Number);
 fs.mkdirSync(OUT, { recursive: true });
 const CASES = [
